@@ -114,6 +114,12 @@ end
 
 local function IsFeatureEnabled(key)
     local enabled = Profile().enabled[key]
+    -- A Target DoTs slot is off when none of its effects is tracked, for
+    -- example Immolate under Affliction's spec defaults.
+    if WarlockHudSpecAuras.IsTargetSlot(key) and enabled ~= false
+        and not WarlockHudSpecAuras.SlotTracked(Profile(), key) then
+        return false
+    end
     if enabled ~= nil then return enabled == true end
     if key == "healthstone" or key == "soulstone" or key == "soulshards" then
         return api.FeatureSpellLearned and api.FeatureSpellLearned(key) == true
@@ -124,6 +130,7 @@ end
 local function RefreshAll()
     if not Profile() then api.InitializeProfiles() end
     if not Profile() then return end
+    WarlockHudSpecAuras.ApplyOrder(Profile())
     for _, refresh in ipairs(refreshers) do refresh() end
 end
 
@@ -385,9 +392,9 @@ local function ShowIconDemo()
         close:SetPoint("TOP", UIParent, "TOP", 0, -45)
 
         local demoIcons = {}
-        local function DemoRow(title, keys, orderKey, sizeKey, anchor)
+        local function DemoRow(title, keys, orderKey, sizeKey, anchor, explicitOrder)
             local profile = Profile()
-            local order = orderKey and profile[orderKey] or keys
+            local order = explicitOrder or orderKey and profile[orderKey] or keys
             local size = profile[sizeKey]
             local iconSpacing = 1
             local iconCrop = (1 - 1 / 1.3) / 2
@@ -430,6 +437,8 @@ local function ShowIconDemo()
                 if (orderKey == "mainOrder" or orderKey == "cooldownOrder")
                     and key ~= "fear" then
                     icon:SetDesaturated(profile.colorActiveDoTs ~= false)
+                elseif explicitOrder then
+                    icon:SetDesaturated(false)
                 elseif orderKey == "buffOrder" then
                     icon:SetDesaturated(profile.colorActiveBuffs ~= false)
                 elseif orderKey == "consumeOrder" then
@@ -463,8 +472,20 @@ local function ShowIconDemo()
 
         DemoRow("Target DoTs", api.MainKeys, "mainOrder", "mainSize", anchors.main)
         DemoRow("Utility", api.CooldownKeys, "cooldownOrder", "cooldownSize", anchors.utility)
-        DemoRow("Consumes", api.ConsumeKeys, "consumeOrder", "consumeSize", anchors.consumes)
-        DemoRow("Buffs", api.BuffKeys, "buffOrder", "buffSize", anchors.buffs)
+        if Profile().combinedMissingBar ~= false then
+            -- The combined bar shows buffs, then consumes, packed from the left.
+            local combined, selfCast = {}, { armor = true, soullink = true }
+            for _, key in ipairs(Profile().buffOrder) do
+                if selfCast[key] then combined[#combined + 1] = key end
+            end
+            for _, key in ipairs(Profile().consumeOrder) do
+                combined[#combined + 1] = key
+            end
+            DemoRow("Missing buffs", nil, "buffOrder", "buffSize", anchors.buffs, combined)
+        else
+            DemoRow("Consumes", api.ConsumeKeys, "consumeOrder", "consumeSize", anchors.consumes)
+            DemoRow("Buffs", api.BuffKeys, "buffOrder", "buffSize", anchors.buffs)
+        end
         DemoRow("Procs", api.ProcKeys, "procOrder", "procSize", anchors.procs)
         local shardAnchor = anchors.shards
         if not shardAnchor then
@@ -497,6 +518,13 @@ local function ShowIconDemo()
     end
     iconDemo:Show()
     RefreshAll()
+end
+
+-- Buffs the combined missing bar tracks. With the bar on, the Buffs page
+-- shows only these tiles; the rest apply to the separate Buffs row.
+local COMBINED_BAR_BUFFS = { armor = true, soullink = true }
+local function CombinedBuffFilter(orderKey)
+    return orderKey == "buffOrder" and Profile().combinedMissingBar ~= false
 end
 
 local function OrderSection(parent, title, orderKey, defaults, y, columns, onReset,
@@ -576,7 +604,10 @@ local function OrderSection(parent, title, orderKey, defaults, y, columns, onRes
         tile:SetScript("OnLeave", function() GameTooltip:Hide() end)
         tile:SetScript("OnDragStart", function(self)
             if orderKey == "buffOrder" and self.key == "breath" then return end
+            -- Packed combined-bar tiles do not map to row positions.
+            if CombinedBuffFilter(orderKey) then return end
             self:StartMoving()
+            self.restoreStrata = self:GetFrameStrata()
             self:SetFrameStrata("DIALOG")
             GameTooltip:Hide()
         end)
@@ -586,7 +617,7 @@ local function OrderSection(parent, title, orderKey, defaults, y, columns, onRes
                 return
             end
             self:StopMovingOrSizing()
-            self:SetFrameStrata("MEDIUM")
+            self:SetFrameStrata(self.restoreStrata or "MEDIUM")
             local cursorX, cursorY = GetCursorPosition()
             local scale = UIParent:GetEffectiveScale()
             cursorX, cursorY = cursorX / scale, cursorY / scale
@@ -638,18 +669,32 @@ local function OrderSection(parent, title, orderKey, defaults, y, columns, onRes
         tiles[index] = { frame = tile, check = check, label = label }
     end
     refreshers[#refreshers + 1] = function()
+        local filter = CombinedBuffFilter(orderKey)
+        local visibleCount = 0
+        for index = 1, #tiles do
+            if not filter or COMBINED_BAR_BUFFS[Profile()[orderKey][index]] then
+                visibleCount = visibleCount + 1
+            end
+        end
+        local slot = 0
         for index, tile in ipairs(tiles) do
             local key = Profile()[orderKey][index]
             tile.frame.key = key
             tile.frame:ClearAllPoints()
-            local rowIndex = math.floor((index - 1) / columns)
-            local rowCount = math.min(columns, #defaults - rowIndex * columns)
+            local shown = not filter or COMBINED_BAR_BUFFS[key] == true
+            tile.frame:SetShown(shown)
+            tile.label:SetShown(shown)
+            tile.check:SetShown(shown)
+            if shown then slot = slot + 1 end
+            local position = filter and slot or index
+            local rowIndex = math.floor((position - 1) / columns)
+            local rowCount = math.min(columns, visibleCount - rowIndex * columns)
             local rowOffset = centerRows
                 and (columns - rowCount) * cellWidth / 2 or 0
             local tileOffset = cornerControls
                 and (cellWidth - tile.frame:GetWidth()) / 2 or 0
             tile.frame:SetPoint("TOPLEFT", strip, "TOPLEFT",
-                rowOffset + tileOffset + ((index - 1) % columns) * cellWidth,
+                rowOffset + tileOffset + ((position - 1) % columns) * cellWidth,
                 -rowIndex * rowPitch - (cornerControls and 20 or 0))
             tile.frame.icon:SetTexture(IconForKey(key) or "Interface\\Icons\\INV_Misc_QuestionMark")
             tile.frame.icon:SetDesaturated(Profile().enabled[key] == false)
@@ -679,6 +724,7 @@ local function LinkedTargetUtilityRows(parent)
         local defaults = DefaultProfile()
         ResetRowValues("mainSize", "mainOrder", api.MainKeys, defaults)
         ResetRowValues("cooldownSize", "cooldownOrder", api.CooldownKeys, defaults)
+        WarlockHudSpecAuras.ResetOrder(Profile())
         MarkChanged()
     end
 
@@ -740,6 +786,9 @@ local function LinkedTargetUtilityRows(parent)
                 if self:GetChecked() then
                     Profile().enabled[key] = (key == "healthstone"
                         or key == "soulstone") and true or nil
+                    if WarlockHudSpecAuras.IsTargetSlot(key) then
+                        WarlockHudSpecAuras.EnableSlot(Profile(), key)
+                    end
                 else
                     Profile().enabled[key] = false
                 end
@@ -751,6 +800,15 @@ local function LinkedTargetUtilityRows(parent)
                 if ICON_HELP[self.key] then
                     GameTooltip:AddLine(ICON_HELP[self.key], 1, 1, 1, true)
                 end
+                local specAuras = WarlockHudSpecAuras
+                if specAuras.IsTargetSlot(self.key) and Profile().enabled[self.key] ~= false
+                    and not specAuras.SlotTracked(Profile(), self.key) then
+                    local spec = specAuras.IsAuto(Profile()) and specAuras.Spec()
+                    GameTooltip:AddLine((spec and ("Your " .. specAuras.Labels[spec]
+                        .. " spec doesn't use this.") or "No effect in this slot is tracked.")
+                        .. " Check it to add it, or pick effects on Tracked Auras.",
+                        1, 0.82, 0, true)
+                end
                 GameTooltip:AddLine("Drag this icon tile by its gold grip. Drop in either grid to reorder or move it.",
                     1, 1, 1, true)
                 GameTooltip:AddLine("Top-right checkmark enables/shows or disables/hides this tracker.",
@@ -760,12 +818,13 @@ local function LinkedTargetUtilityRows(parent)
             tile:SetScript("OnLeave", function() GameTooltip:Hide() end)
             tile:SetScript("OnDragStart", function(self)
                 self:StartMoving()
+                self.restoreStrata = self:GetFrameStrata()
                 self:SetFrameStrata("DIALOG")
                 GameTooltip:Hide()
             end)
             tile:SetScript("OnDragStop", function(self)
                 self:StopMovingOrSizing()
-                self:SetFrameStrata("MEDIUM")
+                self:SetFrameStrata(self.restoreStrata or "MEDIUM")
                 local cursorX, cursorY = GetCursorPosition()
                 local scale = UIParent:GetEffectiveScale()
                 cursorX, cursorY = cursorX / scale, cursorY / scale
@@ -799,6 +858,7 @@ local function LinkedTargetUtilityRows(parent)
                                     slot = slot - 1
                                 end
                                 table.insert(destination, math.min(slot, #destination + 1), self.key)
+                                WarlockHudSpecAuras.SaveOrder(Profile())
                                 MarkChanged()
                                 return
                             end
@@ -1035,6 +1095,7 @@ local consumeLayout = WarlockHudOptionsRows.BuildConsumes({
 local buffLayout = WarlockHudOptionsRows.BuildBuffs({
     api = api,
     Panel = Panel,
+    Button = Button,
     Text = Text,
     Check = Check,
     SizeSlider = SizeSlider,
@@ -1167,7 +1228,6 @@ local shards = WarlockHudOptionsShards.Build({
     refreshers = refreshers,
 })
 
-local shareCategory
 local about = WarlockHudOptionsAbout.Build({
     api = api,
     Panel = Panel,
@@ -1177,9 +1237,41 @@ local about = WarlockHudOptionsAbout.Build({
     ShowIconDemo = ShowIconDemo,
     IsDemoShown = function() return iconDemo and iconDemo:IsShown() end,
     OpenSharingSettings = function()
-        if shareCategory then Settings.OpenToCategory(shareCategory:GetID()) end
+        WarlockHudSettingsWindow.Open("sharing")
     end,
 })
+
+local SettingsWindow = WarlockHudSettingsWindow
+SettingsWindow.AddPage("overview", "Overview", nil, about)
+SettingsWindow.AddPage("general", "General", "HUD", general)
+SettingsWindow.AddPage("layout", "Rows & Layout", "HUD", layout)
+SettingsWindow.AddPage("auras", "Tracked Auras", "HUD", spells)
+SettingsWindow.AddPage("multitarget", "Multi-Target DoTs", "HUD", multiDotPanel)
+SettingsWindow.AddPage("consumes", "Consumes", "HUD", consumeLayout)
+SettingsWindow.AddPage("buffs", "Buffs", "HUD", buffLayout)
+SettingsWindow.AddPage("procs", "Procs", "HUD", procLayout)
+SettingsWindow.AddPage("fonts", "Fonts", "HUD", fonts)
+SettingsWindow.AddPage("pethealth", "Pet Health Alert", "Warlock", petHealthAlert)
+SettingsWindow.AddPage("shards", "Soul Shards", "Warlock", shards)
+SettingsWindow.AddPage("stones", "Stones", "Warlock", stones)
+SettingsWindow.AddPage("summons", "Summons", "Group", summons)
+SettingsWindow.AddPage("assignments", "Assignments", "Group", assignmentsPanel)
+SettingsWindow.AddPage("notifications", "Notifications", "Group", notifications)
+SettingsWindow.AddPage("profiles", "Profiles", "Profiles", profiles)
+SettingsWindow.AddPage("sharing", "Share Settings", "Profiles", sharingPanel)
+
+-- Blizzard's AddOns list keeps one launcher entry; every page lives in the
+-- Warlock HUD settings window.
+local launcher = CreateFrame("Frame")
+launcher:SetSize(720, 560)
+Text(launcher, "Warlock HUD", 20, -20, "GameFontNormalLarge")
+Text(launcher, "Warlock HUD settings now open in their own window.",
+    20, -55, "GameFontHighlight")
+Text(launcher, "Open it any time with /whud, the minimap button, or a key binding.",
+    20, -78, "GameFontHighlightSmall")
+Button(launcher, "Open Warlock HUD Settings", 20, -110, 220, function()
+    WarlockHudSettingsWindow.Open()
+end)
 
 local category
 local registration = CreateFrame("Frame")
@@ -1204,36 +1296,13 @@ registration:SetScript("OnEvent", function(_, event)
         return
     end
     api.InitializeProfiles()
-    if not Settings or not Settings.RegisterCanvasLayoutCategory then
-        print("|cffff7a7aWarlock HUD:|r AddOn settings are unavailable on this client.")
-        return
-    end
-    category = Settings.RegisterCanvasLayoutCategory(about, "Warlock HUD")
-    Settings.RegisterAddOnCategory(category)
-    Settings.RegisterCanvasLayoutSubcategory(category, general, "General")
-    Settings.RegisterCanvasLayoutSubcategory(category, layout, "Rows & Layout")
-    Settings.RegisterCanvasLayoutSubcategory(category, spells, "Tracked Auras")
-    Settings.RegisterCanvasLayoutSubcategory(category, multiDotPanel, "Multi-Target DoTs")
-    Settings.RegisterCanvasLayoutSubcategory(category, consumeLayout, "Consumes")
-    Settings.RegisterCanvasLayoutSubcategory(category, buffLayout, "Buffs")
-    Settings.RegisterCanvasLayoutSubcategory(category, procLayout, "Procs")
-    Settings.RegisterCanvasLayoutSubcategory(category, petHealthAlert,
-        "Pet Health Alert")
-    Settings.RegisterCanvasLayoutSubcategory(category, shards, "Soul Shards")
-    Settings.RegisterCanvasLayoutSubcategory(category, stones, "Stones")
-    Settings.RegisterCanvasLayoutSubcategory(category, assignmentsPanel, "Assignments")
-    Settings.RegisterCanvasLayoutSubcategory(category, summons, "Summons")
-    Settings.RegisterCanvasLayoutSubcategory(category, notifications, "Notifications")
-    Settings.RegisterCanvasLayoutSubcategory(category, fonts, "Fonts")
-    Settings.RegisterCanvasLayoutSubcategory(category, profiles, "Profiles")
-    shareCategory = Settings.RegisterCanvasLayoutSubcategory(category, sharingPanel,
-        "Share Settings")
     RefreshAll()
+    if Settings and Settings.RegisterCanvasLayoutCategory then
+        category = Settings.RegisterCanvasLayoutCategory(launcher, "Warlock HUD")
+        Settings.RegisterAddOnCategory(category)
+    end
 end)
 
-function WarlockHudOpenSettings()
-    if category then
-        Settings.OpenToCategory(category:GetID())
-        return true
-    end
+function WarlockHudOpenSettings(pageKey)
+    return WarlockHudSettingsWindow.Open(pageKey)
 end

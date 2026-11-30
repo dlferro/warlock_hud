@@ -718,7 +718,7 @@ local function Build()
             if not preview then
                 for _, spell in ipairs(SPELLS) do
                     if spell.group ~= 2 and SLOT_KEYS[spell.slot] == key
-                        and (not p.enabled or p.enabled[spell.name] ~= false) then
+                        and WarlockHudSpecAuras.Tracked(p, spell.name) then
                         preview = spell
                         break
                     end
@@ -739,7 +739,7 @@ local function Build()
         if source ~= "ghost" then
             for _, spell in ipairs(SPELLS) do
                 if spell.group ~= 2 and active[SLOT_KEYS[spell.slot]]
-                    and (not p.enabled or p.enabled[spell.name] ~= false) then
+                    and WarlockHudSpecAuras.Tracked(p, spell.name) then
                     CreateAuraSlot(row, spell, positions[SLOT_KEYS[spell.slot]], size)
                 end
             end

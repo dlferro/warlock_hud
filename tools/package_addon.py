@@ -19,6 +19,7 @@ def manifest():
             raise ValueError(f"Invalid TOC path: {name}")
         entries.append(path)
     entries.extend((
+        Path("Bindings.xml"),
         Path("Textures/ThreatDot.tga"),
         Path("Textures/WelcomeBasic.tga"),
         Path("Textures/WelcomeAdvanced.tga"),

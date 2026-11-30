@@ -1,0 +1,315 @@
+-- Standalone, movable settings window with sidebar navigation.
+-- The option pages are the same 720x560 canvas frames the addon has always
+-- built; this window only hosts them, so every setting keeps its profile key.
+WarlockHudSettingsWindow = {}
+
+local Window = WarlockHudSettingsWindow
+local PAGE_WIDTH, PAGE_HEIGHT = 720, 560
+local SIDEBAR_WIDTH = 184
+local TITLE_HEIGHT = 25
+local PADDING = 8
+local FRAME_WIDTH = SIDEBAR_WIDTH + PADDING + PAGE_WIDTH + PADDING
+local FRAME_HEIGHT = TITLE_HEIGHT + PADDING + PAGE_HEIGHT + PADDING
+local GOLD = { 1, 0.82, 0.2 }
+
+local pages = {}
+local pagesByKey = {}
+local groups = {}
+local frame, contentHost
+local activeKey
+
+local function State()
+    if type(WarlockHudDB) ~= "table" then return nil end
+    if type(WarlockHudDB.settingsWindow) ~= "table" then
+        WarlockHudDB.settingsWindow = {}
+    end
+    return WarlockHudDB.settingsWindow
+end
+
+local function AddonVersion()
+    local value = C_AddOns and C_AddOns.GetAddOnMetadata
+        and C_AddOns.GetAddOnMetadata("Warlock_Hud", "Version")
+    if type(value) == "string" and value ~= "" then return value end
+end
+
+-- Register a page. Call in display order; groups appear in first-use order.
+function Window.AddPage(key, label, group, panel)
+    if pagesByKey[key] or not panel then return end
+    local page = { key = key, label = label, group = group, panel = panel }
+    pages[#pages + 1] = page
+    pagesByKey[key] = page
+    if group and not groups[group] then
+        groups[group] = true
+        groups[#groups + 1] = group
+    end
+    panel:Hide()
+    if frame then Window.Rebuild() end
+end
+
+local function SavePosition()
+    local state = State()
+    if not state or not frame then return end
+    local point, _, relativePoint, x, y = frame:GetPoint(1)
+    state.point, state.relativePoint = point, relativePoint
+    state.x, state.y = x, y
+end
+
+local function RestorePosition()
+    frame:ClearAllPoints()
+    local state = State()
+    if state and type(state.point) == "string" and type(state.x) == "number"
+        and type(state.y) == "number" then
+        frame:SetPoint(state.point, UIParent, state.relativePoint or state.point,
+            state.x, state.y)
+    else
+        frame:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
+    end
+end
+
+local navButtons = {}
+local navHeaders = {}
+
+local function StyleNav(button, active, hovered)
+    if active then
+        button.background:SetColorTexture(0.24, 0.15, 0.07, 0.95)
+        button.marker:Show()
+        button.label:SetTextColor(1, 0.9, 0.55)
+    elseif hovered then
+        button.background:SetColorTexture(0.14, 0.10, 0.07, 0.85)
+        button.marker:Hide()
+        button.label:SetTextColor(1, 0.86, 0.4)
+    else
+        button.background:SetColorTexture(0, 0, 0, 0)
+        button.marker:Hide()
+        button.label:SetTextColor(0.86, 0.86, 0.88)
+    end
+end
+
+local function SelectPage(key)
+    local page = pagesByKey[key] or pages[1]
+    if not page then return end
+    for _, other in ipairs(pages) do
+        if other ~= page then other.panel:Hide() end
+    end
+    activeKey = page.key
+    local state = State()
+    if state then state.page = page.key end
+    local panel = page.panel
+    if panel:GetParent() ~= contentHost then panel:SetParent(contentHost) end
+    panel:ClearAllPoints()
+    panel:SetPoint("TOPLEFT", contentHost, "TOPLEFT", 0, 0)
+    panel:SetSize(PAGE_WIDTH, PAGE_HEIGHT)
+    panel:Show()
+    for _, button in ipairs(navButtons) do
+        StyleNav(button, button.key == activeKey, button:IsMouseOver())
+    end
+end
+
+local function NavButton(parent)
+    local button = CreateFrame("Button", nil, parent)
+    button:SetHeight(22)
+    button.background = button:CreateTexture(nil, "BACKGROUND")
+    button.background:SetAllPoints(button)
+    button.marker = button:CreateTexture(nil, "ARTWORK")
+    button.marker:SetPoint("TOPLEFT", button, "TOPLEFT", 0, 0)
+    button.marker:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", 0, 0)
+    button.marker:SetWidth(3)
+    button.marker:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 1)
+    button.label = button:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    button.label:SetPoint("LEFT", button, "LEFT", 14, 0)
+    button.label:SetPoint("RIGHT", button, "RIGHT", -6, 0)
+    button.label:SetJustifyH("LEFT")
+    button.label:SetWordWrap(false)
+    button:SetScript("OnEnter", function(self)
+        StyleNav(self, self.key == activeKey, true)
+    end)
+    button:SetScript("OnLeave", function(self)
+        StyleNav(self, self.key == activeKey, false)
+    end)
+    button:SetScript("OnClick", function(self)
+        if self.key ~= activeKey and PlaySound and SOUNDKIT
+            and SOUNDKIT.IG_CHARACTER_INFO_TAB then
+            PlaySound(SOUNDKIT.IG_CHARACTER_INFO_TAB)
+        end
+        SelectPage(self.key)
+    end)
+    return button
+end
+
+-- Lay out the sidebar from the registered pages.
+function Window.Rebuild()
+    if not frame then return end
+    local nav = frame.nav
+    for _, button in ipairs(navButtons) do button:Hide() end
+    for _, header in ipairs(navHeaders) do header:Hide() end
+    local y, buttonIndex, headerIndex = 0, 0, 0
+    local function Place(group)
+        if group then
+            headerIndex = headerIndex + 1
+            local header = navHeaders[headerIndex]
+            if not header then
+                header = nav:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+                header:SetJustifyH("LEFT")
+                header:SetTextColor(GOLD[1], GOLD[2], GOLD[3], 0.85)
+                navHeaders[headerIndex] = header
+            end
+            header:ClearAllPoints()
+            header:SetPoint("TOPLEFT", nav, "TOPLEFT", 8, y - (headerIndex > 1 and 8 or 0))
+            header:SetText(string.upper(group))
+            header:Show()
+            y = y - (headerIndex > 1 and 8 or 0) - 16
+        end
+        for _, page in ipairs(pages) do
+            if page.group == group then
+                buttonIndex = buttonIndex + 1
+                local button = navButtons[buttonIndex] or NavButton(nav)
+                navButtons[buttonIndex] = button
+                button.key = page.key
+                button.label:SetText(page.label)
+                button:ClearAllPoints()
+                button:SetPoint("TOPLEFT", nav, "TOPLEFT", 0, y)
+                button:SetPoint("TOPRIGHT", nav, "TOPRIGHT", 0, y)
+                button:Show()
+                StyleNav(button, page.key == activeKey, false)
+                y = y - 22
+            end
+        end
+    end
+    Place(nil)
+    if #pages > 0 and pages[1].group == nil then y = y - 4 end
+    for _, group in ipairs(groups) do Place(group) end
+end
+
+local function CreateWindow()
+    frame = CreateFrame("Frame", "WarlockHudSettingsFrame", UIParent)
+    frame:SetSize(FRAME_WIDTH, FRAME_HEIGHT)
+    frame:SetFrameStrata("HIGH")
+    frame:SetToplevel(true)
+    frame:SetClampedToScreen(true)
+    frame:SetMovable(true)
+    frame:EnableMouse(true)
+    frame:Hide()
+
+    local version = AddonVersion()
+    WarlockHudWindowChrome.Apply(frame,
+        "Warlock HUD Settings" .. (version and ("  |cff9a9aa0v" .. version .. "|r") or ""),
+        function() frame:Hide() end, 0.97, "WarlockHudSettingsFrameClose")
+
+    -- Drag by the title bar only, so page widgets keep their own mouse input.
+    local titleBar = CreateFrame("Frame", nil, frame)
+    titleBar:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+    titleBar:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -28, 0)
+    titleBar:SetHeight(TITLE_HEIGHT)
+    titleBar:EnableMouse(true)
+    titleBar:RegisterForDrag("LeftButton")
+    titleBar:SetScript("OnDragStart", function() frame:StartMoving() end)
+    titleBar:SetScript("OnDragStop", function()
+        frame:StopMovingOrSizing()
+        SavePosition()
+    end)
+
+    -- Sidebar.
+    local sidebar = CreateFrame("Frame", nil, frame)
+    sidebar:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -TITLE_HEIGHT)
+    sidebar:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 1, 1)
+    sidebar:SetWidth(SIDEBAR_WIDTH)
+    local sidebarBack = sidebar:CreateTexture(nil, "BACKGROUND", nil, 2)
+    sidebarBack:SetAllPoints(sidebar)
+    sidebarBack:SetColorTexture(0.015, 0.015, 0.02, 0.9)
+    local divider = sidebar:CreateTexture(nil, "ARTWORK")
+    divider:SetPoint("TOPRIGHT", sidebar, "TOPRIGHT", 0, 0)
+    divider:SetPoint("BOTTOMRIGHT", sidebar, "BOTTOMRIGHT", 0, 0)
+    divider:SetWidth(1)
+    divider:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.3)
+
+    local logo = sidebar:CreateTexture(nil, "ARTWORK")
+    logo:SetSize(34, 34)
+    logo:SetPoint("TOPLEFT", sidebar, "TOPLEFT", 10, -10)
+    logo:SetTexture(626007)
+    logo:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    local name = sidebar:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    name:SetPoint("TOPLEFT", logo, "TOPRIGHT", 8, -1)
+    name:SetText("Warlock HUD")
+    local tagline = sidebar:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    tagline:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -3)
+    tagline:SetText(version and ("Version " .. version) or "Settings")
+
+    local nav = CreateFrame("Frame", nil, sidebar)
+    nav:SetPoint("TOPLEFT", sidebar, "TOPLEFT", 4, -56)
+    nav:SetPoint("BOTTOMRIGHT", sidebar, "BOTTOMRIGHT", -5, 44)
+    frame.nav = nav
+
+    local hint = sidebar:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    hint:SetPoint("BOTTOMLEFT", sidebar, "BOTTOMLEFT", 10, 10)
+    hint:SetWidth(SIDEBAR_WIDTH - 20)
+    hint:SetJustifyH("LEFT")
+    hint:SetText("Changes save immediately.\n/whud toggles this window.")
+
+    contentHost = CreateFrame("Frame", nil, frame)
+    contentHost:SetPoint("TOPLEFT", frame, "TOPLEFT",
+        SIDEBAR_WIDTH + PADDING, -(TITLE_HEIGHT + PADDING))
+    contentHost:SetSize(PAGE_WIDTH, PAGE_HEIGHT)
+
+    frame:SetScript("OnShow", function()
+        if PlaySound and SOUNDKIT and SOUNDKIT.IG_MAINMENU_OPEN then
+            PlaySound(SOUNDKIT.IG_MAINMENU_OPEN)
+        end
+    end)
+    frame:SetScript("OnHide", function()
+        if PlaySound and SOUNDKIT and SOUNDKIT.IG_MAINMENU_CLOSE then
+            PlaySound(SOUNDKIT.IG_MAINMENU_CLOSE)
+        end
+        GameTooltip:Hide()
+    end)
+
+    -- Escape closes the window like other UI panels.
+    if UISpecialFrames then
+        local listed = false
+        for _, value in ipairs(UISpecialFrames) do
+            if value == "WarlockHudSettingsFrame" then listed = true break end
+        end
+        if not listed then table.insert(UISpecialFrames, "WarlockHudSettingsFrame") end
+    end
+
+    RestorePosition()
+    Window.Rebuild()
+end
+
+function Window.Open(key)
+    if not frame then CreateWindow() end
+    if SettingsPanel and SettingsPanel.IsShown and SettingsPanel:IsShown()
+        and HideUIPanel then
+        HideUIPanel(SettingsPanel)
+    end
+    local state = State()
+    frame:Show()
+    frame:Raise()
+    SelectPage(key or activeKey or (state and state.page))
+    return true
+end
+
+function Window.Toggle(key)
+    if frame and frame:IsShown() and (not key or key == activeKey) then
+        frame:Hide()
+        return true
+    end
+    return Window.Open(key)
+end
+
+function Window.IsShown()
+    return frame ~= nil and frame:IsShown()
+end
+
+function Window.ResetPosition()
+    local state = State()
+    if state then state.point, state.relativePoint, state.x, state.y = nil, nil, nil, nil end
+    if frame then RestorePosition() end
+end
+
+-- Key binding (Bindings.xml) and global helpers.
+BINDING_HEADER_WARLOCKHUD = "Warlock HUD"
+BINDING_NAME_WARLOCKHUD_TOGGLE_SETTINGS = "Toggle settings window"
+
+function WarlockHudToggleSettings(key)
+    return Window.Toggle(key)
+end

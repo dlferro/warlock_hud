@@ -39,6 +39,7 @@ function WarlockHudOptionsRows.BuildLayout(context)
         local defaults = DefaultProfile()
         ResetRowValues("mainSize", "mainOrder", api.MainKeys, defaults)
         ResetRowValues("cooldownSize", "cooldownOrder", api.CooldownKeys, defaults)
+        WarlockHudSpecAuras.ResetOrder(Profile())
         Profile().enabled.executeMarker = nil
         Profile().enabled.executeMarker35 = nil
         MarkChanged()
@@ -60,8 +61,13 @@ function WarlockHudOptionsRows.BuildConsumes(context)
         function(value)
             Profile().consumesEnabled = value
             if api.RefreshRowVisibility then api.RefreshRowVisibility() end
-        end, "The row stays movable in Edit Mode when disabled.", false)
-    Text(consumeLayout, "Icon size", 20, -125, "GameFontNormal")
+        end, "The row stays movable in Edit Mode when disabled. In the combined bar, this hides consumes from the bar.", false)
+    Check(consumeLayout, 300, -80, "One missing-only bar with Buffs",
+        function() return Profile().combinedMissingBar ~= false end,
+        function(value) Profile().combinedMissingBar = value end,
+        "Same setting as on the Buffs page. Active consumes hide; missing ones appear after missing buffs in one bar.")
+    Text(consumeLayout, "Icon size (separate rows only; the combined bar uses the Buffs size)",
+        20, -125, "GameFontNormal")
     SizeSlider(consumeLayout, "Consume icon size", "consumeSize", 16, 64, 20, -150)
     local trackedFrame = CreateFrame("Frame", nil, consumeLayout)
     trackedFrame:SetSize(504, 144)
@@ -177,20 +183,37 @@ function WarlockHudOptionsRows.BuildBuffs(context)
         Profile().colorActiveBuffs = nil
         MarkChanged()
     end, 102, 68, true, true, 50, 50)
-    Text(buffLayout, "Buff reminders", 20, -400, "GameFontNormal")
-    Text(buffLayout, "Fortitude, Wild, Intellect, Spirit, Kings, and Salvation include group versions.",
-        20, -427, "GameFontHighlightSmall")
-    Text(buffLayout, "Demon Armor / Skin glows when missing.",
-        20, -449, "GameFontHighlightSmall")
-    Text(buffLayout, "Missing group buffs pulse red when your group has the matching class.",
-        20, -471, "GameFontHighlightSmall")
-    Check(buffLayout, 20, -490, "Color when active; grey when missing",
+    Text(buffLayout, "Display", 20, -390, "GameFontNormal")
+    Check(buffLayout, 20, -408, "One missing-only bar for buffs and consumes",
+        function() return Profile().combinedMissingBar ~= false end,
+        function(value) Profile().combinedMissingBar = value end,
+        "On: one bar shows only your missing self-cast buffs (Demon Armor / Skin, Soul Link) and missing consumes, packed left to right. Group buffs from other players are not shown. Off: separate Buffs and Consumes rows with active timers. While auras are restricted in combat, the bar keeps the last readable state.")
+    local testButton = context.Button(buffLayout, "Test bar", 470, -406, 110, function(self)
+        if not api.TestMissingBar then return end
+        if not api.TestMissingBar(15) then
+            print("|cffff7a7aWarlock HUD:|r Turn on the combined bar first. The HUD must be built (out of combat).")
+        end
+    end)
+    testButton:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Test bar")
+        GameTooltip:AddLine("Shows Demon Armor / Skin, Soul Link, and every tracked consume in the combined bar as missing for 15 seconds. Click again to stop. Also: /whud testbar", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    testButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    Text(buffLayout, "Combined bar: only self-cast buffs (Demon Armor / Skin, Soul Link) plus consumes.",
+        20, -436, "GameFontHighlightSmall")
+    Text(buffLayout, "Group buffs, sacrifice buffs, and Unending Breath show only in the separate Buffs row.",
+        20, -454, "GameFontHighlightSmall")
+    Text(buffLayout, "Separate rows: missing group buffs pulse when your group has the matching class.",
+        20, -472, "GameFontHighlightSmall")
+    Check(buffLayout, 20, -490, "Color when active; grey when missing (separate rows)",
         function() return Profile().colorActiveBuffs ~= false end,
         function(value)
             if value then Profile().colorActiveBuffs = nil
             else Profile().colorActiveBuffs = false end
         end,
-        "On (default): color when active, grey when missing. Off reverses the colors. Missing-buff pulses stay red.")
+        "Separate rows only. On (default): color when active, grey when missing. Off reverses the colors. Missing-buff pulses stay red. The combined bar always shows its icons in color.")
     return buffLayout
 end
 

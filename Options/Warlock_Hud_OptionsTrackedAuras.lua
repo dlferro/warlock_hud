@@ -9,10 +9,36 @@ function WarlockHudOptionsTrackedAuras.Build(context)
     local refreshers = context.refreshers
 
     local spells = Panel("Warlock HUD - Tracked Auras")
-    Text(spells, "Check effects to track. Banes, Curses, and Drains share one HUD slot.",
-        20, -50, "GameFontHighlightSmall")
-    Text(spells, "Default menus choose the idle icon shown for each shared slot.",
-        20, -69, "GameFontHighlightSmall")
+    local specAuras = WarlockHudSpecAuras
+    Check(spells, 20, -44, "Start from my talent spec's defaults",
+        function() return specAuras.IsAuto(Profile()) end,
+        function(value) Profile().autoTrackedAuras = value end,
+        "On (default): your spec (the talent tree with the most points) picks which "
+            .. "DoTs, Banes, and Drains its rotation uses, here and in Multi-Target DoTs. "
+            .. "Check or uncheck any of them to add or remove it; changes are saved for "
+            .. "that spec only. Curses, Fear, and Banish always follow your own checkboxes. "
+            .. "Turn this off to ignore spec defaults and use one manual list.",
+        nil, 22, 5)
+    local specStatus = Text(spells, "", 20, -71, "GameFontHighlightSmall")
+    local function GovernedBySpec(spell)
+        return specAuras.PresetValue(Profile(), spell.name) ~= nil
+    end
+    refreshers[#refreshers + 1] = function()
+        specAuras.Invalidate()
+        local spec, points = specAuras.Spec()
+        local split = points and (points.affliction .. "/" .. points.demonology
+            .. "/" .. points.destruction) or "?"
+        if not specAuras.IsAuto(Profile()) then
+            specStatus:SetText("Manual: check effects to track. Banes, Curses, and "
+                .. "Drains share one HUD slot.")
+        elseif spec then
+            specStatus:SetText("Spec: " .. specAuras.Labels[spec] .. " (" .. split
+                .. "). Boxes start from its defaults; your changes stay with this spec.")
+        else
+            specStatus:SetText("Spec not detected (" .. split .. "); using your "
+                .. "manual choices until one tree leads.")
+        end
+    end
     local spellGroups = {
         { title = "Core Effects", x = 20, y = -90,
             contains = function(spell)
@@ -101,15 +127,31 @@ function WarlockHudOptionsTrackedAuras.Build(context)
         local index = 0
         for _, spell in ipairs(api.Spells) do
             if group.contains(spell) then
-                Check(spells, group.x, group.y - 30 - index * (group.spacing or 31), spell.name,
-                    function() return Profile().enabled[spell.name] ~= false end,
+                local check = Check(spells, group.x,
+                    group.y - 30 - index * (group.spacing or 31), spell.name,
+                    function() return specAuras.Tracked(Profile(), spell.name) end,
                     function(value)
-                        if value then
-                            Profile().enabled[spell.name] = nil
-                        else
-                            Profile().enabled[spell.name] = false
-                        end
+                        -- Under a spec this saves a per-spec change from its
+                        -- default; otherwise it writes the manual choice.
+                        specAuras.SetTracked(Profile(), spell.name, value)
                     end, SpellHelp(spell), nil, 22, 5)
+                local help = SpellHelp(spell)
+                check:SetScript("OnEnter", function(self)
+                    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                    GameTooltip:SetText(spell.name)
+                    GameTooltip:AddLine(help, 1, 1, 1, true)
+                    if GovernedBySpec(spell) then
+                        local label = specAuras.Labels[specAuras.Spec()] or "Spec"
+                        local default = specAuras.PresetValue(Profile(), spell.name)
+                        local line = label .. " default: " .. (default and "tracked" or "not tracked") .. "."
+                        if specAuras.Override(Profile(), spell.name) ~= nil then
+                            line = line .. " You changed it for this spec; Reset Page restores the default."
+                        end
+                        GameTooltip:AddLine(line, 1, 0.82, 0, true)
+                    end
+                    GameTooltip:Show()
+                end)
+                check:SetScript("OnLeave", function() GameTooltip:Hide() end)
                 index = index + 1
             end
         end
@@ -130,6 +172,8 @@ function WarlockHudOptionsTrackedAuras.Build(context)
         nil, 22, 5)
     ResetPageButton(spells, "Tracked Auras", function()
         for _, spell in ipairs(api.Spells) do Profile().enabled[spell.name] = nil end
+        Profile().autoTrackedAuras = true
+        specAuras.ClearOverrides(Profile())
         Profile().defaultDotIcons = {}
         Profile().colorActiveDoTs = nil
         Profile().dotTimerMilliseconds = true

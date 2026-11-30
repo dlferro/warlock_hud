@@ -25,6 +25,7 @@ SetMissingGlow = function(glow, status)
     glow.applied = status
     glow.shown = status == false
 end
+LayoutMissingBar = function() end
 consumeState.effects = {}
 consumeState.glows = { wizardoil = { pulseIcon = { SetAlpha = function() end } } }
 consumeState.oilTexture = 'oil-icon'

@@ -105,7 +105,7 @@ local function CreateButton()
     end)
     button:SetScript("OnClick", function(self)
         if self.dragged or self.dragging then return end
-        if not (WarlockHudOpenSettings and WarlockHudOpenSettings()) then
+        if not (WarlockHudToggleSettings and WarlockHudToggleSettings()) then
             print("|cffff7a7aWarlock HUD:|r Settings are not ready yet. Try /whud.")
         end
     end)

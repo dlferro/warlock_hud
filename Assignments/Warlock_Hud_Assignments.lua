@@ -629,7 +629,7 @@ local function PlayerStatus()
             local spell = AssignedSpell(category, key)
             if not Known(spell) then
                 messages[#messages + 1] = Label(category, key) .. ": Not known"
-            elseif Profile().enabled[spell.name] == false then
+            elseif not WarlockHudSpecAuras.Tracked(Profile(), spell.name) then
                 messages[#messages + 1] = Label(category, key) .. ": aura tracking disabled"
             end
         end

@@ -72,6 +72,9 @@ consumeState.firestoneEnchantIconID = WarlockHudPlayerEffects.FirestoneEnchantIc
 consumeState.spellstoneEnchantIconID = WarlockHudPlayerEffects.SpellstoneEnchantIconID
 local buffIDs = {}
 local buffSlotCreated = {}
+-- Combined missing bar: set at build time so layout always matches the widgets
+-- that exist. Active buffs and consumes get no native aura button in this mode.
+local missingBar = { built = false, buffs = {}, consumes = {} }
 
 for _, buff in ipairs(BUFFS) do
     buffIDs[buff.key] = {}
@@ -239,6 +242,8 @@ local function InitializeProfiles()
         end
     end
     profile = WarlockHudDB.profiles[WarlockHudDB.activeProfile]
+    -- Sort Target DoTs by the current spec's rotation (or its saved order).
+    WarlockHudSpecAuras.ApplyOrder(profile)
     ICON_SIZE = profile.mainSize
     COOLDOWN_ICON_SIZE = profile.cooldownSize
     BUFF_ICON_SIZE = profile.buffSize
@@ -269,8 +274,10 @@ local function SetAddonEnabled(value)
     if WarlockHudRefreshWandBinding then WarlockHudRefreshWandBinding() end
 end
 
+-- Target-effect names may follow the talent-spec preset; every other key
+-- (buffs, cooldowns, consumes) falls through to the saved manual choice.
 local function Enabled(key)
-    return profile and profile.enabled[key] ~= false
+    return profile and WarlockHudSpecAuras.Tracked(profile, key)
 end
 
 local function GetDotDefaultSpell(key)
@@ -482,6 +489,23 @@ local function MakeReminderGlow(anchor, x, border, iconSize, red)
     return glow
 end
 
+-- Combined-bar styling follows EllesmereUI's buff reminders: no glow or
+-- motion (the icon appearing is the alert), icons edge to edge with no
+-- labels, a bag count for items, and grey when a click cannot fix it. The empty
+-- frame keeps the reminder-glow interface the update code expects.
+local function MakeQuietGlow(anchor)
+    local glow = CreateFrame("Frame", nil, anchor)
+    glow:Hide()
+    return glow
+end
+
+-- Combined-bar icons get no glow; separate rows keep their pulse.
+local function MakeBarGlow(anchor, x, border, iconSize, red)
+    if missingBar.built then return MakeQuietGlow(anchor) end
+    return MakeReminderGlow(anchor, x, border, iconSize, red)
+end
+missingBar.MakeBarGlow = MakeBarGlow
+
 local function Report(message)
     print("|cffff7a7aWarlock HUD:|r " .. message)
 end
@@ -588,11 +612,20 @@ end
 local function RowAlpha(key)
     if not profile then return end
     local editMode = EditModeManagerFrame and EditModeManagerFrame:IsShown()
-    if key == "consumes" and profile.consumesEnabled == false and not editMode then
-        return 0
-    end
-    if key == "buffs" and profile.buffsEnabled == false and not editMode then
-        return 0
+    if key == "buffs" and missingBar.built and missingBar.testUntil then return 1 end
+    if missingBar.built then
+        -- Each section of the combined bar is filtered in LayoutMissingBar.
+        if key == "buffs" and profile.buffsEnabled == false
+            and profile.consumesEnabled == false and not editMode then
+            return 0
+        end
+    else
+        if key == "consumes" and profile.consumesEnabled == false and not editMode then
+            return 0
+        end
+        if key == "buffs" and profile.buffsEnabled == false and not editMode then
+            return 0
+        end
     end
     local settings = profile.showOutOfCombat or {}
     return (InCombatLockdown() or editMode or settings[key] ~= false) and 1 or 0
@@ -604,6 +637,11 @@ local function UpdateRowVisibility()
         mask:SetAlpha(alpha)
         if key == "shards" and shardState.button then
             shardState.button:EnableMouse(alpha == 1)
+        end
+        if key == "buffs" and not InCombatLockdown() then
+            for _, button in pairs(missingBar.buttons or {}) do
+                button:EnableMouse(alpha == 1)
+            end
         end
     end
 end
@@ -850,11 +888,312 @@ local function ReadPlayerBuffIDs(spellIDs)
     return false
 end
 
+-- Reminder icons start grey in the separate rows (colored = active). The
+-- combined bar only ever shows missing effects, so its icons stay in color.
+local function ReminderDesaturated(colorActive)
+    if missingBar.built then return false end
+    return colorActive ~= false
+end
+-- Build is near Lua 5.1's 60-upvalue limit; reach bar helpers through missingBar.
+missingBar.ReminderDesaturated = ReminderDesaturated
+
+-- Click actions for the combined bar. Secure attributes can only change out
+-- of combat, so actions are refreshed then and stay fixed during combat.
+local STONE_CREATE_SPELLS = {
+    spellstone = { "Create Spellstone (Master)", "Create Spellstone (Major)",
+        "Create Spellstone (Greater)", "Create Spellstone" },
+    firestone = { "Create Firestone (Major)", "Create Firestone (Greater)",
+        "Create Firestone", "Create Firestone (Lesser)" },
+}
+local STONE_ITEM_PATTERNS = { spellstone = "Spellstone", firestone = "Firestone",
+    oil = "Wizard Oil" }
+
+local function HighestKnownSpell(names)
+    if not C_Spell or not C_Spell.GetSpellIDForSpellIdentifier then return nil end
+    for _, name in ipairs(names) do
+        local ok, spellID = pcall(C_Spell.GetSpellIDForSpellIdentifier, name)
+        if ok and type(spellID) == "number"
+            and (not issecretvalue or not issecretvalue(spellID))
+            and KnownSpellID(spellID) == true then
+            return name
+        end
+    end
+end
+
+-- Talent points by tree (1 Affliction, 2 Demonology, 3 Destruction).
+local function TalentPoints(tab)
+    if not GetNumTalents or not GetTalentInfo then return 0 end
+    local ok, count = pcall(GetNumTalents, tab)
+    if not ok or type(count) ~= "number" then return 0 end
+    local total = 0
+    for index = 1, count do
+        local found, _, _, _, _, rank = pcall(GetTalentInfo, tab, index)
+        if found and type(rank) == "number" then total = total + rank end
+    end
+    return total
+end
+
+-- Destruction uses Firestone (Fire damage and crit). Affliction uses
+-- Spellstone (Shadow damage and haste). Demonology follows its secondary
+-- tree: Fire builds lean Destruction, Shadow builds lean Affliction.
+local function PreferredStone()
+    local affliction, destruction = TalentPoints(1), TalentPoints(3)
+    local preferred = destruction > affliction and "firestone" or "spellstone"
+    local other = preferred == "firestone" and "spellstone" or "firestone"
+    -- While leveling, a stone may not be learned yet; fall back to the other.
+    if not HighestKnownSpell(STONE_CREATE_SPELLS[preferred])
+        and HighestKnownSpell(STONE_CREATE_SPELLS[other]) then
+        return other
+    end
+    return preferred
+end
+
+local function FindBagItem(pattern)
+    if not C_Container or not C_Container.GetContainerNumSlots then return nil end
+    for bag = 0, 4 do
+        local slots = C_Container.GetContainerNumSlots(bag) or 0
+        for slot = 1, slots do
+            local itemID = C_Container.GetContainerItemID(bag, slot)
+            if itemID then
+                local name = C_Item and C_Item.GetItemNameByID
+                    and C_Item.GetItemNameByID(itemID)
+                if name and name:find(pattern, 1, true) then return itemID, name end
+            end
+        end
+    end
+end
+
+-- Spell power foods in WoW Forever, best first (per Wowhead's Forever
+-- warlock guide). Matched by exact item name; usable ones only.
+local SPELL_POWER_FOODS = {
+    "Baked Salmon", "Lobster Stew",              -- +28 spell power, level 45
+    "Nightfin Soup", "Spotted Yellowtail",       -- +22, level 35
+    "Briny Seafood Stew",                        -- +14, level 25
+    "Sagefish Delight", "Smoked Sagefish",       -- level 10
+    "Rainbow Fin Albacore",                      -- +1, level 5
+}
+
+local function FindBestFood()
+    if not C_Container or not C_Container.GetContainerNumSlots
+        or not C_Item or not C_Item.GetItemNameByID then return nil end
+    local found = {}
+    for bag = 0, 4 do
+        local slots = C_Container.GetContainerNumSlots(bag) or 0
+        for slot = 1, slots do
+            local itemID = C_Container.GetContainerItemID(bag, slot)
+            local name = itemID and C_Item.GetItemNameByID(itemID)
+            if name then found[name] = found[name] or itemID end
+        end
+    end
+    for _, name in ipairs(SPELL_POWER_FOODS) do
+        local itemID = found[name]
+        local usable = itemID and (not C_Item.IsUsableItem
+            or C_Item.IsUsableItem(itemID))
+        if usable then return itemID, name end
+    end
+end
+
+local function MissingBarAction(key)
+    if key == "wellfed" then
+        local itemID, name = FindBestFood()
+        return itemID and { type = "item", item = "item:" .. itemID,
+            label = "Eat " .. name, itemID = itemID }
+    end
+    if key == "armor" then
+        local name = HighestKnownSpell({ "Demon Armor", "Demon Skin" })
+        return name and { type = "spell", spell = name, label = "Cast " .. name }
+    elseif key == "soullink" then
+        return HighestKnownSpell({ "Soul Link" })
+            and { type = "spell", spell = "Soul Link", label = "Cast Soul Link" }
+    elseif key == "wizardoil" then
+        local stone = PreferredStone()
+        local label = stone == "firestone" and "Firestone" or "Spellstone"
+        local itemID, itemName = FindBagItem(STONE_ITEM_PATTERNS[stone])
+        if itemID then
+            return { type = "macro", macrotext = "/use item:" .. itemID .. "\n/use 16",
+                label = "Apply " .. (itemName or label) .. " to your main hand",
+                itemID = itemID }
+        end
+        local create = HighestKnownSpell(STONE_CREATE_SPELLS[stone])
+        if create then
+            return { type = "spell", spell = create,
+                label = create .. ", then click again to apply it" }
+        end
+        local oilID, oilName = FindBagItem(STONE_ITEM_PATTERNS.oil)
+        if oilID then
+            return { type = "macro", macrotext = "/use item:" .. oilID .. "\n/use 16",
+                label = "Apply " .. (oilName or "Wizard Oil") .. " to your main hand",
+                itemID = oilID }
+        end
+        return nil
+    end
+    for _, effect in ipairs(consumeState.effects) do
+        if effect.key == key and effect.itemID and C_Item and C_Item.GetItemCount
+            and (C_Item.GetItemCount(effect.itemID) or 0) > 0 then
+            local name = C_Item.GetItemNameByID and C_Item.GetItemNameByID(effect.itemID)
+            return { type = "item", item = "item:" .. effect.itemID,
+                label = "Use " .. (name or effect.label), itemID = effect.itemID }
+        end
+    end
+end
+
+local function RefreshMissingBarActions()
+    if not missingBar.built or InCombatLockdown() then return end
+    for key, button in pairs(missingBar.buttons or {}) do
+        local action = MissingBarAction(key)
+        button:SetAttribute("type", action and action.type or nil)
+        button:SetAttribute("spell", action and action.spell or nil)
+        button:SetAttribute("item", action and action.item or nil)
+        button:SetAttribute("macrotext", action and action.macrotext or nil)
+        button.actionLabel = action and action.label
+        local holder = button:GetParent()
+        if holder then
+            if not holder.barCount then
+                local count = holder:CreateFontString(nil, "OVERLAY",
+                    "NumberFontNormalSmall")
+                count:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", -1, 1)
+                holder.barCount = count
+            end
+            local itemCount = action and action.itemID and C_Item and C_Item.GetItemCount
+                and C_Item.GetItemCount(action.itemID) or 0
+            holder.barCount:SetText(itemCount > 1 and tostring(itemCount) or "")
+        end
+        -- Grey icons have nothing to click: not learned or none in bags.
+        local glow = key == "armor" and armorGlow
+            or key == "wellfed" and wellFedGlow
+            or key == "soullink" and groupBuffIcons.soulLinkReminder
+                and groupBuffIcons.soulLinkReminder.glow
+            or consumeState.glows and consumeState.glows[key]
+        if glow then
+            glow.noAction = action == nil
+            if glow.pulseIcon then glow.pulseIcon:SetDesaturated(action == nil) end
+        end
+    end
+end
+
+local function MakeMissingBarButton(holder, key)
+    local button = CreateFrame("Button", nil, holder, "SecureActionButtonTemplate")
+    button:SetAllPoints(holder)
+    button:SetFrameLevel(holder:GetFrameLevel() + 10)
+    button:RegisterForClicks("AnyUp", "AnyDown")
+    button:SetScript("OnEnter", function(self)
+        local holderEnter = holder:GetScript("OnEnter")
+        if holderEnter then
+            holderEnter(holder)
+        else
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText((missingBar.NAMES[key] or "Buff") .. " missing")
+        end
+        GameTooltip:AddLine(self.actionLabel and ("Click: " .. self.actionLabel)
+            or "Nothing to click: not learned or none in your bags.", 0.4, 1, 0.4, true)
+        GameTooltip:Show()
+    end)
+    button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    missingBar.buttons = missingBar.buttons or {}
+    missingBar.buttons[key] = button
+    return button
+end
+missingBar.MakeMissingBarButton = MakeMissingBarButton
+
+-- Tooltip titles for combined-bar icons (the bar itself has no labels).
+missingBar.NAMES = {
+    armor = "Demon Armor / Demon Skin", soullink = "Soul Link", wellfed = "Well Fed",
+    flask = "Flask", spelldamage = "Spell Damage Elixir",
+    shadow = "Shadow Damage Elixir", fire = "Fire Damage Elixir",
+    manaregen = "Mana Regeneration", owl = "Elixir of the Owl",
+    wickedregen = "Elixir of Wicked Regeneration",
+    greaterfortitude = "Elixir of Greater Fortitude",
+    phalanx = "Elixir of the Phalanx", whale = "Elixir of the Whale",
+}
+
+-- Packs the combined bar left to right with only confirmed-missing effects.
+-- A nil (unreadable) aura state keeps the last readable answer, so the bar
+-- does not empty itself while auras are restricted in combat.
+local function LayoutMissingBar()
+    if not missingBar.built or not profile or not rowFrames.buffAnchor then return end
+    -- Holders own secure click buttons, so they cannot move or hide in
+    -- combat. Keep the bar as it was and lay it out again afterwards.
+    if InCombatLockdown() then
+        missingBar.pendingLayout = true
+        return
+    end
+    missingBar.pendingLayout = false
+    RefreshMissingBarActions()
+    local size = BUFF_ICON_SIZE
+    -- Icons sit edge to edge like the other rows.
+    local spacing = ICON_SPACING
+    local visible = 0
+    local function Place(holder, missing, key)
+        if not holder then return end
+        holder:SetShown(missing and true or false)
+        if missing then
+            holder:ClearAllPoints()
+            holder:SetPoint("CENTER", rowFrames.buffAnchor, "LEFT",
+                visible * (size + spacing) + size / 2, 0)
+            visible = visible + 1
+        end
+    end
+    local holders = groupBuffIcons.holders or {}
+    if missingBar.testUntil then
+        -- Test preview: every built buff and consume shows as missing. The
+        -- normal update functions restore real state when the test ends.
+        local function Force(part) if part then part:Show() end end
+        for _, entry in ipairs(groupBuffIcons) do
+            Force(entry.icon); Force(entry.border); Force(entry.glow)
+        end
+        local soulLink = groupBuffIcons.soulLinkReminder
+        if soulLink then
+            Force(soulLink.icon); Force(soulLink.border); Force(soulLink.glow)
+        end
+        Force(armorGlow)
+        Force(wellFedGlow)
+        for _, glow in pairs(consumeState.glows or {}) do Force(glow) end
+        for _, key in ipairs(missingBar.buffs) do Place(holders[key], true, key) end
+        for _, key in ipairs(missingBar.consumes) do
+            Place((consumeState.holders or {})[key], true, key)
+        end
+        return
+    end
+    local buffsOn = profile.buffsEnabled ~= false
+    for _, key in ipairs(missingBar.buffs) do
+        local missing = false
+        if buffsOn then
+            if key == "armor" then
+                missing = armorGlow ~= nil and armorGlow.lastStatus == false
+            elseif key == "soullink" then
+                local reminder = groupBuffIcons.soulLinkReminder
+                missing = reminder ~= nil and reminder.icon:IsShown()
+            else
+                for _, entry in ipairs(groupBuffIcons) do
+                    if entry.buff.key == key then
+                        missing = entry.hasCaster == true and entry.hasBuff == false
+                        break
+                    end
+                end
+            end
+        end
+        Place(holders[key], missing, key)
+    end
+    local consumesOn = profile.consumesEnabled ~= false
+    local consumeHolders = consumeState.holders or {}
+    for _, key in ipairs(missingBar.consumes) do
+        local glow = key == "wellfed" and wellFedGlow
+            or (consumeState.glows and consumeState.glows[key])
+        Place(consumeHolders[key], consumesOn and glow ~= nil
+            and glow.lastStatus == false, key)
+    end
+end
+
 local function SetMissingGlow(glow, status, colorActive)
     if not glow then return end
+    if status ~= nil then glow.lastStatus = status end
     if status ~= nil and glow.pulseIcon and profile then
-        glow.pulseIcon:SetDesaturated((status == true)
-            ~= (colorActive ~= false))
+        if missingBar.built then
+            glow.pulseIcon:SetDesaturated(glow.noAction == true)
+        else
+            glow.pulseIcon:SetDesaturated((status == true)
+                ~= (colorActive ~= false))
+        end
     end
     local missing = status == false
     glow:SetShown(missing)
@@ -864,6 +1203,7 @@ end
 local function UpdateArmorGlow()
     SetMissingGlow(armorGlow, ReadPlayerBuffNames({ "Demon Armor", "Demon Skin" }),
         profile.colorActiveBuffs)
+    LayoutMissingBar()
 end
 
 local function UpdateWellFedGlow()
@@ -878,6 +1218,7 @@ local function UpdateWellFedGlow()
         wellFedGlow:Hide()
         if wellFedGlow.pulseIcon then wellFedGlow.pulseIcon:SetAlpha(1) end
     end
+    LayoutMissingBar()
 end
 
 local function ReadConsumableEffect(effect)
@@ -996,6 +1337,7 @@ local function UpdateConsumableGlows()
             oilGlow.pulseIcon:SetAlpha(1)
         end
     end
+    LayoutMissingBar()
 end
 
 local function ReadGroupBuff(buff)
@@ -1101,8 +1443,12 @@ local function UpdateDemonology()
         soulLinkReminder.glow:SetShown(missing)
         if not missing then soulLinkReminder.icon:SetAlpha(1) end
         if active ~= nil then groupBuffIcons.soulLinkState = active end
-        soulLinkReminder.holder:SetShown(pet == true
-            or groupBuffIcons.soulLinkState == true)
+        -- In the combined bar this holder owns a secure button; the bar
+        -- layout decides its visibility out of combat.
+        if not missingBar.built then
+            soulLinkReminder.holder:SetShown(pet == true
+                or groupBuffIcons.soulLinkState == true)
+        end
     end
 end
 
@@ -1150,6 +1496,10 @@ local function UpdateGroupBuffs()
             entry.glow:SetShown(hasCaster and hasBuff == false)
             if hasBuff ~= false and entry.icon then entry.icon:SetAlpha(1) end
         end
+    end
+    if missingBar.built then
+        LayoutMissingBar()
+        return
     end
     local visible = 0
     local breathHolder
@@ -1401,8 +1751,9 @@ local function BuildProcAnchor(saved, procOrder)
 end
 
 local function BuildBuffAnchor(saved, buffOrder)
+    local spacing = ICON_SPACING
     local buffWidth = math.max(1, #buffOrder * BUFF_ICON_SIZE
-        + math.max(0, #buffOrder - 1) * ICON_SPACING)
+        + math.max(0, #buffOrder - 1) * spacing)
     rowFrames.buffAnchor = CreateFrame("Frame", nil, WarlockHudRowVisibility.masks.buffs)
     rowFrames.buffAnchor:SetSize(buffWidth, BUFF_ICON_SIZE)
     rowFrames.buffAnchor:SetMovable(true)
@@ -1433,7 +1784,8 @@ local function BuildBuffAnchor(saved, buffOrder)
     buffShade:SetColorTexture(0, 0.65, 0.85, 0.25)
     local buffLabel = rowFrames.buffMover:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     buffLabel:SetPoint("BOTTOM", rowFrames.buffMover, "TOP", 0, 5)
-    buffLabel:SetText("Warlock HUD Buffs")
+    buffLabel:SetText(missingBar.built and "Warlock HUD Missing Buffs"
+        or "Warlock HUD Buffs")
     rowFrames.buffMover:SetScript("OnDragStart", function()
         if not InCombatLockdown() then rowFrames.buffAnchor:StartMoving() end
     end)
@@ -1872,12 +2224,39 @@ local function Build()
     local buffOrder = VisibleOrder(profile.buffOrder)
     local consumeOrder = VisibleOrder(profile.consumeOrder)
     local procOrder = VisibleOrder(profile.procOrder)
+    missingBar.built = profile.combinedMissingBar ~= false
+    missingBar.buffs, missingBar.consumes = {}, {}
+    local barOrder = buffOrder
+    if missingBar.built then
+        -- The combined bar tracks only buffs you cast on yourself: Demon
+        -- Armor / Skin and Soul Link. Group buffs from other classes, and
+        -- active-only buffs (sacrifices, Unending Breath), stay in the
+        -- separate Buffs row.
+        local selfCast = { armor = true, soullink = true }
+        local remindable = {}
+        for _, key in ipairs(buffOrder) do
+            if selfCast[key] then
+                remindable[#remindable + 1] = key
+            end
+        end
+        buffOrder = remindable
+        consumeState.size = BUFF_ICON_SIZE
+        barOrder = {}
+        for _, key in ipairs(buffOrder) do
+            barOrder[#barOrder + 1] = key
+            missingBar.buffs[#missingBar.buffs + 1] = key
+        end
+        for _, key in ipairs(consumeOrder) do
+            barOrder[#barOrder + 1] = key
+            missingBar.consumes[#missingBar.consumes + 1] = key
+        end
+    end
     local saved = profile
     local rowWidth = BuildMainAnchor(saved, mainOrder)
 
     local cooldownWidth = BuildCooldownAnchor(saved, cooldownOrder)
 
-    BuildBuffAnchor(saved, buffOrder)
+    BuildBuffAnchor(saved, barOrder)
 
     local consumeWidth = BuildConsumeAnchor(saved, consumeOrder)
 
@@ -2057,9 +2436,9 @@ local function Build()
         C_Spell.GetSpellIDForSpellIdentifier("Demon Armor")
         or C_Spell.GetSpellIDForSpellIdentifier("Demon Skin") or 706))
     armorIcon:SetTexCoord(ICON_CROP, 1 - ICON_CROP, ICON_CROP, 1 - ICON_CROP)
-    armorIcon:SetDesaturated(profile.colorActiveBuffs ~= false)
+    armorIcon:SetDesaturated(missingBar.ReminderDesaturated(profile.colorActiveBuffs))
     local armorBorder = MakeBorder(armorHolder, 0, BUFF_ICON_SIZE)
-    armorGlow = MakeReminderGlow(armorHolder, 0, armorBorder, BUFF_ICON_SIZE)
+    armorGlow = missingBar.MakeBarGlow(armorHolder, 0, armorBorder, BUFF_ICON_SIZE)
     armorGlow.pulseIcon = armorIcon
 
     local armorIDs = {}
@@ -2077,6 +2456,7 @@ local function Build()
             if not known then ARMOR_IDS[#ARMOR_IDS + 1] = currentArmorID end
         end
     end
+    if not missingBar.built then
     playerAuras:AddAuraSlot("Demon Armor / Demon Skin", "HELPFUL|PLAYER", {
         candidateFilters = { includeSpellIDs = armorIDs },
         initializeFrame = function(button)
@@ -2098,10 +2478,13 @@ local function Build()
         end,
     })
     end
+    end
 
     local consumeHolders = {}
+    consumeState.holders = consumeHolders
     for index, key in ipairs(consumeOrder) do
-        local holder = CreateFrame("Frame", nil, consumeState.anchor)
+        local holder = CreateFrame("Frame", nil, missingBar.built
+            and rowFrames.buffAnchor or consumeState.anchor)
         holder:SetSize(consumeState.size, consumeState.size)
         holder:SetPoint("CENTER", consumeState.anchor, "LEFT",
             (index - 1) * (consumeState.size + ICON_SPACING)
@@ -2111,16 +2494,17 @@ local function Build()
     local foodX = Position(consumeOrder, "wellfed", consumeState.size)
     if foodX then
         local foodHolder = consumeHolders.wellfed
-        wellFedSlotCreated = true
         local foodIcon = foodHolder:CreateTexture(nil, "ARTWORK")
         foodIcon:SetSize(consumeState.size, consumeState.size)
         foodIcon:SetPoint("CENTER", foodHolder, "CENTER")
         foodIcon:SetTexture(C_Spell.GetSpellTexture(19705) or "Interface\\Icons\\INV_Misc_Food_15")
         foodIcon:SetTexCoord(ICON_CROP, 1 - ICON_CROP, ICON_CROP, 1 - ICON_CROP)
-        foodIcon:SetDesaturated(profile.colorActiveConsumes ~= false)
+        foodIcon:SetDesaturated(missingBar.ReminderDesaturated(profile.colorActiveConsumes))
         local foodBorder = MakeBorder(foodHolder, 0, consumeState.size)
-        wellFedGlow = MakeReminderGlow(foodHolder, 0, foodBorder, consumeState.size)
+        wellFedGlow = missingBar.MakeBarGlow(foodHolder, 0, foodBorder, consumeState.size)
         wellFedGlow.pulseIcon = foodIcon
+        if not missingBar.built then
+        wellFedSlotCreated = true
         consumeAuras:AddAuraSlot("Well Fed", "HELPFUL", {
             candidateFilters = { includeSpellIDs = wellFedIDs },
             initializeFrame = function(button)
@@ -2141,6 +2525,7 @@ local function Build()
                 button:SetDurationCooldown(cooldown)
             end,
         })
+        end
     end
 
     consumeState.glows = {}
@@ -2154,11 +2539,12 @@ local function Build()
                 and C_Item.GetItemIconByID(effect.itemID)
                 or C_Spell.GetSpellTexture(next(effect.ids)))
             icon:SetTexCoord(ICON_CROP, 1 - ICON_CROP, ICON_CROP, 1 - ICON_CROP)
-            icon:SetDesaturated(profile.colorActiveConsumes ~= false)
+            icon:SetDesaturated(missingBar.ReminderDesaturated(profile.colorActiveConsumes))
             local border = MakeBorder(holder, 0, consumeState.size)
-            local glow = MakeReminderGlow(holder, 0, border, consumeState.size, true)
+            local glow = missingBar.MakeBarGlow(holder, 0, border, consumeState.size, true)
             glow.pulseIcon = icon
             consumeState.glows[effect.key] = glow
+            if not missingBar.built then
             consumeState.slots[effect.key] = true
             consumeAuras:AddAuraSlot(effect.label, "HELPFUL|PLAYER", {
                 candidateFilters = { includeSpellIDs = effect.ids },
@@ -2182,6 +2568,7 @@ local function Build()
                     button:SetDurationCooldown(cooldown)
                 end,
             })
+            end
         end
     end
     local oilHolder = consumeHolders.wizardoil
@@ -2231,7 +2618,7 @@ local function Build()
         consumeState.spellstoneTexture = C_Item and C_Item.GetItemIconByID
             and C_Item.GetItemIconByID(5522) or 136121
         oilIcon:SetTexCoord(ICON_CROP, 1 - ICON_CROP, ICON_CROP, 1 - ICON_CROP)
-        oilIcon:SetDesaturated(profile.colorActiveConsumes ~= false)
+        oilIcon:SetDesaturated(missingBar.ReminderDesaturated(profile.colorActiveConsumes))
         local coatingCooldown = CreateFrame("Cooldown", nil, oilHolder,
             "CooldownFrameTemplate")
         coatingCooldown:SetAllPoints(oilHolder)
@@ -2243,7 +2630,7 @@ local function Build()
         coatingCooldown:Hide()
         consumeState.coatingCooldown = coatingCooldown
         local oilBorder = MakeBorder(oilHolder, 0, consumeState.size)
-        local oilGlow = MakeReminderGlow(oilHolder, 0, oilBorder,
+        local oilGlow = missingBar.MakeBarGlow(oilHolder, 0, oilBorder,
             consumeState.size, true)
         oilGlow.pulseIcon = oilIcon
         consumeState.glows.wizardoil = oilGlow
@@ -2267,9 +2654,9 @@ local function Build()
                     or buff.iconTexture
                     or "Interface\\Icons\\INV_Misc_QuestionMark")
                 icon:SetTexCoord(ICON_CROP, 1 - ICON_CROP, ICON_CROP, 1 - ICON_CROP)
-                icon:SetDesaturated(profile.colorActiveBuffs ~= false)
+                icon:SetDesaturated(missingBar.ReminderDesaturated(profile.colorActiveBuffs))
                 border = MakeBorder(holder, 0, BUFF_ICON_SIZE)
-                glow = MakeReminderGlow(holder, 0, border, BUFF_ICON_SIZE, true)
+                glow = missingBar.MakeBarGlow(holder, 0, border, BUFF_ICON_SIZE, true)
                 glow.pulseIcon = icon
             elseif buff.key == "soullink" then
                 icon = holder:CreateTexture(nil, "ARTWORK")
@@ -2277,9 +2664,9 @@ local function Build()
                 icon:SetTexture(C_Spell.GetSpellTexture(19028)
                     or "Interface\\Icons\\Spell_Shadow_GatherShadows")
                 icon:SetTexCoord(ICON_CROP, 1 - ICON_CROP, ICON_CROP, 1 - ICON_CROP)
-                icon:SetDesaturated(profile.colorActiveBuffs ~= false)
+                icon:SetDesaturated(missingBar.ReminderDesaturated(profile.colorActiveBuffs))
                 border = MakeBorder(holder, 0, BUFF_ICON_SIZE)
-                glow = MakeReminderGlow(holder, 0, border, BUFF_ICON_SIZE, true)
+                glow = missingBar.MakeBarGlow(holder, 0, border, BUFF_ICON_SIZE, true)
                 glow.pulseIcon = icon
                 groupBuffIcons.soulLinkReminder = { holder = holder, icon = icon,
                     border = border, glow = glow }
@@ -2289,8 +2676,9 @@ local function Build()
             groupBuffIcons[#groupBuffIcons + 1] = {
                 buff = buff, icon = icon, border = border, glow = glow,
             }
+            if not missingBar.built then
             buffSlotCreated[buff.key] = true
-            (buff.key == "soullink" and petAuras or playerAuras):AddAuraSlot(buff.key, "HELPFUL", {
+            ;(buff.key == "soullink" and petAuras or playerAuras):AddAuraSlot(buff.key, "HELPFUL", {
                 candidateFilters = { includeSpellIDs = buffIDs[buff.key] },
                 initializeFrame = function(button)
                     button:SetSize(BUFF_ICON_SIZE, BUFF_ICON_SIZE)
@@ -2313,6 +2701,7 @@ local function Build()
                     button:SetDurationCooldown(cooldown)
                 end,
             })
+            end
         end
     end
 
@@ -2361,6 +2750,18 @@ local function Build()
                 })
                 break
             end
+        end
+    end
+
+    missingBar.buttons = {}
+    if missingBar.built then
+        for _, key in ipairs(missingBar.buffs) do
+            local holder = groupBuffIcons.holders and groupBuffIcons.holders[key]
+            if holder then missingBar.MakeMissingBarButton(holder, key) end
+        end
+        for _, key in ipairs(missingBar.consumes) do
+            local holder = consumeState.holders and consumeState.holders[key]
+            if holder then missingBar.MakeMissingBarButton(holder, key) end
         end
     end
 
@@ -2421,6 +2822,9 @@ local function Rebuild()
     playerAuraContainer = nil
     consumeState.auraContainer = nil
     consumeState.glows, consumeState.slots = {}, nil
+    consumeState.holders = nil
+    missingBar.testUntil, missingBar.testToken = nil, nil
+    missingBar.buttons, missingBar.pendingLayout = {}, false
     wellFedSlotCreated = false
     buffSlotCreated = {}
     armorGlow = nil
@@ -2670,13 +3074,16 @@ events:SetScript("OnUpdate", function(_, elapsed)
             UpdateRange()
             UpdateStones()
             UpdateSpellCooldowns()
+            if missingBar.pendingLayout and not InCombatLockdown() then
+                LayoutMissingBar()
+            end
             if rowFrames.editMover then
                 local inEditMode = EditModeManagerFrame and EditModeManagerFrame:IsShown()
                 if inEditMode then
                     rowFrames.editMover:Show()
                     rowFrames.cooldownMover:Show()
                     rowFrames.buffMover:Show()
-                    consumeState.mover:Show()
+                    consumeState.mover:SetShown(not missingBar.built)
                     rowFrames.procMover:Show()
                     if shardState.mover then shardState.mover:Show() end
                 else
@@ -2928,7 +3335,19 @@ SlashCmdList.WARLOCKHUD = function(message)
         DebugState()
         return
     end
-    if WarlockHudOpenSettings and WarlockHudOpenSettings() then
+    if message == "testbar" then
+        if not WarlockHudAPI.TestMissingBar(15) then
+            Report("Turn on the combined missing bar first. The HUD must be built (out of combat).")
+        end
+        return
+    end
+    if message == "resetwindow" and WarlockHudSettingsWindow then
+        WarlockHudSettingsWindow.ResetPosition()
+        WarlockHudSettingsWindow.Open()
+        return
+    end
+    if WarlockHudToggleSettings
+        and WarlockHudToggleSettings(message ~= "" and message or nil) then
         return
     end
     Build()
@@ -2992,6 +3411,34 @@ WarlockHudAPI = {
         UpdateConsumableGlows()
     end,
     RefreshRowVisibility = UpdateRowVisibility,
+    -- Shows every combined-bar icon as missing for a few seconds, or ends an
+    -- active test. Returns false when the combined bar is not built.
+    TestMissingBar = function(seconds)
+        if not missingBar.built or not rowFrames.buffAnchor then return false end
+        local token = {}
+        local function Finish()
+            if missingBar.testToken ~= token then return end
+            missingBar.testUntil, missingBar.testToken = nil, nil
+            UpdateArmorGlow()
+            UpdateWellFedGlow()
+            UpdateConsumableGlows()
+            UpdateGroupBuffs()
+            UpdateRowVisibility()
+        end
+        if missingBar.testUntil then
+            missingBar.testToken = token
+            Finish()
+            return true
+        end
+        seconds = seconds or 15
+        missingBar.testToken = token
+        missingBar.testUntil = GetTime() + seconds
+        LayoutMissingBar()
+        UpdateRowVisibility()
+        if C_Timer and C_Timer.After then C_Timer.After(seconds, Finish) end
+        return true
+    end,
+    IsMissingBarTestActive = function() return missingBar.testUntil ~= nil end,
     RefreshCooldownVisibility = function()
         UpdateStones()
         UpdateSpellCooldowns()

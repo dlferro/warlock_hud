@@ -97,6 +97,9 @@ function WarlockHudProfile.CreateNormalizer(keys)
         p.shardSize = math.max(16, math.min(64, tonumber(p.shardSize) or 32))
         p.buffSize = math.max(16, math.min(64, tonumber(p.buffSize) or 24))
         p.buffsEnabled = p.buffsEnabled ~= false
+        -- One packed bar of missing buffs and consumes. An explicit false keeps
+        -- the separate Buffs and Consumes rows; their saved keys are unchanged.
+        p.combinedMissingBar = p.combinedMissingBar ~= false
         -- New profiles show MTD; an explicit saved off choice stays off.
         p.multiDotEnabled = p.multiDotEnabled ~= false
         p.multiDotThreatIndicator = p.multiDotThreatIndicator ~= false
@@ -150,6 +153,36 @@ function WarlockHudProfile.CreateNormalizer(keys)
             p.consumesSchemaVersion = 1
         end
         if type(p.enabled) ~= "table" then p.enabled = {} end
+        -- Tracked Auras follow the talent spec by default. A profile saved
+        -- before this option that already unchecked a spec-chosen effect
+        -- keeps its manual choices. p.enabled itself is never rewritten.
+        if p.autoTrackedAuras == nil then
+            local customized = false
+            local presets = WarlockHudSpecAuras and WarlockHudSpecAuras.Presets
+            for _, preset in pairs(presets or {}) do
+                for name in pairs(preset) do
+                    if p.enabled[name] == false then customized = true end
+                end
+            end
+            p.autoTrackedAuras = not customized
+        else
+            p.autoTrackedAuras = p.autoTrackedAuras ~= false
+        end
+        -- Per-spec Target DoTs order, as comma-joined slot keys.
+        if type(p.specMainOrder) ~= "table" then p.specMainOrder = {} end
+        for key, value in pairs(p.specMainOrder) do
+            if type(key) ~= "string" or type(value) ~= "string" or #value > 80 then
+                p.specMainOrder[key] = nil
+            end
+        end
+        if type(p.orderSpec) ~= "string" then p.orderSpec = nil end
+        -- Per-spec additions and removals: "affliction:Drain Life" = true.
+        if type(p.specAuraOverrides) ~= "table" then p.specAuraOverrides = {} end
+        for key, value in pairs(p.specAuraOverrides) do
+            if type(key) ~= "string" or type(value) ~= "boolean" then
+                p.specAuraOverrides[key] = nil
+            end
+        end
         p.petHealthAlertEnabled = p.petHealthAlertEnabled ~= false
         local alertFrequency = tonumber(p.petHealthAlertFrequency) or 0.3
         p.petHealthAlertFrequency = math.max(0.15, math.min(1,

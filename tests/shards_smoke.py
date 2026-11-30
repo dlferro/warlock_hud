@@ -60,6 +60,10 @@ assert(WarlockHudShards.HighThreshold(profile) == 2)
 assert(WarlockHudShards.WarningState(2, profile) == 'HIGH')
 profile.shardLowThreshold = 3
 assert(WarlockHudShards.HighThreshold(profile) == 4)
+profile.shardKeepCount = 8
+assert(WarlockHudShards.KeepCount(profile) == 2)
+profile.shardKeepFromBag = false
+assert(WarlockHudShards.KeepCount(profile) == 8)
 C_Item.GetItemCount = function() return 'SECRET' end
 assert(WarlockHudShards.GetCount() == nil)
 ''')

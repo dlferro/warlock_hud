@@ -58,6 +58,16 @@ function WarlockHudShards.HighThreshold(profile)
     return high
 end
 
+-- Shards the delete click keeps: the largest soul bag's size when that
+-- option is on and a soul bag is equipped, otherwise the saved reserve.
+function WarlockHudShards.KeepCount(profile)
+    if profile.shardKeepFromBag ~= false then
+        local bagSize = WarlockHudShards.LargestSoulBag()
+        if bagSize then return bagSize end
+    end
+    return profile.shardKeepCount
+end
+
 function WarlockHudShards.WarningState(count, profile)
     if not profile or not profile.shardWarningsEnabled or type(count) ~= "number" then
         return "NORMAL"

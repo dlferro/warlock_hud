@@ -24,7 +24,12 @@ function WarlockHudOptionsShards.Build(context)
         end,
         "Appears automatically after Drain Soul is learned unless disabled. Enable early to show it before then.")
     SizeSlider(shards, "Shard icon size", "shardSize", 16, 64, 20, -140)
-    local function ShardNumberSlider(label, key, y, limits, onChange)
+    -- A slider is greyed out while a Soul Bag option overrides it.
+    local function BagOverrides(optionKey)
+        return Profile()[optionKey] ~= false and api.LargestSoulBag
+            and api.LargestSoulBag() ~= nil
+    end
+    local function ShardNumberSlider(label, key, y, limits, onChange, overriddenBy)
         Text(shards, label, 20, y - 5, "GameFontHighlight")
         local slider = CreateFrame("Slider", nil, shards, "OptionsSliderTemplate")
         slider:SetSize(165, 17)
@@ -60,13 +65,21 @@ function WarlockHudOptionsShards.Build(context)
             local value = Profile()[key]
             slider:SetValue(value)
             valueText:SetText(tostring(value))
-            minus:SetEnabled(value > minimum)
-            plus:SetEnabled(value < maximum)
+            local overridden = overriddenBy and BagOverrides(overriddenBy)
+            minus:SetEnabled(not overridden and value > minimum)
+            plus:SetEnabled(not overridden and value < maximum)
+            slider:SetEnabled(not overridden)
+            slider:SetAlpha(overridden and 0.4 or 1)
+            valueText:SetAlpha(overridden and 0.4 or 1)
         end
     end
     Text(shards, "Shard reserve", 20, -185, "GameFontNormal")
     ShardNumberSlider("Minimum shards to keep", "shardKeepCount", -210,
-        function() return 0, 64 end)
+        function() return 0, 64 end, nil, "shardKeepFromBag")
+    Check(shards, 20, -235, "Keep a full Soul Bag",
+        function() return Profile().shardKeepFromBag ~= false end,
+        function(value) Profile().shardKeepFromBag = value end,
+        "Clicking the shard icon destroys shards above your largest equipped soul bag's size. Without a soul bag, the Minimum slider applies.", false)
     Button(shards, "Use default 8", 520, -210, 125, function()
         if Profile().shardKeepCount ~= 8 then
             Profile().shardKeepCount = 8
@@ -92,7 +105,8 @@ function WarlockHudOptionsShards.Build(context)
     ShardNumberSlider("Red at or below", "shardLowThreshold", -330,
         function() return 0, Profile().shardHighThreshold - 1 end, RefreshShardWarning)
     ShardNumberSlider("Yellow at or above", "shardHighThreshold", -370,
-        function() return Profile().shardLowThreshold + 1, 64 end, RefreshShardWarning)
+        function() return Profile().shardLowThreshold + 1, 64 end, RefreshShardWarning,
+        "shardHighFromBag")
     Check(shards, 20, -410, "Warn when shards overflow the Soul Bag",
         function() return Profile().shardWarnOverflow end,
         function(value)
@@ -124,6 +138,7 @@ function WarlockHudOptionsShards.Build(context)
         Profile().shardHighThreshold = defaults.shardHighThreshold
         Profile().shardWarnOverflow = defaults.shardWarnOverflow
         Profile().shardHighFromBag = defaults.shardHighFromBag
+        Profile().shardKeepFromBag = defaults.shardKeepFromBag
         RefreshShardWarning()
         MarkChanged()
     end)

@@ -536,7 +536,7 @@ local function DestroyOneShard()
         Report("Soul shard count is unavailable on this client.")
         return false
     end
-    if count <= profile.shardKeepCount then return false end
+    if count <= WarlockHudShards.KeepCount(profile) then return false end
     for bag = 0, 4 do
         if IsSoulShardBag(bag) == false then
         for slot = 1, C_Container.GetContainerNumSlots(bag) do
@@ -2007,7 +2007,7 @@ local function BuildShardRow(saved)
             GameTooltip:SetText("Soul Shards")
             GameTooltip:AddLine("Click to destroy one shard from a regular bag.", 1, 1, 1)
             GameTooltip:AddLine("Stops when regular bags are clear or " ..
-                profile.shardKeepCount .. " shards remain.", 1, 1, 1)
+                WarlockHudShards.KeepCount(profile) .. " shards remain.", 1, 1, 1)
             GameTooltip:AddLine("Unavailable in combat.", 1, 1, 1)
             GameTooltip:Show()
         end)
@@ -3768,6 +3768,7 @@ WarlockHudAPI = {
     GetDB = function() return WarlockHudDB end,
     NormalizeProfile = NormalizeProfile,
     GetSoulShardCount = GetSoulShardCount,
+    LargestSoulBag = WarlockHudShards.LargestSoulBag,
     RefreshShardWarning = UpdateShardCount,
     RefreshConsumableGlows = function()
         UpdateWellFedGlow()

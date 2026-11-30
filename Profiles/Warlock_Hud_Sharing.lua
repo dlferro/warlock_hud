@@ -39,7 +39,7 @@ local sections = {
     stones = { stones="boolmap" },
     shards = { shardVisible="boolean", shardSize="number", shardKeepCount="number", shardWarningsEnabled="boolean",
         shardLowThreshold="number", shardHighThreshold="number", shardWarnOverflow="boolean",
-        shardHighFromBag="boolean" },
+        shardHighFromBag="boolean", shardKeepFromBag="boolean" },
 }
 sharing.Sections = { "bars", "positions", "notifications", "summons", "stones", "shards" }
 

@@ -1491,8 +1491,15 @@ local function LayoutMissingBar()
             or (consumeState.glows and consumeState.glows[key])
         states[key] = consumesOn and glow ~= nil and glow.lastStatus == false
     end
+    -- Items limited to parties or raids stay hidden elsewhere.
+    local scopes = profile.missingBarScope or {}
+    local inRaid = IsInRaid and IsInRaid() or false
+    local inGroup = inRaid or (IsInGroup and IsInGroup()) or false
     for _, key in ipairs(missingBar.order) do
-        Place(holders[key] or consumeHolders[key], states[key], key)
+        local scope = scopes[key]
+        local allowed = scope == nil or (scope == "group" and inGroup)
+            or (scope == "raid" and inRaid)
+        Place(holders[key] or consumeHolders[key], states[key] and allowed, key)
     end
     Flush()
 end

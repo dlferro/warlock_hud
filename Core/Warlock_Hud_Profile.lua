@@ -304,6 +304,12 @@ function WarlockHudProfile.CreateNormalizer(keys)
         barDefaults[#barDefaults + 1] = "soulstone"
         for _, key in ipairs(p.consumeOrder) do barDefaults[#barDefaults + 1] = key end
         p.missingBarOrder = NormalizeOrder(p.missingBarOrder, barDefaults)
+        -- Where each combined-bar item may show: "group" (party or raid) or
+        -- "raid". Missing or unknown values mean always.
+        if type(p.missingBarScope) ~= "table" then p.missingBarScope = {} end
+        for key, scope in pairs(p.missingBarScope) do
+            if scope ~= "group" and scope ~= "raid" then p.missingBarScope[key] = nil end
+        end
         -- Last demon picked from the combined bar's demon popup.
         if type(p.missingBarDemon) ~= "string" then p.missingBarDemon = nil end
         if type(p.showOutOfCombat) ~= "table" then p.showOutOfCombat = {} end

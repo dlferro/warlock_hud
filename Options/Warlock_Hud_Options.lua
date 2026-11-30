@@ -573,11 +573,36 @@ local function OrderSection(parent, title, orderKey, defaults, y, columns, onRes
                 mark:SetColorTexture(1, 0.82, 0.25, 1)
             end
         end
+        -- Combined-bar tiles: right-click cycles where the item may show.
+        if orderKey == "missingBarOrder" then
+            tile:RegisterForClicks("RightButtonUp")
+            tile:SetScript("OnClick", function(self, button)
+                if button ~= "RightButton" or not self.key then return end
+                local scopes = Profile().missingBarScope
+                local current = scopes[self.key]
+                scopes[self.key] = current == nil and "group"
+                    or current == "group" and "raid" or nil
+                MarkChanged()
+                if self:IsMouseOver() and self:GetScript("OnEnter") then
+                    self:GetScript("OnEnter")(self)
+                end
+            end)
+            local badge = tile:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+            badge:SetPoint("BOTTOMLEFT", tile, "BOTTOMLEFT", 2, 2)
+            tile.scopeBadge = badge
+        end
         tile:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetText(DisplayName(self.key))
             if ICON_HELP[self.key] then
                 GameTooltip:AddLine(ICON_HELP[self.key], 1, 1, 1, true)
+            end
+            if orderKey == "missingBarOrder" then
+                local scope = Profile().missingBarScope[self.key]
+                GameTooltip:AddLine("Shows: " .. (scope == "group" and "in parties and raids"
+                    or scope == "raid" and "in raids only" or "always"), 0.4, 1, 0.4)
+                GameTooltip:AddLine("Right-click to change: Always, Party or raid, Raid only.",
+                    1, 1, 1, true)
             end
             if cornerControls then
                 GameTooltip:AddLine("Drag this icon tile by its gold grip to reorder it.",
@@ -681,6 +706,11 @@ local function OrderSection(parent, title, orderKey, defaults, y, columns, onRes
             tile.frame:SetAlpha(Profile().enabled[key] == false and 0.5 or 1)
             tile.label:SetText(TILE_LABELS[key] or DisplayName(key))
             tile.check:SetChecked(Profile().enabled[key] ~= false)
+            if tile.frame.scopeBadge then
+                local scope = Profile().missingBarScope[key]
+                tile.frame.scopeBadge:SetText(scope == "group" and "P"
+                    or scope == "raid" and "R" or "")
+            end
         end
     end
 end

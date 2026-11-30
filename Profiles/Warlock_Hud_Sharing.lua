@@ -15,7 +15,7 @@ local sections = {
         consumeSize="number",
         buffSize="number", procSize="number", buffsEnabled="boolean",
         consumesEnabled="boolean", combinedMissingBar="boolean",
-        missingBarDemon="string",
+        missingBarDemon="string", missingBarScope="stringmap",
         fontFace="string", multiTargetFontFace="string",
         fontIconSize="number", fontTimerSize="number",
         fontMultiTargetSize="number", fontMultiTargetTimerSize="number",

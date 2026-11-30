@@ -1046,6 +1046,15 @@ local function RefreshMissingBarActions()
         button:SetAttribute("item", action and action.item or nil)
         button:SetAttribute("macrotext", action and action.macrotext or nil)
         button.actionLabel = action and action.label
+        button.actionItemID = action and action.itemID
+        button.actionSpellID = nil
+        if action and action.spell and C_Spell and C_Spell.GetSpellIDForSpellIdentifier then
+            local ok, spellID = pcall(C_Spell.GetSpellIDForSpellIdentifier, action.spell)
+            if ok and type(spellID) == "number"
+                and (not issecretvalue or not issecretvalue(spellID)) then
+                button.actionSpellID = spellID
+            end
+        end
         local holder = button:GetParent()
         if holder then
             if not holder.barCount then
@@ -1067,6 +1076,13 @@ local function RefreshMissingBarActions()
         if glow then
             glow.noAction = action == nil
             if glow.pulseIcon then glow.pulseIcon:SetDesaturated(action == nil) end
+            -- The food icon shows the food a click would eat.
+            if key == "wellfed" and glow.pulseIcon then
+                glow.defaultTexture = glow.defaultTexture or glow.pulseIcon:GetTexture()
+                local texture = action and action.itemID and C_Item
+                    and C_Item.GetItemIconByID and C_Item.GetItemIconByID(action.itemID)
+                glow.pulseIcon:SetTexture(texture or glow.defaultTexture)
+            end
         end
     end
 end
@@ -1078,7 +1094,18 @@ local function MakeMissingBarButton(holder, key)
     button:RegisterForClicks("AnyUp", "AnyDown")
     button:SetScript("OnEnter", function(self)
         local holderEnter = holder:GetScript("OnEnter")
-        if holderEnter then
+        -- Prefer the game's own spell or item tooltip for the click action.
+        local shown = false
+        if self.actionSpellID and GameTooltip.SetSpellByID then
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            shown = pcall(GameTooltip.SetSpellByID, GameTooltip, self.actionSpellID)
+        elseif self.actionItemID and GameTooltip.SetItemByID then
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            shown = pcall(GameTooltip.SetItemByID, GameTooltip, self.actionItemID)
+        end
+        if shown then
+            GameTooltip:AddLine(" ")
+        elseif holderEnter then
             holderEnter(holder)
         else
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -1130,7 +1157,9 @@ local function LayoutMissingBar()
     local size = BUFF_ICON_SIZE
     -- Labels sit under the icons, so the bar leaves room between them.
     local spacing = math.max(ICON_SPACING, math.floor(size / 2))
-    local visible = 0
+    -- Missing icons are collected first, then centered in the bar's Edit
+    -- Mode area so the row stays centered as icons come and go.
+    local queue = {}
     local function Place(holder, missing, key)
         if not holder then return end
         holder:SetShown(missing and true or false)
@@ -1144,10 +1173,17 @@ local function LayoutMissingBar()
                 holder.barLabel = label
             end
             holder.barLabel:SetText(missingBar.LABELS[key] or "")
+            queue[#queue + 1] = holder
+        end
+    end
+    local function Flush()
+        local count = #queue
+        local total = count * size + math.max(0, count - 1) * spacing
+        local start = math.max(0, ((rowFrames.buffAnchor:GetWidth() or total) - total) / 2)
+        for index, holder in ipairs(queue) do
             holder:ClearAllPoints()
             holder:SetPoint("CENTER", rowFrames.buffAnchor, "LEFT",
-                visible * (size + spacing) + size / 2, 0)
-            visible = visible + 1
+                start + (index - 1) * (size + spacing) + size / 2, 0)
         end
     end
     local holders = groupBuffIcons.holders or {}
@@ -1169,6 +1205,7 @@ local function LayoutMissingBar()
         for _, key in ipairs(missingBar.consumes) do
             Place((consumeState.holders or {})[key], true, key)
         end
+        Flush()
         return
     end
     local buffsOn = profile.buffsEnabled ~= false
@@ -1199,6 +1236,7 @@ local function LayoutMissingBar()
         Place(consumeHolders[key], consumesOn and glow ~= nil
             and glow.lastStatus == false, key)
     end
+    Flush()
 end
 
 local function SetMissingGlow(glow, status, colorActive)

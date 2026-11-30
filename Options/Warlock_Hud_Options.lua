@@ -685,7 +685,33 @@ local function OrderSection(parent, title, orderKey, defaults, y, columns, onRes
         label:SetSize(labelWidth or 70, 16)
         label:SetPoint("TOP", tile, "BOTTOM", 0, -2)
         label:SetJustifyH("CENTER")
-        tiles[index] = { frame = tile, check = check, label = label }
+        -- Combined-bar tiles get a visible Show-in toggle under the name.
+        local scopeButton
+        if orderKey == "missingBarOrder" then
+            scopeButton = CreateFrame("Button", nil, parent)
+            scopeButton:SetSize(labelWidth or 70, 14)
+            scopeButton:SetPoint("TOP", label, "BOTTOM", 0, 0)
+            scopeButton.text = scopeButton:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+            scopeButton.text:SetAllPoints(scopeButton)
+            scopeButton.text:SetJustifyH("CENTER")
+            scopeButton:SetScript("OnClick", function()
+                local key = tile.key
+                if not key then return end
+                local scopes = Profile().missingBarScope
+                local current = scopes[key]
+                scopes[key] = current == nil and "group"
+                    or current == "group" and "raid" or nil
+                MarkChanged()
+            end)
+            scopeButton:SetScript("OnEnter", function(self)
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:SetText("Show in")
+                GameTooltip:AddLine("Click to cycle: Always, Party or raid, Raid only.", 1, 1, 1, true)
+                GameTooltip:Show()
+            end)
+            scopeButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        end
+        tiles[index] = { frame = tile, check = check, label = label, scope = scopeButton }
     end
     refreshers[#refreshers + 1] = function()
         for index, tile in ipairs(tiles) do
@@ -710,6 +736,14 @@ local function OrderSection(parent, title, orderKey, defaults, y, columns, onRes
                 local scope = Profile().missingBarScope[key]
                 tile.frame.scopeBadge:SetText(scope == "group" and "P"
                     or scope == "raid" and "R" or "")
+            end
+            if tile.scope then
+                local scope = Profile().missingBarScope[key]
+                tile.scope.text:SetText(scope == "group" and "Party+"
+                    or scope == "raid" and "Raid" or "Always")
+                tile.scope.text:SetTextColor(scope == "raid" and 1 or scope == "group" and 0.6 or 0.7,
+                    scope == "raid" and 0.5 or scope == "group" and 0.85 or 0.7,
+                    scope == "raid" and 0.2 or scope == "group" and 1 or 0.7)
             end
         end
     end

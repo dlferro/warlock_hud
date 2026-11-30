@@ -613,6 +613,11 @@ local function RowAlpha(key)
     if not profile then return end
     local editMode = EditModeManagerFrame and EditModeManagerFrame:IsShown()
     if key == "buffs" and missingBar.built and missingBar.testUntil then return 1 end
+    -- The combined bar hides in combat (Edit Mode still shows it).
+    if key == "buffs" and missingBar.built and not editMode
+        and (missingBar.inCombat or InCombatLockdown()) then
+        return 0
+    end
     if missingBar.built then
         -- Each section of the combined bar is filtered in LayoutMissingBar.
         if key == "buffs" and profile.buffsEnabled == false
@@ -3181,6 +3186,7 @@ events:SetScript("OnEvent", function(_, event)
         if not Rebuild() then pendingKnownRebuild = true end
         return
     end
+    if event == "PLAYER_REGEN_ENABLED" then missingBar.inCombat = false end
     if event == "PLAYER_LOGIN" or event == "PLAYER_REGEN_ENABLED" then
         if pendingSpecRebuild or pendingKnownRebuild then
             if not Rebuild() then Build() end
@@ -3202,6 +3208,10 @@ events:SetScript("OnEvent", function(_, event)
             Report("v" .. version .. " loaded. Tracks Warlock spells, cooldowns, and buffs. Type /whub for settings.")
         end
     elseif event == "PLAYER_REGEN_DISABLED" then
+        -- Secure bar buttons can still change during this event, so hide the
+        -- combined bar and turn off its clicks before combat lockdown starts.
+        missingBar.inCombat = true
+        UpdateRowVisibility()
         RefreshFullVisualState()
     elseif event == "BAG_UPDATE_DELAYED" or event == "BAG_UPDATE_COOLDOWN" then
         UpdateStones()

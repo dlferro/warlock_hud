@@ -656,6 +656,7 @@ local function UpdateStones()
     if not C_Item or not C_Item.GetItemCooldown then
         return
     end
+    if missingBar.UpdateStoneStates then missingBar.UpdateStoneStates() end
     for _, entry in ipairs(itemIcons) do
         local chosen = entry.itemID or entry.stone.defaultID
         local owned = false
@@ -1018,13 +1019,121 @@ local function ChosenDemon()
     return known[1]
 end
 
+-- Items the combined bar takes over from the main and utility rows.
+local MOVED_TO_BAR = { demon = true, healthstone = true, soulstone = true }
 function missingBar.WithoutDemon(order)
     if not missingBar.built then return order end
     local result = {}
     for _, key in ipairs(order) do
-        if key ~= "demon" then result[#result + 1] = key end
+        if not MOVED_TO_BAR[key] then result[#result + 1] = key end
     end
     return result
+end
+
+-- Stones join the bar once their create spell is learned (or the stone
+-- is forced on), matching the old row rule.
+function missingBar.StoneShown(key)
+    if not profile or profile.enabled[key] == false then return false end
+    return FeatureSpellLearned(key) or profile.enabled[key] == true
+end
+
+local function StoneData(key)
+    for _, stone in ipairs(STONES) do
+        if (stone.name == "Healthstone" and "healthstone" or "soulstone") == key then
+            return stone
+        end
+    end
+end
+
+function missingBar.BuildStoneIcon(holder, key)
+    local stone = StoneData(key)
+    local icon = holder:CreateTexture(nil, "ARTWORK")
+    icon:SetAllPoints(holder)
+    icon:SetTexture(stone and C_Item and C_Item.GetItemIconByID
+        and C_Item.GetItemIconByID(stone.defaultID))
+    icon:SetTexCoord(ICON_CROP, 1 - ICON_CROP, ICON_CROP, 1 - ICON_CROP)
+    MakeBorder(holder, 0, BUFF_ICON_SIZE)
+    local glow = missingBar.MakeBarGlow(holder, 0, nil, BUFF_ICON_SIZE)
+    glow.pulseIcon = icon
+    groupBuffIcons.stoneBar = groupBuffIcons.stoneBar or {}
+    groupBuffIcons.stoneBar[key] = { icon = icon, glow = glow }
+end
+
+-- Owned stone item in the bags, if any.
+local function OwnedStone(stone)
+    if not stone or not C_Item or not C_Item.GetItemCount then return nil end
+    for _, itemID in ipairs(stone.ids) do
+        if (C_Item.GetItemCount(itemID) or 0) > 0 then return itemID end
+    end
+end
+
+-- Highest-rank create spell; learnNames are listed lowest rank first.
+local function StoneCreateSpell(stone)
+    if not stone then return nil end
+    local names = {}
+    for index = #stone.learnNames, 1, -1 do names[#names + 1] = stone.learnNames[index] end
+    return HighestKnownSpell(names)
+end
+
+-- Healthstone is missing when none is in the bags. Soulstone is missing
+-- when its cooldown is ready and no assigned soulstone is active.
+function missingBar.UpdateStoneStates()
+    if not missingBar.built or not groupBuffIcons.stoneBar then return end
+    groupBuffIcons.stoneMissing = groupBuffIcons.stoneMissing or {}
+    local changed = false
+    local health = StoneData("healthstone")
+    if groupBuffIcons.stoneBar.healthstone then
+        local missing = OwnedStone(health) == nil
+        if groupBuffIcons.stoneMissing.healthstone ~= missing then changed = true end
+        groupBuffIcons.stoneMissing.healthstone = missing
+    end
+    local soul = StoneData("soulstone")
+    if groupBuffIcons.stoneBar.soulstone and soul and C_Item.GetItemCooldown then
+        local owned = OwnedStone(soul)
+        local start, duration = C_Item.GetItemCooldown(owned or soul.defaultID)
+        local ready
+        if (not issecretvalue or (not issecretvalue(start) and not issecretvalue(duration)))
+            and type(start) == "number" and type(duration) == "number" then
+            ready = duration <= 0 or start + duration <= GetTime()
+        elseif not owned then
+            ready = true
+        end
+        local target = WarlockHudSoulstoneAssignmentTarget
+            and WarlockHudSoulstoneAssignmentTarget()
+        local status = target and WarlockHudSoulstoneAuraStatus
+            and WarlockHudSoulstoneAuraStatus(target)
+        local state = WarlockHudSoulstoneWarningState
+        if state then
+            state.owned, state.ready, state.status, state.target = owned ~= nil, ready, status, target
+            state.flash = false
+            state.cooldown = (not issecretvalue or (not issecretvalue(start)
+                and not issecretvalue(duration)))
+                and (tostring(start) .. "/" .. tostring(duration)) or "secret"
+        end
+        if ready ~= nil then
+            local missing = ready == true and status ~= true
+            if groupBuffIcons.stoneMissing.soulstone ~= missing then changed = true end
+            groupBuffIcons.stoneMissing.soulstone = missing
+        end
+    end
+    if changed and missingBar.Layout then missingBar.Layout() end
+end
+
+-- Group member name for a GUID, for /use [@name] targeting.
+local function GroupNameForGUID(guid)
+    if not guid then return nil end
+    local units = { "player" }
+    local raid = IsInRaid and IsInRaid()
+    local count = raid and GetNumGroupMembers() or (GetNumSubgroupMembers and GetNumSubgroupMembers() or 0)
+    for index = 1, count do units[#units + 1] = (raid and "raid" or "party") .. index end
+    for _, unit in ipairs(units) do
+        local ok, unitGUID = pcall(UnitGUID, unit)
+        if ok and unitGUID == guid and (not issecretvalue or not issecretvalue(unitGUID)) then
+            local name, realm = UnitName(unit)
+            if name and realm and realm ~= "" then name = name .. "-" .. realm end
+            return name
+        end
+    end
 end
 
 function missingBar.BuildDemonIcon(holder)
@@ -1039,6 +1148,28 @@ function missingBar.BuildDemonIcon(holder)
 end
 
 local function MissingBarAction(key)
+    if key == "healthstone" or key == "soulstone" then
+        local stone = StoneData(key)
+        local owned = OwnedStone(stone)
+        if not owned then
+            local create = StoneCreateSpell(stone)
+            return create and { type = "spell", spell = create, label = create }
+        end
+        if key == "healthstone" then
+            return { type = "item", item = "item:" .. owned,
+                label = "Use Healthstone", itemID = owned }
+        end
+        local target = WarlockHudSoulstoneAssignmentTarget
+            and WarlockHudSoulstoneAssignmentTarget()
+        local name = GroupNameForGUID(target)
+        if name then
+            return { type = "macro", macrotext = "/use [@" .. name .. "] item:" .. owned,
+                label = "Soulstone " .. name .. " (your assignment)", itemID = owned }
+        end
+        return { type = "macro",
+            macrotext = "/use [@target,help,nodead][@player] item:" .. owned,
+            label = "Soulstone your friendly target, or yourself", itemID = owned }
+    end
     if key == "demon" then
         local name = ChosenDemon()
         return name and { type = "spell", spell = "Summon " .. name,
@@ -1122,6 +1253,8 @@ local function RefreshMissingBarActions()
             or key == "wellfed" and wellFedGlow
             or key == "demon" and groupBuffIcons.demonBar
                 and groupBuffIcons.demonBar.glow
+            or (key == "healthstone" or key == "soulstone") and groupBuffIcons.stoneBar
+                and groupBuffIcons.stoneBar[key] and groupBuffIcons.stoneBar[key].glow
             or key == "soullink" and groupBuffIcons.soulLinkReminder
                 and groupBuffIcons.soulLinkReminder.glow
             or consumeState.glows and consumeState.glows[key]
@@ -1240,7 +1373,8 @@ missingBar.MakeMissingBarButton = MakeMissingBarButton
 
 -- Short labels under combined-bar icons, like EllesmereUI's first-word labels.
 missingBar.LABELS = {
-    armor = "Armor", soullink = "Link", demon = "Demon", wellfed = "Food", flask = "Flask",
+    armor = "Armor", soullink = "Link", demon = "Demon",
+    healthstone = "Health", soulstone = "Soul", wellfed = "Food", flask = "Flask",
     spelldamage = "Arcane", shadow = "Shadow", fire = "Fire", wizardoil = "Weapon",
     manaregen = "Mana", owl = "Owl", wickedregen = "Wicked",
     greaterfortitude = "Fort", phalanx = "Phalanx", whale = "Whale",
@@ -1249,7 +1383,7 @@ missingBar.LABELS = {
 -- Tooltip titles for combined-bar icons.
 missingBar.NAMES = {
     armor = "Demon Armor / Demon Skin", soullink = "Soul Link", wellfed = "Well Fed",
-    demon = "Demon",
+    demon = "Demon", healthstone = "Healthstone", soulstone = "Soulstone",
     flask = "Flask", spelldamage = "Spell Damage Elixir",
     shadow = "Shadow Damage Elixir", fire = "Fire Damage Elixir",
     manaregen = "Mana Regeneration", owl = "Elixir of the Owl",
@@ -1333,6 +1467,9 @@ local function LayoutMissingBar()
                 missing = armorGlow ~= nil and armorGlow.lastStatus == false
             elseif key == "demon" then
                 missing = groupBuffIcons.demonMissing == true
+            elseif key == "healthstone" or key == "soulstone" then
+                missing = groupBuffIcons.stoneMissing ~= nil
+                    and groupBuffIcons.stoneMissing[key] == true
             elseif key == "soullink" then
                 local reminder = groupBuffIcons.soulLinkReminder
                 missing = reminder ~= nil and reminder.icon:IsShown()
@@ -1359,6 +1496,8 @@ local function LayoutMissingBar()
     end
     Flush()
 end
+
+missingBar.Layout = LayoutMissingBar
 
 local function SetMissingGlow(glow, status, colorActive)
     if not glow then return end
@@ -2425,6 +2564,11 @@ local function Build()
         if KnownSpellID(688) == true and profile.enabled.demon ~= false then
             remindable[#remindable + 1] = "demon"
         end
+        for _, stoneKey in ipairs({ "healthstone", "soulstone" }) do
+            if missingBar.StoneShown(stoneKey) then
+                remindable[#remindable + 1] = stoneKey
+            end
+        end
         buffOrder = remindable
         consumeState.size = BUFF_ICON_SIZE
         local shownKeys = {}
@@ -2629,6 +2773,11 @@ local function Build()
     end
     if groupBuffIcons.holders and groupBuffIcons.holders.demon then
         missingBar.BuildDemonIcon(groupBuffIcons.holders.demon)
+    end
+    for _, stoneKey in ipairs({ "healthstone", "soulstone" }) do
+        if groupBuffIcons.holders and groupBuffIcons.holders[stoneKey] then
+            missingBar.BuildStoneIcon(groupBuffIcons.holders[stoneKey], stoneKey)
+        end
     end
     local armorX = Position(buffOrder, "armor", BUFF_ICON_SIZE)
     if armorX then
@@ -3589,7 +3738,7 @@ WarlockHudAPI = {
     BuffKeys = BUFF_KEYS,
     ConsumeKeys = consumeState.keys,
     MissingBarKeys = (function()
-        local keys = { "armor", "soullink", "demon" }
+        local keys = { "armor", "soullink", "demon", "healthstone", "soulstone" }
         for _, key in ipairs(consumeState.keys) do keys[#keys + 1] = key end
         return keys
     end)(),

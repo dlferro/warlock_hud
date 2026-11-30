@@ -647,7 +647,8 @@ local function OrderSection(parent, title, orderKey, defaults, y, columns, onRes
                 -- explicit true; buffs are on unless set false.
                 local isConsume = orderKey == "consumeOrder"
                     or (orderKey == "missingBarOrder" and key ~= "armor"
-                        and key ~= "soullink" and key ~= "demon")
+                        and key ~= "soullink" and key ~= "demon"
+                        and key ~= "healthstone" and key ~= "soulstone")
                 Profile().enabled[key] = isConsume
                     and key ~= "wellfed" and true or nil
             else

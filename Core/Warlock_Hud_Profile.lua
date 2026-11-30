@@ -296,6 +296,8 @@ function WarlockHudProfile.CreateNormalizer(keys)
             end
         end
         barDefaults[#barDefaults + 1] = "demon"
+        barDefaults[#barDefaults + 1] = "healthstone"
+        barDefaults[#barDefaults + 1] = "soulstone"
         for _, key in ipairs(p.consumeOrder) do barDefaults[#barDefaults + 1] = key end
         p.missingBarOrder = NormalizeOrder(p.missingBarOrder, barDefaults)
         -- Last demon picked from the combined bar's demon popup.

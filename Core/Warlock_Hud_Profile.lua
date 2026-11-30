@@ -307,6 +307,19 @@ function WarlockHudProfile.CreateNormalizer(keys)
         -- Where each combined-bar item may show: "group" (party or raid) or
         -- "raid". Missing or unknown values mean always.
         if type(p.missingBarScope) ~= "table" then p.missingBarScope = {} end
+        -- Seed once: raid consumes are raid-only; food and stones show in any
+        -- group; self buffs and the demon stay always. Later edits are kept.
+        if not p.missingBarScopeDefaultsV1 then
+            for _, key in ipairs(keys.consume) do
+                if p.missingBarScope[key] == nil then
+                    p.missingBarScope[key] = key == "wellfed" and "group" or "raid"
+                end
+            end
+            for _, key in ipairs({ "healthstone", "soulstone" }) do
+                if p.missingBarScope[key] == nil then p.missingBarScope[key] = "group" end
+            end
+            p.missingBarScopeDefaultsV1 = true
+        end
         for key, scope in pairs(p.missingBarScope) do
             if scope ~= "group" and scope ~= "raid" then p.missingBarScope[key] = nil end
         end

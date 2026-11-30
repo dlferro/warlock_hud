@@ -490,8 +490,8 @@ local function MakeReminderGlow(anchor, x, border, iconSize, red)
 end
 
 -- Combined-bar styling follows EllesmereUI's buff reminders: no glow or
--- motion (the icon appearing is the alert), icons edge to edge with no
--- labels, a bag count for items, and grey when a click cannot fix it. The empty
+-- motion (the icon appearing is the alert), a short label under each
+-- spaced-out icon, a bag count for items, and grey when a click cannot fix it. The empty
 -- frame keeps the reminder-glow interface the update code expects.
 local function MakeQuietGlow(anchor)
     local glow = CreateFrame("Frame", nil, anchor)
@@ -1095,7 +1095,15 @@ local function MakeMissingBarButton(holder, key)
 end
 missingBar.MakeMissingBarButton = MakeMissingBarButton
 
--- Tooltip titles for combined-bar icons (the bar itself has no labels).
+-- Short labels under combined-bar icons, like EllesmereUI's first-word labels.
+missingBar.LABELS = {
+    armor = "Armor", soullink = "Link", wellfed = "Food", flask = "Flask",
+    spelldamage = "Arcane", shadow = "Shadow", fire = "Fire", wizardoil = "Weapon",
+    manaregen = "Mana", owl = "Owl", wickedregen = "Wicked",
+    greaterfortitude = "Fort", phalanx = "Phalanx", whale = "Whale",
+}
+
+-- Tooltip titles for combined-bar icons.
 missingBar.NAMES = {
     armor = "Demon Armor / Demon Skin", soullink = "Soul Link", wellfed = "Well Fed",
     flask = "Flask", spelldamage = "Spell Damage Elixir",
@@ -1120,13 +1128,22 @@ local function LayoutMissingBar()
     missingBar.pendingLayout = false
     RefreshMissingBarActions()
     local size = BUFF_ICON_SIZE
-    -- Icons sit edge to edge like the other rows.
-    local spacing = ICON_SPACING
+    -- Labels sit under the icons, so the bar leaves room between them.
+    local spacing = math.max(ICON_SPACING, math.floor(size / 2))
     local visible = 0
     local function Place(holder, missing, key)
         if not holder then return end
         holder:SetShown(missing and true or false)
         if missing then
+            if not holder.barLabel then
+                local label = holder:CreateFontString(nil, "OVERLAY",
+                    "GameFontHighlightSmall")
+                label:SetPoint("TOP", holder, "BOTTOM", 0, -2)
+                label:SetTextColor(1, 1, 1, 1)
+                WarlockHudFonts.Apply(label, profile, "fontIconSize", 10)
+                holder.barLabel = label
+            end
+            holder.barLabel:SetText(missingBar.LABELS[key] or "")
             holder:ClearAllPoints()
             holder:SetPoint("CENTER", rowFrames.buffAnchor, "LEFT",
                 visible * (size + spacing) + size / 2, 0)
@@ -1751,7 +1768,9 @@ local function BuildProcAnchor(saved, procOrder)
 end
 
 local function BuildBuffAnchor(saved, buffOrder)
-    local spacing = ICON_SPACING
+    -- The combined bar leaves room for labels between icons.
+    local spacing = missingBar.built
+        and math.max(ICON_SPACING, math.floor(BUFF_ICON_SIZE / 2)) or ICON_SPACING
     local buffWidth = math.max(1, #buffOrder * BUFF_ICON_SIZE
         + math.max(0, #buffOrder - 1) * spacing)
     rowFrames.buffAnchor = CreateFrame("Frame", nil, WarlockHudRowVisibility.masks.buffs)

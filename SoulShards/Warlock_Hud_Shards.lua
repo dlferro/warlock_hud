@@ -32,12 +32,38 @@ function WarlockHudShards.HasShardOverflow()
     return soulBagCapacity > 0 and regularShards
 end
 
+-- Slot count of the largest equipped soul shard bag, or nil if none.
+function WarlockHudShards.LargestSoulBag()
+    if not C_Container or not C_Container.GetContainerNumSlots then return nil end
+    local largest
+    for bag = 1, (NUM_BAG_SLOTS or 4) do
+        local ok, slots = pcall(C_Container.GetContainerNumSlots, bag)
+        if ok and type(slots) == "number" and slots > 0
+            and (not issecretvalue or not issecretvalue(slots))
+            and WarlockHudShards.IsSoulShardBag(bag) then
+            largest = math.max(largest or 0, slots)
+        end
+    end
+    return largest
+end
+
+-- Yellow threshold: the largest soul bag's size when that option is on and
+-- a soul bag is equipped, otherwise the saved slider value.
+function WarlockHudShards.HighThreshold(profile)
+    local high = profile.shardHighThreshold
+    if profile.shardHighFromBag ~= false then
+        local bagSize = WarlockHudShards.LargestSoulBag()
+        if bagSize then high = math.max(profile.shardLowThreshold + 1, bagSize) end
+    end
+    return high
+end
+
 function WarlockHudShards.WarningState(count, profile)
     if not profile or not profile.shardWarningsEnabled or type(count) ~= "number" then
         return "NORMAL"
     end
     if count <= profile.shardLowThreshold then return "LOW" end
-    if count >= profile.shardHighThreshold then return "HIGH" end
+    if count >= WarlockHudShards.HighThreshold(profile) then return "HIGH" end
     if profile.shardWarnOverflow and WarlockHudShards.HasShardOverflow() then return "HIGH" end
     return "NORMAL"
 end

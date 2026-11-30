@@ -38,7 +38,8 @@ local sections = {
         summonAutoRemoveNearby="boolean", summonSources="boolmap" },
     stones = { stones="boolmap" },
     shards = { shardVisible="boolean", shardSize="number", shardKeepCount="number", shardWarningsEnabled="boolean",
-        shardLowThreshold="number", shardHighThreshold="number", shardWarnOverflow="boolean" },
+        shardLowThreshold="number", shardHighThreshold="number", shardWarnOverflow="boolean",
+        shardHighFromBag="boolean" },
 }
 sharing.Sections = { "bars", "positions", "notifications", "summons", "stones", "shards" }
 

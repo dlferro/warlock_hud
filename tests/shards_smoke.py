@@ -32,7 +32,7 @@ assert(WarlockHudShards.GetCount() == 3)
 assert(WarlockHudShards.HasShardOverflow() == true)
 local profile = {
     shardWarningsEnabled = true, shardLowThreshold = 1,
-    shardHighThreshold = 5, shardWarnOverflow = true,
+    shardHighThreshold = 5, shardWarnOverflow = true, shardHighFromBag = false,
 }
 assert(WarlockHudShards.WarningState(0, profile) == 'LOW')
 assert(WarlockHudShards.WarningState(6, profile) == 'HIGH')
@@ -53,6 +53,13 @@ profile.shardWarnOverflow = false
 assert(WarlockHudShards.WarningState(3, profile) == 'NORMAL')
 WarlockHudShards.UpdateDisplay(visual, profile)
 assert(visual.shown == false and visual.iconAlpha == 1)
+-- With the bag option on, yellow follows the largest soul bag (2 slots).
+assert(WarlockHudShards.LargestSoulBag() == 2)
+profile.shardHighFromBag = nil
+assert(WarlockHudShards.HighThreshold(profile) == 2)
+assert(WarlockHudShards.WarningState(2, profile) == 'HIGH')
+profile.shardLowThreshold = 3
+assert(WarlockHudShards.HighThreshold(profile) == 4)
 C_Item.GetItemCount = function() return 'SECRET' end
 assert(WarlockHudShards.GetCount() == nil)
 ''')

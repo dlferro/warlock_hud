@@ -100,6 +100,13 @@ function WarlockHudOptionsShards.Build(context)
             RefreshShardWarning()
         end,
         "Detects shards in regular bags while a Soul Bag is equipped.", false)
+    Check(shards, 205, -445, "Yellow at my largest Soul Bag's size",
+        function() return Profile().shardHighFromBag ~= false end,
+        function(value)
+            Profile().shardHighFromBag = value
+            RefreshShardWarning()
+        end,
+        "Uses the slot count of your largest equipped soul shard bag instead of the Yellow slider. Without a soul bag, the slider applies.", false)
     Button(shards, "Use warning defaults", 20, -445, 165, function()
         local defaults = DefaultProfile()
         Profile().shardLowThreshold = defaults.shardLowThreshold
@@ -116,6 +123,7 @@ function WarlockHudOptionsShards.Build(context)
         Profile().shardLowThreshold = defaults.shardLowThreshold
         Profile().shardHighThreshold = defaults.shardHighThreshold
         Profile().shardWarnOverflow = defaults.shardWarnOverflow
+        Profile().shardHighFromBag = defaults.shardHighFromBag
         RefreshShardWarning()
         MarkChanged()
     end)

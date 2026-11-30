@@ -222,6 +222,8 @@ function WarlockHudProfile.CreateNormalizer(keys)
         p.shardKeepCount = math.max(0, math.min(64, math.floor(tonumber(p.shardKeepCount) or 8)))
         p.shardWarningsEnabled = p.shardWarningsEnabled ~= false
         p.shardWarnOverflow = p.shardWarnOverflow ~= false
+        -- Yellow shard warning follows the largest equipped soul bag by default.
+        p.shardHighFromBag = p.shardHighFromBag ~= false
         if not p.shardWarningDefaultsV2 then
             if p.shardLowThreshold == 5 and p.shardHighThreshold == 20 then
                 p.shardLowThreshold, p.shardHighThreshold = 4, 18

@@ -287,6 +287,19 @@ function WarlockHudProfile.CreateNormalizer(keys)
         end
         p.buffOrder = NormalizeOrder(p.buffOrder, keys.buff)
         p.consumeOrder = NormalizeOrder(p.consumeOrder, keys.consume)
+        -- The combined bar keeps its own order of self-cast buffs and consumes.
+        -- New profiles start from the current Buffs and Consumes orders.
+        local barDefaults = {}
+        for _, key in ipairs(p.buffOrder) do
+            if key == "armor" or key == "soullink" then
+                barDefaults[#barDefaults + 1] = key
+            end
+        end
+        barDefaults[#barDefaults + 1] = "demon"
+        for _, key in ipairs(p.consumeOrder) do barDefaults[#barDefaults + 1] = key end
+        p.missingBarOrder = NormalizeOrder(p.missingBarOrder, barDefaults)
+        -- Last demon picked from the combined bar's demon popup.
+        if type(p.missingBarDemon) ~= "string" then p.missingBarDemon = nil end
         if type(p.showOutOfCombat) ~= "table" then p.showOutOfCombat = {} end
         -- Unending Breath is optional and its native button is anchored after
         -- the packed buffs, so keep its settings tile at that same right edge.

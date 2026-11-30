@@ -74,7 +74,7 @@ local buffIDs = {}
 local buffSlotCreated = {}
 -- Combined missing bar: set at build time so layout always matches the widgets
 -- that exist. Active buffs and consumes get no native aura button in this mode.
-local missingBar = { built = false, buffs = {}, consumes = {} }
+local missingBar = { built = false, buffs = {}, consumes = {}, order = {} }
 
 for _, buff in ipairs(BUFFS) do
     buffIDs[buff.key] = {}
@@ -993,7 +993,52 @@ local function FindBestFood()
     end
 end
 
+local DEMON_NAMES = { "Imp", "Voidwalker", "Succubus", "Felhunter", "Felguard" }
+
+local function KnownDemons()
+    local known = {}
+    for _, name in ipairs(DEMON_NAMES) do
+        if HighestKnownSpell({ "Summon " .. name }) then known[#known + 1] = name end
+    end
+    return known
+end
+
+-- The remembered pick when still known, else the first known demon.
+local function ChosenDemon()
+    local known = KnownDemons()
+    local pick = profile and profile.missingBarDemon
+    for _, name in ipairs(known) do
+        if name == pick then return name end
+    end
+    return known[1]
+end
+
+function missingBar.WithoutDemon(order)
+    if not missingBar.built then return order end
+    local result = {}
+    for _, key in ipairs(order) do
+        if key ~= "demon" then result[#result + 1] = key end
+    end
+    return result
+end
+
+function missingBar.BuildDemonIcon(holder)
+    local icon = holder:CreateTexture(nil, "ARTWORK")
+    icon:SetAllPoints(holder)
+    icon:SetTexture(C_Spell.GetSpellTexture(688))
+    icon:SetTexCoord(ICON_CROP, 1 - ICON_CROP, ICON_CROP, 1 - ICON_CROP)
+    MakeBorder(holder, 0, BUFF_ICON_SIZE)
+    local glow = missingBar.MakeBarGlow(holder, 0, nil, BUFF_ICON_SIZE)
+    glow.pulseIcon = icon
+    groupBuffIcons.demonBar = { icon = icon, glow = glow }
+end
+
 local function MissingBarAction(key)
+    if key == "demon" then
+        local name = ChosenDemon()
+        return name and { type = "spell", spell = "Summon " .. name,
+            label = "Summon " .. name .. " (hover to pick another)" }
+    end
     if key == "wellfed" then
         local itemID, name = FindBestFood()
         return itemID and { type = "item", item = "item:" .. itemID,
@@ -1070,12 +1115,19 @@ local function RefreshMissingBarActions()
         -- Grey icons have nothing to click: not learned or none in bags.
         local glow = key == "armor" and armorGlow
             or key == "wellfed" and wellFedGlow
+            or key == "demon" and groupBuffIcons.demonBar
+                and groupBuffIcons.demonBar.glow
             or key == "soullink" and groupBuffIcons.soulLinkReminder
                 and groupBuffIcons.soulLinkReminder.glow
             or consumeState.glows and consumeState.glows[key]
         if glow then
             glow.noAction = action == nil
             if glow.pulseIcon then glow.pulseIcon:SetDesaturated(action == nil) end
+            -- The demon icon shows the demon a click would summon.
+            if key == "demon" and glow.pulseIcon and button.actionSpellID then
+                local texture = C_Spell.GetSpellTexture(button.actionSpellID)
+                if texture then glow.pulseIcon:SetTexture(texture) end
+            end
             -- The food icon shows the food a click would eat.
             if key == "wellfed" and glow.pulseIcon then
                 glow.defaultTexture = glow.defaultTexture or glow.pulseIcon:GetTexture()
@@ -1085,6 +1137,64 @@ local function RefreshMissingBarActions()
             end
         end
     end
+end
+
+-- Hovering the demon icon pops out one summon button per known demon. The
+-- pick is remembered for the icon's own click. Secure buttons cannot show
+-- or hide in combat, so the popup only opens and closes out of combat.
+function missingBar.MakeDemonPopup(owner)
+    local demons = KnownDemons()
+    if #demons < 2 then return end
+    local size = BUFF_ICON_SIZE
+    local popup = CreateFrame("Frame", nil, owner)
+    popup:SetSize(#demons * (size + 2) + 2, size + 4)
+    popup:SetPoint("BOTTOM", owner, "TOP", 0, 4)
+    popup:SetFrameStrata("DIALOG")
+    local background = popup:CreateTexture(nil, "BACKGROUND")
+    background:SetAllPoints(popup)
+    background:SetColorTexture(0, 0, 0, 0.75)
+    for index, name in ipairs(demons) do
+        local spell = "Summon " .. name
+        local choice = CreateFrame("Button", nil, popup, "SecureActionButtonTemplate")
+        choice:SetSize(size, size)
+        choice:SetPoint("LEFT", popup, "LEFT", 2 + (index - 1) * (size + 2), 0)
+        choice:RegisterForClicks("AnyUp", "AnyDown")
+        choice:SetAttribute("type", "spell")
+        choice:SetAttribute("spell", spell)
+        local icon = choice:CreateTexture(nil, "ARTWORK")
+        icon:SetAllPoints(choice)
+        local spellID = C_Spell.GetSpellIDForSpellIdentifier(spell)
+        icon:SetTexture(spellID and C_Spell.GetSpellTexture(spellID)
+            or "Interface\\Icons\\INV_Misc_QuestionMark")
+        icon:SetTexCoord(ICON_CROP, 1 - ICON_CROP, ICON_CROP, 1 - ICON_CROP)
+        choice:SetScript("PostClick", function()
+            if profile then profile.missingBarDemon = name end
+            if not InCombatLockdown() then
+                popup:Hide()
+                RefreshMissingBarActions()
+            end
+        end)
+        choice:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            if spellID and GameTooltip.SetSpellByID then
+                GameTooltip:SetSpellByID(spellID)
+            else
+                GameTooltip:SetText(spell)
+            end
+            GameTooltip:AddLine("Click: summon and remember for the demon icon.",
+                0.4, 1, 0.4, true)
+            GameTooltip:Show()
+        end)
+        choice:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    end
+    popup:SetScript("OnUpdate", function(self)
+        if InCombatLockdown() then return end
+        if not owner:IsMouseOver() and not self:IsMouseOver() then self:Hide() end
+    end)
+    popup:Hide()
+    owner:HookScript("OnEnter", function()
+        if not InCombatLockdown() then popup:Show() end
+    end)
 end
 
 local function MakeMissingBarButton(holder, key)
@@ -1118,13 +1228,14 @@ local function MakeMissingBarButton(holder, key)
     button:SetScript("OnLeave", function() GameTooltip:Hide() end)
     missingBar.buttons = missingBar.buttons or {}
     missingBar.buttons[key] = button
+    if key == "demon" then missingBar.MakeDemonPopup(button) end
     return button
 end
 missingBar.MakeMissingBarButton = MakeMissingBarButton
 
 -- Short labels under combined-bar icons, like EllesmereUI's first-word labels.
 missingBar.LABELS = {
-    armor = "Armor", soullink = "Link", wellfed = "Food", flask = "Flask",
+    armor = "Armor", soullink = "Link", demon = "Demon", wellfed = "Food", flask = "Flask",
     spelldamage = "Arcane", shadow = "Shadow", fire = "Fire", wizardoil = "Weapon",
     manaregen = "Mana", owl = "Owl", wickedregen = "Wicked",
     greaterfortitude = "Fort", phalanx = "Phalanx", whale = "Whale",
@@ -1133,6 +1244,7 @@ missingBar.LABELS = {
 -- Tooltip titles for combined-bar icons.
 missingBar.NAMES = {
     armor = "Demon Armor / Demon Skin", soullink = "Soul Link", wellfed = "Well Fed",
+    demon = "Demon",
     flask = "Flask", spelldamage = "Spell Damage Elixir",
     shadow = "Shadow Damage Elixir", fire = "Fire Damage Elixir",
     manaregen = "Mana Regeneration", owl = "Elixir of the Owl",
@@ -1201,19 +1313,21 @@ local function LayoutMissingBar()
         Force(armorGlow)
         Force(wellFedGlow)
         for _, glow in pairs(consumeState.glows or {}) do Force(glow) end
-        for _, key in ipairs(missingBar.buffs) do Place(holders[key], true, key) end
-        for _, key in ipairs(missingBar.consumes) do
-            Place((consumeState.holders or {})[key], true, key)
+        for _, key in ipairs(missingBar.order) do
+            Place(holders[key] or (consumeState.holders or {})[key], true, key)
         end
         Flush()
         return
     end
+    local states = {}
     local buffsOn = profile.buffsEnabled ~= false
     for _, key in ipairs(missingBar.buffs) do
         local missing = false
         if buffsOn then
             if key == "armor" then
                 missing = armorGlow ~= nil and armorGlow.lastStatus == false
+            elseif key == "demon" then
+                missing = groupBuffIcons.demonMissing == true
             elseif key == "soullink" then
                 local reminder = groupBuffIcons.soulLinkReminder
                 missing = reminder ~= nil and reminder.icon:IsShown()
@@ -1226,15 +1340,17 @@ local function LayoutMissingBar()
                 end
             end
         end
-        Place(holders[key], missing, key)
+        states[key] = missing
     end
     local consumesOn = profile.consumesEnabled ~= false
     local consumeHolders = consumeState.holders or {}
     for _, key in ipairs(missingBar.consumes) do
         local glow = key == "wellfed" and wellFedGlow
             or (consumeState.glows and consumeState.glows[key])
-        Place(consumeHolders[key], consumesOn and glow ~= nil
-            and glow.lastStatus == false, key)
+        states[key] = consumesOn and glow ~= nil and glow.lastStatus == false
+    end
+    for _, key in ipairs(missingBar.order) do
+        Place(holders[key] or consumeHolders[key], states[key], key)
     end
     Flush()
 end
@@ -1485,7 +1601,11 @@ local function UpdateDemonology()
         demonReminder.glow:SetShown(missing)
         if not missing then demonReminder.icon:SetAlpha(1) end
     end
-    if (pet == true or sacrifice or allSacrificesInactive)
+    if pet ~= nil then
+        groupBuffIcons.demonMissing = pet == false and allSacrificesInactive
+    end
+    -- The combined bar shows or hides its demon icon without a rebuild.
+    if not missingBar.built and (pet == true or sacrifice or allSacrificesInactive)
         and groupBuffIcons.demonLayoutVisible ~= (pet == false and allSacrificesInactive) then
         pendingDemonRebuild = true
     end
@@ -2276,12 +2396,12 @@ local function Build()
     LearnBuffs()
     groupBuffIcons.demonLayoutVisible = WarlockHudRowVisibility.DemonLayoutNeeded()
 
-    local mainOrder = VisibleOrder(profile.mainOrder)
-    local cooldownOrder = VisibleOrder(profile.cooldownOrder)
+    missingBar.built = profile.combinedMissingBar ~= false
+    local mainOrder = missingBar.WithoutDemon(VisibleOrder(profile.mainOrder))
+    local cooldownOrder = missingBar.WithoutDemon(VisibleOrder(profile.cooldownOrder))
     local buffOrder = VisibleOrder(profile.buffOrder)
     local consumeOrder = VisibleOrder(profile.consumeOrder)
     local procOrder = VisibleOrder(profile.procOrder)
-    missingBar.built = profile.combinedMissingBar ~= false
     missingBar.buffs, missingBar.consumes = {}, {}
     local barOrder = buffOrder
     if missingBar.built then
@@ -2296,18 +2416,37 @@ local function Build()
                 remindable[#remindable + 1] = key
             end
         end
+        -- Missing demon: no demon out and no Demonic Sacrifice buff.
+        if KnownSpellID(688) == true and profile.enabled.demon ~= false then
+            remindable[#remindable + 1] = "demon"
+        end
         buffOrder = remindable
         consumeState.size = BUFF_ICON_SIZE
-        barOrder = {}
+        local shownKeys = {}
         for _, key in ipairs(buffOrder) do
-            barOrder[#barOrder + 1] = key
+            shownKeys[key] = true
             missingBar.buffs[#missingBar.buffs + 1] = key
         end
         for _, key in ipairs(consumeOrder) do
-            barOrder[#barOrder + 1] = key
+            shownKeys[key] = true
             missingBar.consumes[#missingBar.consumes + 1] = key
         end
+        -- One saved order for the whole bar, mixing buffs and consumes.
+        barOrder = {}
+        for _, key in ipairs(profile.missingBarOrder or {}) do
+            if shownKeys[key] then
+                barOrder[#barOrder + 1] = key
+                shownKeys[key] = nil
+            end
+        end
+        for _, key in ipairs(missingBar.buffs) do
+            if shownKeys[key] then barOrder[#barOrder + 1] = key end
+        end
+        for _, key in ipairs(missingBar.consumes) do
+            if shownKeys[key] then barOrder[#barOrder + 1] = key end
+        end
     end
+    missingBar.order = barOrder
     local saved = profile
     local rowWidth = BuildMainAnchor(saved, mainOrder)
 
@@ -2482,6 +2621,9 @@ local function Build()
             Position(buffOrder, key, BUFF_ICON_SIZE), 0)
         groupBuffIcons.holders = groupBuffIcons.holders or {}
         groupBuffIcons.holders[key] = holder
+    end
+    if groupBuffIcons.holders and groupBuffIcons.holders.demon then
+        missingBar.BuildDemonIcon(groupBuffIcons.holders.demon)
     end
     local armorX = Position(buffOrder, "armor", BUFF_ICON_SIZE)
     if armorX then
@@ -3436,6 +3578,11 @@ WarlockHudAPI = {
     PetSpellID = PetSpellID,
     BuffKeys = BUFF_KEYS,
     ConsumeKeys = consumeState.keys,
+    MissingBarKeys = (function()
+        local keys = { "armor", "soullink", "demon" }
+        for _, key in ipairs(consumeState.keys) do keys[#keys + 1] = key end
+        return keys
+    end)(),
     Buffs = BUFFS,
     ProcKeys = PROC_KEYS,
     Procs = PROCS,

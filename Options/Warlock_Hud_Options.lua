@@ -234,7 +234,7 @@ end
 local function Panel(name, hasFooter)
     local frame = CreateFrame("Frame")
     frame:SetSize(720, 560)
-    Text(frame, name, 20, -20, "GameFontNormalLarge")
+    frame.title = Text(frame, name, 20, -20, "GameFontNormalLarge")
     frame:SetScript("OnShow", RefreshAll)
     panels[#panels + 1] = frame
     if hasFooter ~= false then ApplyFooter(frame) end
@@ -474,11 +474,8 @@ local function ShowIconDemo()
         DemoRow("Utility", api.CooldownKeys, "cooldownOrder", "cooldownSize", anchors.utility)
         if Profile().combinedMissingBar ~= false then
             -- The combined bar shows buffs, then consumes, packed from the left.
-            local combined, selfCast = {}, { armor = true, soullink = true }
-            for _, key in ipairs(Profile().buffOrder) do
-                if selfCast[key] then combined[#combined + 1] = key end
-            end
-            for _, key in ipairs(Profile().consumeOrder) do
+            local combined = {}
+            for _, key in ipairs(Profile().missingBarOrder or {}) do
                 combined[#combined + 1] = key
             end
             DemoRow("Missing buffs", nil, "buffOrder", "buffSize", anchors.buffs, combined)
@@ -518,13 +515,6 @@ local function ShowIconDemo()
     end
     iconDemo:Show()
     RefreshAll()
-end
-
--- Buffs the combined missing bar tracks. With the bar on, the Buffs page
--- shows only these tiles; the rest apply to the separate Buffs row.
-local COMBINED_BAR_BUFFS = { armor = true, soullink = true }
-local function CombinedBuffFilter(orderKey)
-    return orderKey == "buffOrder" and Profile().combinedMissingBar ~= false
 end
 
 local function OrderSection(parent, title, orderKey, defaults, y, columns, onReset,
@@ -604,8 +594,6 @@ local function OrderSection(parent, title, orderKey, defaults, y, columns, onRes
         tile:SetScript("OnLeave", function() GameTooltip:Hide() end)
         tile:SetScript("OnDragStart", function(self)
             if orderKey == "buffOrder" and self.key == "breath" then return end
-            -- Packed combined-bar tiles do not map to row positions.
-            if CombinedBuffFilter(orderKey) then return end
             self:StartMoving()
             self.restoreStrata = self:GetFrameStrata()
             self:SetFrameStrata("DIALOG")
@@ -655,7 +643,12 @@ local function OrderSection(parent, title, orderKey, defaults, y, columns, onRes
             local enabled = not IsFeatureEnabled(key)
             self:SetChecked(enabled)
             if enabled then
-                Profile().enabled[key] = orderKey == "consumeOrder"
+                -- Consumes other than Well Fed are opt-in, so they need an
+                -- explicit true; buffs are on unless set false.
+                local isConsume = orderKey == "consumeOrder"
+                    or (orderKey == "missingBarOrder" and key ~= "armor"
+                        and key ~= "soullink" and key ~= "demon")
+                Profile().enabled[key] = isConsume
                     and key ~= "wellfed" and true or nil
             else
                 Profile().enabled[key] = false
@@ -669,32 +662,18 @@ local function OrderSection(parent, title, orderKey, defaults, y, columns, onRes
         tiles[index] = { frame = tile, check = check, label = label }
     end
     refreshers[#refreshers + 1] = function()
-        local filter = CombinedBuffFilter(orderKey)
-        local visibleCount = 0
-        for index = 1, #tiles do
-            if not filter or COMBINED_BAR_BUFFS[Profile()[orderKey][index]] then
-                visibleCount = visibleCount + 1
-            end
-        end
-        local slot = 0
         for index, tile in ipairs(tiles) do
             local key = Profile()[orderKey][index]
             tile.frame.key = key
             tile.frame:ClearAllPoints()
-            local shown = not filter or COMBINED_BAR_BUFFS[key] == true
-            tile.frame:SetShown(shown)
-            tile.label:SetShown(shown)
-            tile.check:SetShown(shown)
-            if shown then slot = slot + 1 end
-            local position = filter and slot or index
-            local rowIndex = math.floor((position - 1) / columns)
-            local rowCount = math.min(columns, visibleCount - rowIndex * columns)
+            local rowIndex = math.floor((index - 1) / columns)
+            local rowCount = math.min(columns, #defaults - rowIndex * columns)
             local rowOffset = centerRows
                 and (columns - rowCount) * cellWidth / 2 or 0
             local tileOffset = cornerControls
                 and (cellWidth - tile.frame:GetWidth()) / 2 or 0
             tile.frame:SetPoint("TOPLEFT", strip, "TOPLEFT",
-                rowOffset + tileOffset + ((position - 1) % columns) * cellWidth,
+                rowOffset + tileOffset + ((index - 1) % columns) * cellWidth,
                 -rowIndex * rowPitch - (cornerControls and 20 or 0))
             tile.frame.icon:SetTexture(IconForKey(key) or "Interface\\Icons\\INV_Misc_QuestionMark")
             tile.frame.icon:SetDesaturated(Profile().enabled[key] == false)
@@ -1081,6 +1060,7 @@ WarlockHudOptionsRows.BuildLayout({
 local consumeLayout = WarlockHudOptionsRows.BuildConsumes({
     api = api,
     Panel = Panel,
+    refreshers = refreshers,
     Text = Text,
     Check = Check,
     SizeSlider = SizeSlider,
@@ -1096,6 +1076,7 @@ local buffLayout = WarlockHudOptionsRows.BuildBuffs({
     api = api,
     Panel = Panel,
     Button = Button,
+    refreshers = refreshers,
     Text = Text,
     Check = Check,
     SizeSlider = SizeSlider,
@@ -1247,8 +1228,16 @@ SettingsWindow.AddPage("general", "General", "HUD", general)
 SettingsWindow.AddPage("layout", "Rows & Layout", "HUD", layout)
 SettingsWindow.AddPage("auras", "Tracked Auras", "HUD", spells)
 SettingsWindow.AddPage("multitarget", "Multi-Target DoTs", "HUD", multiDotPanel)
-SettingsWindow.AddPage("consumes", "Consumes", "HUD", consumeLayout)
-SettingsWindow.AddPage("buffs", "Buffs", "HUD", buffLayout)
+-- With the combined bar on, buffs and consumes are one bar, so they share
+-- the Buffs page and the Consumes page leaves the sidebar.
+local function CombinedBar() return Profile().combinedMissingBar ~= false end
+SettingsWindow.AddPage("consumes", "Consumes", "HUD", consumeLayout, {
+    visible = function() return not CombinedBar() end, fallback = "buffs",
+})
+SettingsWindow.AddPage("buffs", "Buffs", "HUD", buffLayout, {
+    label = function() return CombinedBar() and "Buffs & Consumes" or "Buffs" end,
+})
+refreshers[#refreshers + 1] = function() SettingsWindow.Refresh() end
 SettingsWindow.AddPage("procs", "Procs", "HUD", procLayout)
 SettingsWindow.AddPage("fonts", "Fonts", "HUD", fonts)
 SettingsWindow.AddPage("pethealth", "Pet Health Alert", "Warlock", petHealthAlert)

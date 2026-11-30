@@ -33,9 +33,15 @@ local function AddonVersion()
 end
 
 -- Register a page. Call in display order; groups appear in first-use order.
-function Window.AddPage(key, label, group, panel)
+-- Optional options: visible() hides the page from the sidebar while it
+-- returns false (opening it then shows fallback instead), and label()
+-- supplies a sidebar label that can change with settings.
+function Window.AddPage(key, label, group, panel, options)
     if pagesByKey[key] or not panel then return end
-    local page = { key = key, label = label, group = group, panel = panel }
+    options = options or {}
+    local page = { key = key, label = label, group = group, panel = panel,
+        visible = options.visible, labelFn = options.label,
+        fallback = options.fallback }
     pages[#pages + 1] = page
     pagesByKey[key] = page
     if group and not groups[group] then
@@ -85,8 +91,15 @@ local function StyleNav(button, active, hovered)
     end
 end
 
+local function PageVisible(page)
+    return not page.visible or page.visible() ~= false
+end
+
 local function SelectPage(key)
     local page = pagesByKey[key] or pages[1]
+    if page and not PageVisible(page) then
+        page = page.fallback and pagesByKey[page.fallback] or pages[1]
+    end
     if not page then return end
     for _, other in ipairs(pages) do
         if other ~= page then other.panel:Hide() end
@@ -160,12 +173,12 @@ function Window.Rebuild()
             y = y - (headerIndex > 1 and 8 or 0) - 16
         end
         for _, page in ipairs(pages) do
-            if page.group == group then
+            if page.group == group and PageVisible(page) then
                 buttonIndex = buttonIndex + 1
                 local button = navButtons[buttonIndex] or NavButton(nav)
                 navButtons[buttonIndex] = button
                 button.key = page.key
-                button.label:SetText(page.label)
+                button.label:SetText(page.labelFn and page.labelFn() or page.label)
                 button:ClearAllPoints()
                 button:SetPoint("TOPLEFT", nav, "TOPLEFT", 0, y)
                 button:SetPoint("TOPRIGHT", nav, "TOPRIGHT", 0, y)
@@ -294,6 +307,16 @@ function Window.Toggle(key)
         return true
     end
     return Window.Open(key)
+end
+
+-- Re-applies page visibility and labels after a setting changes them.
+function Window.Refresh()
+    if not frame then return end
+    Window.Rebuild()
+    local active = activeKey and pagesByKey[activeKey]
+    if active and not PageVisible(active) and frame:IsShown() then
+        SelectPage(activeKey)
+    end
 end
 
 function Window.IsShown()

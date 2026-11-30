@@ -178,11 +178,31 @@ function WarlockHudOptionsRows.BuildBuffs(context)
         edge:SetPoint(edgeInfo[1], trackedFrame, edgeInfo[1])
         edge:SetColorTexture(0.7, 0.54, 0.2, 0.75)
     end
-    OrderSection(buffLayout, "Player buffs", "buffOrder", api.BuffKeys, -165, 8, function()
+    -- Separate rows order the Buffs row; the combined bar has one order for
+    -- its self-cast buffs and consumes together.
+    local separateBuffs = CreateFrame("Frame", nil, buffLayout)
+    separateBuffs:SetAllPoints(buffLayout)
+    local combinedItems = CreateFrame("Frame", nil, buffLayout)
+    combinedItems:SetAllPoints(buffLayout)
+    context.refreshers[#context.refreshers + 1] = function()
+        local combined = Profile().combinedMissingBar ~= false
+        separateBuffs:SetShown(not combined)
+        combinedItems:SetShown(combined)
+        if buffLayout.title then
+            buffLayout.title:SetText(combined and "Warlock HUD - Buffs & Consumes"
+                or "Warlock HUD - Buffs")
+        end
+    end
+    OrderSection(separateBuffs, "Player buffs", "buffOrder", api.BuffKeys, -165, 8, function()
         ResetRowValues("buffSize", "buffOrder", api.BuffKeys, DefaultProfile())
         Profile().colorActiveBuffs = nil
         MarkChanged()
     end, 102, 68, true, true, 50, 50)
+    OrderSection(combinedItems, "Combined bar items", "missingBarOrder", api.MissingBarKeys,
+        -165, 8, function()
+            ResetRowValues("buffSize", "missingBarOrder", {}, DefaultProfile())
+            MarkChanged()
+        end, 102, 68, true, true, 50, 50)
     Text(buffLayout, "Display", 20, -390, "GameFontNormal")
     Check(buffLayout, 20, -408, "One missing-only bar for buffs and consumes",
         function() return Profile().combinedMissingBar ~= false end,

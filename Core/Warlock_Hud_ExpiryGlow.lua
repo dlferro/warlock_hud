@@ -50,8 +50,51 @@ end
 
 WarlockHudExpiryGlow.RefreshSeconds = RefreshWindow
 
+-- The spell's own tooltip states its duration ("over 18 sec", "for 10
+-- sec", "lasts 2 min"), including Forever's values. It is spell data, not
+-- aura data, so it is readable in combat.
+local describedDurations = {}
+local function DescribedDuration(spellName)
+    if describedDurations[spellName] ~= nil then
+        return describedDurations[spellName] or nil
+    end
+    describedDurations[spellName] = false
+    if not C_Spell or not C_Spell.GetSpellDescription then return nil end
+    local ok, text = pcall(C_Spell.GetSpellDescription, spellName)
+    if not ok or type(text) ~= "string" or Secret(text) then return nil end
+    -- First "over/for/lasts N sec|min" in the text; amounts like "for 10
+    -- Fire damage" are skipped because their unit is not a time.
+    for _, lead in ipairs({ "over", "for", "lasts" }) do
+        for number, unit in text:gmatch(lead .. " (%d+%.?%d*) (%a+)") do
+            local value, word = tonumber(number), unit:lower()
+            if value and (word:find("^sec") or word:find("^min")) then
+                if word:find("^min") then value = value * 60 end
+                describedDurations[spellName] = value
+                return value
+            end
+        end
+    end
+    return nil
+end
+
 local function FullDuration(spellName)
-    return learnedDurations[spellName] or DEFAULT_DURATIONS[spellName]
+    return learnedDurations[spellName] or DescribedDuration(spellName)
+        or DEFAULT_DURATIONS[spellName]
+end
+
+-- /whud glowdebug: what each DoT glow is using.
+function WarlockHudExpiryGlow.Debug()
+    local lines = {}
+    for _, glow in ipairs(glows) do
+        local name = glow.spellName
+        local source = learnedDurations[name] and "aura"
+            or DescribedDuration(name) and "tooltip" or "default"
+        lines[#lines + 1] = string.format("%s: full %.1fs (%s), window %.2fs, layout %s",
+            name, FullDuration(name) or -1, source, RefreshWindow(name),
+            glow.needsLayout and "pending" or "done")
+    end
+    if #lines == 0 then lines[1] = "no DoT icons created yet; cast a DoT first" end
+    for _, line in ipairs(lines) do print("|cffff7a7aWarlock HUD glow:|r " .. line) end
 end
 
 -- How long the glow takes to appear once the refresh window starts.
@@ -162,6 +205,7 @@ end
 
 local function Refresh()
     if InCombatLockdown() then return end
+    describedDurations = {}
     local profile = WarlockHudAPI and WarlockHudAPI.GetProfile
         and WarlockHudAPI.GetProfile()
     local enabled = not (profile and profile.expiryGlow == false)

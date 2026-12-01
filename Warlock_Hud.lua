@@ -3843,6 +3843,10 @@ SlashCmdList.WARLOCKHUD = function(message)
         DebugState()
         return
     end
+    if message == "glowdebug" and WarlockHudExpiryGlow then
+        WarlockHudExpiryGlow.Debug()
+        return
+    end
     if message == "shards" then
         ReportShardBags()
         return

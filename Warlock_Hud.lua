@@ -1223,6 +1223,12 @@ local function MissingBarAction(key)
             label = "Soulstone your friendly target, or yourself", itemID = owned }
     end
     if key == "demon" then
+        -- With Demonic Sacrifice learned and a demon out, sacrifice it.
+        local petOut = UnitExists("pet") and not UnitIsDeadOrGhost("pet")
+        if KnownSpellID(18788) == true and petOut then
+            return { type = "spell", spell = "Demonic Sacrifice",
+                label = "Cast Demonic Sacrifice" }
+        end
         local name = ChosenDemon()
         return name and { type = "spell", spell = "Summon " .. name,
             label = "Summon " .. name .. " (hover to pick another)" }
@@ -1815,7 +1821,11 @@ local function UpdateDemonology()
         if not missing then demonReminder.icon:SetAlpha(1) end
     end
     if pet ~= nil then
-        groupBuffIcons.demonMissing = pet == false and allSacrificesInactive
+        -- Missing when there is no demon and no sacrifice buff, or, once
+        -- Demonic Sacrifice is learned, whenever no sacrifice buff is up.
+        local sacrificeKnown = KnownSpellID(18788) == true
+        groupBuffIcons.demonMissing = allSacrificesInactive
+            and (pet == false or sacrificeKnown)
     end
     -- The combined bar shows or hides its demon icon without a rebuild.
     if not missingBar.built and (pet == true or sacrifice or allSacrificesInactive)

@@ -91,28 +91,29 @@ function WarlockHudExpiryGlow.Attach(button, spellName)
     bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
     bar:SetStatusBarColor(1, 1, 1, 0)
     local fill = bar:GetStatusBarTexture()
-    -- The pulsing glow, shown only where the engine's fill has reached.
-    local glowTexture = bar:CreateTexture(nil, "OVERLAY")
-    -- Same look as the proc icons: a pulsing orange button border.
-    glowTexture:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
-    glowTexture:SetBlendMode("ADD")
-    glowTexture:SetVertexColor(1, 0.72, 0.12, 1)
-    -- Procs use a 32 px icon with a 52 px glow; keep that ratio so a larger
-    -- DoT icon gets the same look.
-    local glowSize = (button:GetWidth() or 32) * 52 / 32
-    glowTexture:SetSize(glowSize, glowSize)
-    glowTexture:SetPoint("CENTER", button, "CENTER")
-    if not bar.CreateMaskTexture or not fill then
-        glowState.status = "mask textures unavailable"
+    -- A second clip frame whose right edge follows the engine's fill: the
+    -- glow inside it shows once the fill has crossed the icon. (A mask
+    -- texture softened and rounded the glow, so none is used.)
+    if not fill then
+        glowState.status = "no fill texture"
         clip:Hide()
         return
     end
-    local mask = bar:CreateMaskTexture()
-    mask:SetTexture("Interface\\Buttons\\WHITE8X8", "CLAMPTOBLACKADDITIVE",
-        "CLAMPTOBLACKADDITIVE")
-    mask:SetAllPoints(fill)
-    glowTexture:AddMaskTexture(mask)
-    local group = bar:CreateAnimationGroup()
+    local reveal = CreateFrame("Frame", nil, clip)
+    reveal:SetPoint("TOPLEFT", clip, "TOPLEFT")
+    reveal:SetPoint("BOTTOMLEFT", clip, "BOTTOMLEFT")
+    reveal:SetPoint("RIGHT", fill, "RIGHT")
+    reveal:SetClipsChildren(true)
+    -- Same look as the proc icons: a pulsing orange button border, kept at
+    -- the proc proportions (52 px around a 32 px icon).
+    local glowTexture = reveal:CreateTexture(nil, "OVERLAY")
+    glowTexture:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
+    glowTexture:SetBlendMode("ADD")
+    glowTexture:SetVertexColor(1, 0.72, 0.12, 1)
+    local glowSize = (button:GetWidth() or 32) * 52 / 32
+    glowTexture:SetSize(glowSize, glowSize)
+    glowTexture:SetPoint("CENTER", button, "CENTER")
+    local group = reveal:CreateAnimationGroup()
     group:SetLooping("BOUNCE")
     local fade = group:CreateAnimation("Alpha")
     fade:SetFromAlpha(0.25)

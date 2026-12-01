@@ -97,7 +97,9 @@ function WarlockHudExpiryGlow.Attach(button, spellName)
     glowTexture:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
     glowTexture:SetBlendMode("ADD")
     glowTexture:SetVertexColor(1, 0.72, 0.12, 1)
-    local glowSize = (button:GetWidth() or 32) + 20
+    -- Procs use a 32 px icon with a 52 px glow; keep that ratio so a larger
+    -- DoT icon gets the same look.
+    local glowSize = (button:GetWidth() or 32) * 52 / 32
     glowTexture:SetSize(glowSize, glowSize)
     glowTexture:SetPoint("CENTER", button, "CENTER")
     if not bar.CreateMaskTexture or not fill then

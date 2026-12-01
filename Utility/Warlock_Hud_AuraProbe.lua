@@ -71,5 +71,8 @@ function WarlockHudAuraProbe()
             end
         end
     end
+    if WarlockHudExpiryGlow then
+        Line("expiry glow: " .. tostring(WarlockHudExpiryGlow.status))
+    end
     Line("done. Please paste these lines into the thread.")
 end

@@ -52,18 +52,12 @@ local function ShowRow(anchor, size, items, options)
         cooldown:SetReverse(true)
         cooldown:SetCooldown(started, item.seconds)
         local overlay = holder:CreateTexture(nil, "OVERLAY")
-        if options.procGlow then
-            -- Proc look: a pulsing orange border around the icon.
-            overlay:SetPoint("CENTER", holder, "CENTER")
-            overlay:SetSize(size + 20, size + 20)
-            overlay:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
-            overlay:SetVertexColor(1, 0.72, 0.12, 1)
-        else
-            -- Refresh pulse look: the whole icon brightens in gold.
-            overlay:SetAllPoints(holder)
-            overlay:SetTexture("Interface\\Buttons\\WHITE8X8")
-            overlay:SetVertexColor(1, 0.75, 0.1, 0.65)
-        end
+        -- Proc look, also used by the DoT refresh pulse: a pulsing orange
+        -- border around the icon.
+        overlay:SetPoint("CENTER", holder, "CENTER")
+        overlay:SetSize(size + 20, size + 20)
+        overlay:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
+        overlay:SetVertexColor(1, 0.72, 0.12, 1)
         overlay:SetBlendMode("ADD")
         overlay:SetShown(options.procGlow and true or false)
         entries[#entries + 1] = { holder = holder, overlay = overlay, item = item }

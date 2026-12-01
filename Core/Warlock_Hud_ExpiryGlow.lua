@@ -1,14 +1,14 @@
--- DoT refresh sweep: a gold wash sweeps over a Target DoT icon as it
--- nears its end. Forever hides aura timers from addons in combat, so the
--- addon never reads the remaining time. Instead it gives the native aura
--- button a duration bar, which the engine fills on its own, and shows only
--- the final stretch of that bar through a clipped window on the icon.
+-- DoT refresh pulse: a pulsing gold glow on a Target DoT icon during its
+-- refresh window. Forever hides aura timers from addons in combat, so the
+-- addon never reads the remaining time. It gives the native aura button a
+-- duration bar, which the engine fills on its own, and masks the glow to
+-- that fill. The bar is placed so the fill crosses the icon in a moment
+-- exactly when the refresh window opens, then keeps covering it.
 --
--- The window is sized so it covers the refresh window: your hasted cast
--- time (or the hasted global cooldown for instants) plus a small buffer,
--- as a share of the DoT's full duration. Cast time and haste are ordinary
--- spell data, not aura data. The full duration comes from the aura while
--- it is readable out of combat, else from the defaults below.
+-- The refresh window is your hasted cast time (or the hasted global
+-- cooldown for instants) plus a small buffer. Cast time and haste are
+-- ordinary spell data, not aura data. The full duration comes from the
+-- aura while it is readable out of combat, else from the defaults below.
 WarlockHudExpiryGlow = { status = "not started", buffer = 0.3 }
 local glowState = WarlockHudExpiryGlow
 
@@ -52,94 +52,73 @@ local function FullDuration(spellName)
     return learnedDurations[spellName] or DEFAULT_DURATIONS[spellName]
 end
 
--- Sizes the bar so the clipped window shows its last `share` of travel.
+-- How long the glow takes to appear once the refresh window starts.
+local FADE_IN = 0.15
+
+-- Places the bar so its filling edge crosses the icon in FADE_IN seconds,
+-- starting exactly when the refresh window opens. Past that point the fill
+-- covers the whole icon, so the masked glow stays fully visible until the
+-- DoT ends.
 local function Layout(glow)
     local full = FullDuration(glow.spellName)
-    local width = glow.button:GetWidth() or 32
-    if not full or full <= 0 then glow.clip:Hide() return end
-    local share = math.max(0.01, math.min(0.5, RefreshWindow(glow.spellName) / full))
-    if glow.vertical then
-        glow.bar:SetHeight((glow.button:GetHeight() or width) / share)
-    else
-        glow.bar:SetWidth(width / share)
-    end
+    local width = glow.clip:GetWidth() or 32
+    if not full or full <= 0 or width <= 0 then glow.clip:Hide() return end
+    local window = math.min(RefreshWindow(glow.spellName), full)
+    local barWidth = width * full / FADE_IN
+    local start = barWidth * (1 - window / full)
+    glow.bar:ClearAllPoints()
+    glow.bar:SetPoint("TOPLEFT", glow.clip, "TOPLEFT", -start, 0)
+    glow.bar:SetPoint("BOTTOMLEFT", glow.clip, "BOTTOMLEFT", -start, 0)
+    glow.bar:SetWidth(barWidth)
     glow.clip:Show()
 end
 
--- Style trial, no wash: one look per aura so they can be compared.
-local STYLE_BY_SPELL = {
-    ["Corruption"] = "spark", ["Immolate"] = "outline",
-}
-
-local function Pulse(frame, low)
-    local group = frame:CreateAnimationGroup()
-    group:SetLooping("BOUNCE")
-    local fade = group:CreateAnimation("Alpha")
-    fade:SetFromAlpha(low)
-    fade:SetToAlpha(1)
-    fade:SetDuration(0.35)
-    group:Play()
-end
-
--- Dresses the engine-filled bar. The fill itself is invisible; the marks
--- are anchored to it, so they only show once the fill reaches the icon.
-local function Style(style, clip, bar, button)
-    bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
-    bar:SetStatusBarColor(1, 1, 1, 0)
-    local fill = bar:GetStatusBarTexture()
-    if style == "spark" or style == "both" then
-        -- A cast-bar spark rides the fill's leading edge across the icon.
-        local spark = bar:CreateTexture(nil, "OVERLAY")
-        spark:SetTexture("Interface\\CastingBar\\UI-CastingBar-Spark")
-        spark:SetBlendMode("ADD")
-        spark:SetSize(16, (button:GetHeight() or 32) * 2)
-        spark:SetPoint("CENTER", fill, "RIGHT")
-    end
-    if style == "outline" or style == "both" then
-        -- Gold lines grow along the top and bottom edges.
-        for _, edge in ipairs({ "TOP", "BOTTOM" }) do
-            local line = bar:CreateTexture(nil, "OVERLAY")
-            line:SetColorTexture(1, 0.82, 0.1, 1)
-            line:SetBlendMode("ADD")
-            line:SetPoint(edge .. "LEFT", fill, edge .. "LEFT")
-            line:SetPoint(edge .. "RIGHT", fill, edge .. "RIGHT")
-            line:SetHeight(3)
-        end
-    end
-    Pulse(clip, 0.55)
-end
-
--- Adds the sweep to a native Target DoT button.
+-- Adds the pulse to a native Target DoT button.
 function WarlockHudExpiryGlow.Attach(button, spellName)
     if not button.SetDurationBar or not spellName or not FullDuration(spellName) then
         return
     end
+    -- The clip is larger than the icon so the glow's outer halo shows.
     local clip = CreateFrame("Frame", nil, button)
-    clip:SetAllPoints(button)
+    local size = (button:GetWidth() or 32) * 1.7
+    clip:SetSize(size, size)
+    clip:SetPoint("CENTER", button, "CENTER")
     clip:SetClipsChildren(true)
     clip:SetFrameLevel(button:GetFrameLevel() + 4)
-    local style = STYLE_BY_SPELL[spellName] or "both"
-    local vertical = false
     local bar = CreateFrame("StatusBar", nil, clip)
-    if vertical then
-        -- Fills upward; the window is the top end, so it rises from the
-        -- icon's bottom edge.
-        bar:SetOrientation("VERTICAL")
-        bar:SetPoint("TOPLEFT", clip, "TOPLEFT")
-        bar:SetPoint("TOPRIGHT", clip, "TOPRIGHT")
-    else
-        bar:SetPoint("TOPRIGHT", clip, "TOPRIGHT")
-        bar:SetPoint("BOTTOMRIGHT", clip, "BOTTOMRIGHT")
+    bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+    bar:SetStatusBarColor(1, 1, 1, 0)
+    local fill = bar:GetStatusBarTexture()
+    -- The pulsing glow, shown only where the engine's fill has reached.
+    local glowTexture = bar:CreateTexture(nil, "OVERLAY")
+    glowTexture:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
+    glowTexture:SetBlendMode("ADD")
+    glowTexture:SetVertexColor(1, 0.82, 0.1, 1)
+    glowTexture:SetAllPoints(clip)
+    if not bar.CreateMaskTexture or not fill then
+        glowState.status = "mask textures unavailable"
+        clip:Hide()
+        return
     end
-    Style(style, clip, bar, button)
+    local mask = bar:CreateMaskTexture()
+    mask:SetTexture("Interface\\Buttons\\WHITE8X8", "CLAMPTOBLACKADDITIVE",
+        "CLAMPTOBLACKADDITIVE")
+    mask:SetAllPoints(fill)
+    glowTexture:AddMaskTexture(mask)
+    local group = bar:CreateAnimationGroup()
+    group:SetLooping("BOUNCE")
+    local fade = group:CreateAnimation("Alpha")
+    fade:SetFromAlpha(0.3)
+    fade:SetToAlpha(1)
+    fade:SetDuration(0.4)
+    group:Play()
     local ok, err = pcall(button.SetDurationBar, button, bar)
     if not ok then
         glowState.status = "SetDurationBar failed: " .. tostring(err)
         clip:Hide()
         return
     end
-    local glow = { button = button, clip = clip, bar = bar, spellName = spellName,
-        vertical = vertical, style = style }
+    local glow = { button = button, clip = clip, bar = bar, spellName = spellName }
     glows[#glows + 1] = glow
     Layout(glow)
     glowState.status = "attached"

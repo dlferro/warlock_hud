@@ -87,11 +87,31 @@ function WarlockHudOptionsShards.Build(context)
         end
     end)
     local shardWarning = Text(shards,
-        "Clicking the icon permanently destroys one shard from a regular bag.",
+        "Clicking the icon permanently destroys one shard, regular bags first.",
         20, -480, "GameFontHighlightSmall")
     shardWarning:SetTextColor(1, 0.65, 0.25)
-    Text(shards, "Deletion stops at your reserve and is unavailable in combat.",
+    Text(shards, "Deletion stops at your reserve and also works in combat, one shard per press.",
         20, -500, "GameFontHighlightSmall")
+    -- Trim while casting: a macro line or key binding is the press the game
+    -- requires for each delete.
+    Text(shards, "Trim while you cast", 520, -265, "GameFontNormal")
+    Text(shards, "Copy into a macro:", 520, -287, "GameFontHighlightSmall")
+    local macroBox = CreateFrame("EditBox", nil, shards, "InputBoxTemplate")
+    macroBox:SetMultiLine(true)
+    macroBox:SetAutoFocus(false)
+    macroBox:SetSize(170, 40)
+    macroBox:SetPoint("TOPLEFT", shards, "TOPLEFT", 526, -305)
+    macroBox:SetFontObject("ChatFontNormal")
+    local macroText = "/whud trimshard\n/cast Drain Soul"
+    macroBox:SetText(macroText)
+    macroBox:SetScript("OnTextChanged", function(self, userInput)
+        if userInput then self:SetText(macroText) end
+    end)
+    macroBox:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+    macroBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    Text(shards, "Life Tap works too. Or bind a key:", 520, -355, "GameFontHighlightSmall")
+    Text(shards, "Key Bindings > Warlock HUD", 520, -371, "GameFontHighlightSmall")
+    Text(shards, "> Trim one Soul Shard", 520, -387, "GameFontHighlightSmall")
     Text(shards, "Shard warnings", 20, -265, "GameFontNormal")
     local function RefreshShardWarning()
         if api.RefreshShardWarning then api.RefreshShardWarning() end

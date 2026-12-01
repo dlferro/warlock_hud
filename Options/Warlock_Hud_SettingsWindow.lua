@@ -332,6 +332,7 @@ end
 -- Key binding (Bindings.xml) and global helpers.
 BINDING_HEADER_WARLOCKHUD = "Warlock HUD"
 BINDING_NAME_WARLOCKHUD_TOGGLE_SETTINGS = "Toggle settings window"
+BINDING_NAME_WARLOCKHUD_TRIM_SHARD = "Trim one Soul Shard"
 
 function WarlockHudToggleSettings(key)
     return Window.Toggle(key)

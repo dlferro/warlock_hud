@@ -1,3 +1,4 @@
 <Bindings>
   <Binding name="WARLOCKHUD_TOGGLE_SETTINGS" header="WARLOCKHUD" category="BINDING_HEADER_WARLOCKHUD">WarlockHudToggleSettings()</Binding>
+  <Binding name="WARLOCKHUD_TRIM_SHARD" category="BINDING_HEADER_WARLOCKHUD">if WarlockHudTrimShard then WarlockHudTrimShard() end</Binding>
 </Bindings>

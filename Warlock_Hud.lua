@@ -516,11 +516,12 @@ local function UpdateShardCount()
     WarlockHudShards.UpdateDisplay(shardState, profile)
 end
 
+-- Deletes one shard above the keep count. It must run inside a click or
+-- key press (one delete per press), and works in combat: the Forever
+-- server accepts it, as Soul Shards Forever relies on. Loose shards in
+-- regular bags go first, then soul bag shards. While any shard is still
+-- locked from the last delete, nothing more is deleted.
 local function DestroyOneShard()
-    if InCombatLockdown() then
-        Report("Destroy soul shards after combat.")
-        return false
-    end
     if GetCursorInfo and GetCursorInfo() then
         Report("Clear your cursor before destroying a shard.")
         return false
@@ -537,8 +538,18 @@ local function DestroyOneShard()
         return false
     end
     if count <= WarlockHudShards.KeepCount(profile) then return false end
+    local getInfo = C_Container.GetContainerItemInfo
     for bag = 0, 4 do
-        if IsSoulShardBag(bag) == false then
+        for slot = 1, C_Container.GetContainerNumSlots(bag) do
+            if C_Container.GetContainerItemID(bag, slot) == SOUL_SHARD_ID then
+                local info = getInfo and getInfo(bag, slot)
+                if info and info.isLocked then return false end
+            end
+        end
+    end
+    for _, soulPass in ipairs({ false, true }) do
+    for bag = 0, 4 do
+        if IsSoulShardBag(bag) == soulPass then
         for slot = 1, C_Container.GetContainerNumSlots(bag) do
             if C_Container.GetContainerItemID(bag, slot) == SOUL_SHARD_ID then
                 local info = C_Container.GetContainerItemInfo
@@ -576,6 +587,7 @@ local function DestroyOneShard()
         end
         end
     end
+    end
     return false
 end
 
@@ -584,6 +596,10 @@ local function DestroyShardClick()
     UpdateShardCount()
 end
 shardState.click = DestroyShardClick
+-- Key binding and /whud trimshard (use it in a Drain Soul or Life Tap macro).
+function WarlockHudTrimShard()
+    if profile then DestroyShardClick() end
+end
 
 local function UpdateVisualState()
     local hasAttackableTarget = UnitExists("target")
@@ -2012,10 +2028,10 @@ local function BuildShardRow(saved)
         shardButton:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetText("Soul Shards")
-            GameTooltip:AddLine("Click to destroy one shard from a regular bag.", 1, 1, 1)
-            GameTooltip:AddLine("Stops when regular bags are clear or " ..
-                WarlockHudShards.KeepCount(profile) .. " shards remain.", 1, 1, 1)
-            GameTooltip:AddLine("Unavailable in combat.", 1, 1, 1)
+            GameTooltip:AddLine("Click to destroy one shard, regular bags first.", 1, 1, 1)
+            GameTooltip:AddLine("Stops when " ..
+                WarlockHudShards.KeepCount(profile) .. " shards remain. Works in combat.", 1, 1, 1)
+            GameTooltip:AddLine("Also: /whud trimshard in a macro, or a key binding.", 1, 1, 1)
             GameTooltip:Show()
         end)
         shardButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -3698,6 +3714,10 @@ SlashCmdList.WARLOCKHUD = function(message)
     if message == "debug" then
         if WarlockHudOpenDebugTrace then WarlockHudOpenDebugTrace() end
         DebugState()
+        return
+    end
+    if message == "trimshard" then
+        WarlockHudTrimShard()
         return
     end
     if message == "testbar" then

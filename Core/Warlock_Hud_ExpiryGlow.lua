@@ -19,7 +19,11 @@ local DEFAULT_DURATIONS = {
     ["Curse of the Elements"] = 300, ["Curse of Weakness"] = 120,
     ["Curse of Recklessness"] = 120, ["Curse of Tongues"] = 30,
     ["Curse of Exhaustion"] = 12,
+    -- Brand lasts 10 s (or ends sooner after the pet's branded attacks).
+    ["Demonic Brand"] = 10,
 }
+-- Effects refreshed by casting a different spell.
+local REFRESH_SPELL = { ["Demonic Brand"] = "Searing Pain" }
 local learnedDurations = {}
 local glows = {}
 
@@ -35,7 +39,7 @@ end
 local function RefreshWindow(spellName)
     local castSeconds = 0
     if C_Spell and C_Spell.GetSpellInfo then
-        local ok, info = pcall(C_Spell.GetSpellInfo, spellName)
+        local ok, info = pcall(C_Spell.GetSpellInfo, REFRESH_SPELL[spellName] or spellName)
         if ok and type(info) == "table" and type(info.castTime) == "number"
             and not Secret(info.castTime) then
             castSeconds = info.castTime / 1000
@@ -71,7 +75,18 @@ function WarlockHudExpiryGlow.Attach(button, spellName)
     bar:SetPoint("TOPRIGHT", clip, "TOPRIGHT")
     bar:SetPoint("BOTTOMRIGHT", clip, "BOTTOMRIGHT")
     bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
-    bar:SetStatusBarColor(1, 0.82, 0.1, 0.45)
+    -- Bright additive gold that pulses, like Blizzard's proc glow, so the
+    -- sweep reads clearly over the icon.
+    bar:SetStatusBarColor(1, 0.78, 0.15, 0.75)
+    local fill = bar:GetStatusBarTexture()
+    if fill and fill.SetBlendMode then fill:SetBlendMode("ADD") end
+    local pulse = clip:CreateAnimationGroup()
+    pulse:SetLooping("BOUNCE")
+    local fade = pulse:CreateAnimation("Alpha")
+    fade:SetFromAlpha(0.45)
+    fade:SetToAlpha(1)
+    fade:SetDuration(0.35)
+    pulse:Play()
     local ok, err = pcall(button.SetDurationBar, button, bar)
     if not ok then
         glowState.status = "SetDurationBar failed: " .. tostring(err)

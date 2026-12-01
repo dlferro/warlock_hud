@@ -1159,6 +1159,7 @@ local buffLayout = WarlockHudOptionsRows.BuildBuffs({
 local procLayout = WarlockHudOptionsRows.BuildProcs({
     api = api,
     Panel = Panel,
+    Button = Button,
     Text = Text,
     SizeSlider = SizeSlider,
     OrderSection = OrderSection,

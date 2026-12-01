@@ -48,6 +48,8 @@ local function RefreshWindow(spellName)
     return math.max(castSeconds, HastedGCD()) + glowState.buffer
 end
 
+WarlockHudExpiryGlow.RefreshSeconds = RefreshWindow
+
 local function FullDuration(spellName)
     return learnedDurations[spellName] or DEFAULT_DURATIONS[spellName]
 end

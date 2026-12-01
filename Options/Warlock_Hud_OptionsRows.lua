@@ -274,5 +274,12 @@ function WarlockHudOptionsRows.BuildProcs(context)
     end, 127, 68, true, true, 50, 50)
     Text(procLayout, "Power Infusion and Nightfall (Shadow Trance) pulse with a countdown.",
         20, -310, "GameFontHighlightSmall")
+    context.Button(procLayout, "Test procs", 20, -340, 120, function()
+        if not (WarlockHudPreview and WarlockHudPreview.Procs()) then
+            print("|cffff7a7aWarlock HUD:|r The HUD must be built and a proc enabled to preview.")
+        end
+    end)
+    Text(procLayout, "Shows each enabled proc on the Procs row with its glow and countdown.",
+        150, -345, "GameFontHighlightSmall")
     return procLayout
 end

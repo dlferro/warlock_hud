@@ -179,5 +179,17 @@ function WarlockHudOptionsTrackedAuras.Build(context)
         Profile().dotTimerMilliseconds = true
         MarkChanged()
     end, 350, -540)
+    local test = Button(spells, "Test DoTs", 520, -540, 120, function()
+        if not (WarlockHudPreview and WarlockHudPreview.DoTs()) then
+            print("|cffff7a7aWarlock HUD:|r The HUD must be built and a Target DoT enabled to preview.")
+        end
+    end)
+    test:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Test DoTs")
+        GameTooltip:AddLine("Shows sample DoTs on the Target DoTs row that run out one after another, each pulsing in its refresh window. Nothing real is cast.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    test:SetScript("OnLeave", function() GameTooltip:Hide() end)
     return spells
 end

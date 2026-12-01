@@ -63,8 +63,8 @@ local FADE_IN = 0.15
 -- DoT ends.
 -- Native aura buttons and their children become forbidden to addon code
 -- in combat, so layout only runs out of combat and never reads sizes back.
-local function Layout(glow)
-    if InCombatLockdown() then return end
+local function Layout(glow, atCreation)
+    if InCombatLockdown() and not atCreation then return end
     local full = FullDuration(glow.spellName)
     local width = glow.width or 32
     if not full or full <= 0 or width <= 0 then glow.clip:Hide() return end
@@ -75,6 +75,8 @@ local function Layout(glow)
     glow.bar:SetPoint("TOPLEFT", glow.clip, "TOPLEFT", -start, 0)
     glow.bar:SetPoint("BOTTOMLEFT", glow.clip, "BOTTOMLEFT", -start, 0)
     glow.bar:SetWidth(barWidth)
+    glow.clip:SetAlpha(1)
+    glow.needsLayout = false
     glow.clip:Show()
 end
 
@@ -133,7 +135,9 @@ function WarlockHudExpiryGlow.Attach(button, spellName)
     local glow = { button = button, clip = clip, bar = bar, spellName = spellName,
         width = size }
     glows[#glows + 1] = glow
-    Layout(glow)
+    -- Auras often first appear in combat; the new frames can still be laid
+    -- out here. If that fails, the next out-of-combat refresh fixes it.
+    if not pcall(Layout, glow, true) then glow.clip:SetAlpha(0) glow.needsLayout = true end
     glowState.status = "attached"
 end
 

@@ -1,22 +1,36 @@
--- Proc overlays: WeakAuras-style art around the character instead of proc
--- icons, like Blizzard's spell activation overlays. The native aura slot
--- still decides when a proc shows (it works in combat); this file only
--- dresses that native button as large overlay art near the screen centre.
+-- Proc overlays: WeakAuras-style designs around the character instead of
+-- proc icons. Each proc is a few layered, tinted textures near the screen
+-- centre. The native aura slot still decides when a proc shows (it works
+-- in combat); this file only dresses that native button.
+--
+-- The art is the classic Power Auras set that ships with ForeverAuras
+-- (the WeakAuras build for Forever). It is referenced in place, not
+-- copied. Without ForeverAuras, each proc falls back to its spell icon.
 WarlockHudProcOverlay = {}
 local overlay = WarlockHudProcOverlay
 
-local ART = "Interface\\SpellActivationOverlay\\"
--- One design per proc. place: "sides" (mirrored left and right), "top" or
--- "bottom". Colours tint the art; offsets are from the screen centre.
+local PA = "Interface\\AddOns\\ForeverAuras\\PowerAurasMedia\\Auras\\Aura"
+-- Layers: art number, size, offset from the character, tint and alpha.
 overlay.Designs = {
-    nightfall = { texture = ART .. "Nightfall", place = "sides", offset = 150,
-        width = 128, height = 256, color = { 0.75, 0.45, 1 } },
-    decimation = { texture = ART .. "Backlash", place = "top", offset = 150,
-        width = 256, height = 128, color = { 1, 0.45, 0.15 } },
-    powerinfusion = { texture = ART .. "Generic_Arc_1", place = "sides", offset = 215,
-        width = 128, height = 256, color = { 1, 0.95, 0.6 } },
-    soulharvest = { texture = ART .. "Generic_Top_01", place = "bottom", offset = 150,
-        width = 256, height = 128, color = { 0.55, 1, 0.55 } },
+    -- Shadow Trance: a purple petal ring with scythe arcs over the character.
+    nightfall = {
+        { art = 11, w = 200, h = 200, x = 0, y = 70, color = { 0.75, 0.3, 1, 0.95 } },
+        { art = 24, w = 270, h = 210, x = 0, y = 85, color = { 0.95, 0.8, 1, 0.8 } },
+    },
+    -- Power Infusion: a pink swirl at the centre.
+    powerinfusion = {
+        { art = 95, w = 110, h = 110, x = 0, y = 0, color = { 1, 0.45, 0.9, 0.85 } },
+    },
+    -- Decimation: a bronze-red ornate ring below the character.
+    decimation = {
+        { art = 23, w = 270, h = 150, x = 0, y = -95, color = { 1, 0.35, 0.12, 0.95 } },
+        { art = 64, w = 250, h = 125, x = 0, y = -115, color = { 0.95, 0.65, 0.3, 0.8 } },
+    },
+    -- Soul Harvest: a spiky green burst beside the character.
+    soulharvest = {
+        { art = 103, w = 150, h = 150, x = 175, y = 15, color = { 0.4, 1, 0.3, 0.95 } },
+        { art = 22, w = 130, h = 130, x = 175, y = 15, color = { 0.7, 1, 0.6, 0.8 } },
+    },
 }
 
 local function Scale()
@@ -24,8 +38,6 @@ local function Scale()
     return profile and tonumber(profile.procOverlayScale) or 1
 end
 
--- Uses the overlay art when the client has it; otherwise the proc's own
--- spell icon, so the alert always shows something.
 local function ProcIcon(key)
     for _, proc in ipairs(WarlockHudPlayerEffects and WarlockHudPlayerEffects.Procs or {}) do
         if proc.key == key then
@@ -34,63 +46,40 @@ local function ProcIcon(key)
     end
 end
 
-local function Fit(texture, width, height, scale)
-    if texture.isFallback then
-        texture:SetSize(64 * scale, 64 * scale)
-    else
-        texture:SetSize(width, height)
-    end
-end
-
-local function Art(frame, design, flipX, flipY, rotate, key)
-    local texture = frame:CreateTexture(nil, "ARTWORK")
-    local loaded = texture:SetTexture(design.texture)
-    if loaded == false or not texture:GetTexture() then
-        texture:SetTexture(ProcIcon(key) or "Interface\\Icons\\INV_Misc_QuestionMark")
-        texture:SetBlendMode("BLEND")
-        texture:SetVertexColor(1, 1, 1, 0.9)
-        frame.usedFallback = true
-        texture.isFallback = true
-        return texture
-    end
-    texture:SetBlendMode("ADD")
-    texture:SetVertexColor(design.color[1], design.color[2], design.color[3], 1)
-    texture:SetTexCoord(flipX and 1 or 0, flipX and 0 or 1, flipY and 1 or 0, flipY and 0 or 1)
-    if rotate and texture.SetRotation then texture:SetRotation(rotate) end
-    return texture
-end
-
 -- Builds the design on `frame` (a native aura button or a preview frame),
--- placed around the screen centre. Returns false for an unknown proc.
+-- centred on the character. Returns false for an unknown proc.
 function overlay.Decorate(frame, key)
-    local design = overlay.Designs[key]
-    if not design then return false end
+    local layers = overlay.Designs[key]
+    if not layers then return false end
     local scale = Scale()
-    local width, height = design.width * scale, design.height * scale
-    local offset = design.offset * scale
     frame:ClearAllPoints()
-    if design.place == "sides" then
-        frame:SetSize(offset * 2 + width, height)
-        frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
-        local left = Art(frame, design, false, false, nil, key)
-        Fit(left, width, height, scale)
-        left:SetPoint("CENTER", frame, "CENTER", -offset, 0)
-        local right = Art(frame, design, true, false, nil, key)
-        Fit(right, width, height, scale)
-        right:SetPoint("CENTER", frame, "CENTER", offset, 0)
-    else
-        local up = design.place == "top"
-        frame:SetSize(width, height)
-        frame:SetPoint("CENTER", UIParent, "CENTER", 0, up and offset or -offset)
-        local art = Art(frame, design, false, not up, nil, key)
-        if art.isFallback then
-            Fit(art, width, height, scale)
-            art:SetPoint("CENTER", frame, "CENTER")
+    frame:SetSize(1, 1)
+    frame:SetPoint("CENTER", UIParent, "CENTER", 0, -20 * scale)
+    local loadedAny = false
+    for _, layer in ipairs(layers) do
+        local texture = frame:CreateTexture(nil, "ARTWORK")
+        local ok = texture:SetTexture(PA .. layer.art)
+        if ok ~= false and texture:GetTexture() then
+            loadedAny = true
+            texture:SetBlendMode("ADD")
+            local c = layer.color
+            texture:SetVertexColor(c[1], c[2], c[3], c[4] or 1)
+            texture:SetSize(layer.w * scale, layer.h * scale)
+            texture:SetPoint("CENTER", frame, "CENTER", layer.x * scale, layer.y * scale)
         else
-            art:SetAllPoints(frame)
+            texture:Hide()
         end
     end
-    -- Gentle pulse, like Blizzard's overlays.
+    if not loadedAny then
+        -- ForeverAuras missing: show the proc's icon where the design would be.
+        local first = layers[1]
+        local icon = frame:CreateTexture(nil, "ARTWORK")
+        icon:SetTexture(ProcIcon(key) or "Interface\\Icons\\INV_Misc_QuestionMark")
+        icon:SetSize(64 * scale, 64 * scale)
+        icon:SetPoint("CENTER", frame, "CENTER", first.x * scale, first.y * scale)
+        frame.usedFallback = true
+    end
+    -- Gentle pulse, like WeakAuras' glow animations.
     local group = frame:CreateAnimationGroup()
     group:SetLooping("BOUNCE")
     local fade = group:CreateAnimation("Alpha")

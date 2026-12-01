@@ -66,10 +66,9 @@ local function Layout(glow)
     glow.clip:Show()
 end
 
--- Style trial: one look per aura so they can be compared side by side.
+-- Style trial, no wash: one look per aura so they can be compared.
 local STYLE_BY_SPELL = {
-    ["Corruption"] = "spark", ["Immolate"] = "heat", ["Siphon Life"] = "outline",
-    ["Bane of Agony"] = "rising", ["Bane of Doom"] = "rising", ["Bane of Havoc"] = "rising",
+    ["Corruption"] = "spark", ["Immolate"] = "outline",
 }
 
 local function Pulse(frame, low)
@@ -82,32 +81,22 @@ local function Pulse(frame, low)
     group:Play()
 end
 
--- Dresses the engine-filled bar. Everything is either the bar's fill or
--- anchored to it, so it only shows once the fill reaches the icon.
+-- Dresses the engine-filled bar. The fill itself is invisible; the marks
+-- are anchored to it, so they only show once the fill reaches the icon.
 local function Style(style, clip, bar, button)
     bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+    bar:SetStatusBarColor(1, 1, 1, 0)
     local fill = bar:GetStatusBarTexture()
-    if fill and fill.SetBlendMode then fill:SetBlendMode("ADD") end
-    if style == "spark" then
+    if style == "spark" or style == "both" then
         -- A cast-bar spark rides the fill's leading edge across the icon.
-        bar:SetStatusBarColor(1, 0.85, 0.3, 0.15)
         local spark = bar:CreateTexture(nil, "OVERLAY")
         spark:SetTexture("Interface\\CastingBar\\UI-CastingBar-Spark")
         spark:SetBlendMode("ADD")
         spark:SetSize(16, (button:GetHeight() or 32) * 2)
         spark:SetPoint("CENTER", fill, "RIGHT")
-        Pulse(clip, 0.7)
-    elseif style == "heat" then
-        -- Hot orange-red wash.
-        bar:SetStatusBarColor(1, 0.3, 0.05, 0.8)
-        Pulse(clip, 0.45)
-    elseif style == "rising" then
-        -- Gold rises from the bottom of the icon like liquid.
-        bar:SetStatusBarColor(1, 0.78, 0.15, 0.75)
-        Pulse(clip, 0.55)
-    elseif style == "outline" then
-        -- Only the top and bottom edges fill in; the icon stays clear.
-        bar:SetStatusBarColor(1, 0.82, 0.1, 0)
+    end
+    if style == "outline" or style == "both" then
+        -- Gold lines grow along the top and bottom edges.
         for _, edge in ipairs({ "TOP", "BOTTOM" }) do
             local line = bar:CreateTexture(nil, "OVERLAY")
             line:SetColorTexture(1, 0.82, 0.1, 1)
@@ -116,12 +105,8 @@ local function Style(style, clip, bar, button)
             line:SetPoint(edge .. "RIGHT", fill, edge .. "RIGHT")
             line:SetHeight(3)
         end
-        Pulse(clip, 0.5)
-    else
-        -- Pulse: the original bright gold wash.
-        bar:SetStatusBarColor(1, 0.78, 0.15, 0.75)
-        Pulse(clip, 0.45)
     end
+    Pulse(clip, 0.55)
 end
 
 -- Adds the sweep to a native Target DoT button.
@@ -133,8 +118,8 @@ function WarlockHudExpiryGlow.Attach(button, spellName)
     clip:SetAllPoints(button)
     clip:SetClipsChildren(true)
     clip:SetFrameLevel(button:GetFrameLevel() + 4)
-    local style = STYLE_BY_SPELL[spellName] or "pulse"
-    local vertical = style == "rising"
+    local style = STYLE_BY_SPELL[spellName] or "both"
+    local vertical = false
     local bar = CreateFrame("StatusBar", nil, clip)
     if vertical then
         -- Fills upward; the window is the top end, so it rises from the

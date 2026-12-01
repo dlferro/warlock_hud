@@ -72,7 +72,9 @@ function WarlockHudAuraProbe()
         end
     end
     if WarlockHudExpiryGlow then
-        Line("expiry glow: " .. tostring(WarlockHudExpiryGlow.status))
+        Line("expiry glow: " .. tostring(WarlockHudExpiryGlow.status)
+            .. " (your auras on target: " .. tostring(WarlockHudExpiryGlow.lastCount)
+            .. ", spell IDs secret: " .. tostring(WarlockHudExpiryGlow.secretSpell) .. ")")
         local calls = {}
         for name, count in pairs(WarlockHudExpiryGlow.calls or {}) do
             calls[#calls + 1] = name .. "=" .. count

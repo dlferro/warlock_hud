@@ -2506,7 +2506,7 @@ local function BuildTargetAuraSlots(auraContainer, utilityAuras, mainOrder, util
                     end
                     button:SetDurationCooldown(cooldown)
                     if spell.group ~= 2 and WarlockHudExpiryGlow then
-                        WarlockHudExpiryGlow.Attach(button, cooldown)
+                        WarlockHudExpiryGlow.Attach(button, cooldown, spell.ids)
                     end
                     if spell.talentEffect and button.SetApplicationCount then
                         -- Blizzard writes application counts directly to this
@@ -3249,6 +3249,7 @@ local function Rebuild()
     consumeState.auraContainer = nil
     consumeState.glows, consumeState.slots = {}, nil
     consumeState.holders = nil
+    if WarlockHudExpiryGlow then WarlockHudExpiryGlow.Reset() end
     missingBar.testUntil, missingBar.testToken = nil, nil
     missingBar.buttons, missingBar.pendingLayout = {}, false
     wellFedSlotCreated = false

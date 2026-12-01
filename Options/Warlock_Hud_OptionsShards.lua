@@ -96,11 +96,28 @@ function WarlockHudOptionsShards.Build(context)
     -- requires for each delete.
     Text(shards, "Trim while you cast", 520, -265, "GameFontNormal")
     Text(shards, "Copy into a macro:", 520, -287, "GameFontHighlightSmall")
-    local macroBox = CreateFrame("EditBox", nil, shards, "InputBoxTemplate")
+    -- A plain framed box: InputBoxTemplate's art is one line tall.
+    local macroFrame = CreateFrame("Frame", nil, shards)
+    macroFrame:SetSize(180, 44)
+    macroFrame:SetPoint("TOPLEFT", shards, "TOPLEFT", 520, -303)
+    local macroBackground = macroFrame:CreateTexture(nil, "BACKGROUND")
+    macroBackground:SetAllPoints(macroFrame)
+    macroBackground:SetColorTexture(0, 0, 0, 0.6)
+    for _, edge in ipairs({
+        { "TOPLEFT", "TOPRIGHT", true }, { "BOTTOMLEFT", "BOTTOMRIGHT", true },
+        { "TOPLEFT", "BOTTOMLEFT", false }, { "TOPRIGHT", "BOTTOMRIGHT", false },
+    }) do
+        local line = macroFrame:CreateTexture(nil, "BORDER")
+        line:SetColorTexture(0.5, 0.5, 0.5, 0.9)
+        line:SetPoint(edge[1], macroFrame, edge[1])
+        line:SetPoint(edge[2], macroFrame, edge[2])
+        if edge[3] then line:SetHeight(1) else line:SetWidth(1) end
+    end
+    local macroBox = CreateFrame("EditBox", nil, macroFrame)
     macroBox:SetMultiLine(true)
     macroBox:SetAutoFocus(false)
-    macroBox:SetSize(170, 40)
-    macroBox:SetPoint("TOPLEFT", shards, "TOPLEFT", 526, -305)
+    macroBox:SetPoint("TOPLEFT", macroFrame, "TOPLEFT", 6, -5)
+    macroBox:SetPoint("BOTTOMRIGHT", macroFrame, "BOTTOMRIGHT", -6, 5)
     macroBox:SetFontObject("ChatFontNormal")
     local macroText = "/whud trimshard\n/cast Drain Soul"
     macroBox:SetText(macroText)

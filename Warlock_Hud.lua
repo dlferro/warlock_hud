@@ -3138,6 +3138,17 @@ local function Build()
                 for _, spellID in ipairs(proc.ids) do includeSpellIDs[spellID] = true end
                 local currentID = C_Spell.GetSpellIDForSpellIdentifier(proc.name)
                 if currentID then includeSpellIDs[currentID] = true end
+                if profile.procStyle ~= "icons" and WarlockHudProcOverlay
+                    and WarlockHudProcOverlay.Designs[proc.key] then
+                    -- Overlay art around the character; the engine still
+                    -- decides when the proc shows.
+                    procAuras:AddAuraSlot(proc.key, "HELPFUL", {
+                        candidateFilters = { includeSpellIDs = includeSpellIDs },
+                        initializeFrame = function(button)
+                            WarlockHudProcOverlay.Init(button, proc.key)
+                        end,
+                    })
+                else
                 procAuras:AddAuraGroup(proc.key, "HELPFUL", {
                     candidateFilters = { includeSpellIDs = includeSpellIDs },
                     maxFrameCount = 1,
@@ -3174,6 +3185,7 @@ local function Build()
                         button:SetDurationCooldown(cooldown)
                     end,
                 })
+                end
                 break
             end
         end

@@ -110,10 +110,40 @@ function preview.DoTs()
     return ShowRow(anchors.main, profile.mainSize or 48, items, {})
 end
 
+-- Proc overlays: each enabled proc's art around the character, one after
+-- another.
+local function ProcOverlays(profile)
+    Stop()
+    local frame = CreateFrame("Frame", nil, UIParent)
+    frame:SetAllPoints(UIParent)
+    frame:SetFrameStrata("HIGH")
+    local pieces = {}
+    for _, key in ipairs(profile.procOrder or api.ProcKeys or {}) do
+        if profile.enabled[key] ~= false and WarlockHudProcOverlay.Designs[key] then
+            local piece = CreateFrame("Frame", nil, frame)
+            WarlockHudProcOverlay.Decorate(piece, key)
+            piece:Hide()
+            pieces[#pieces + 1] = piece
+        end
+    end
+    if #pieces == 0 then frame:Hide() return false end
+    local started = GetTime()
+    frame:SetScript("OnUpdate", function()
+        local index = math.floor((GetTime() - started) / 3) + 1
+        for position, piece in ipairs(pieces) do piece:SetShown(position == index) end
+        if index > #pieces then Stop() end
+    end)
+    active = frame
+    return true
+end
+
 -- Procs: each enabled proc with its pulsing border and countdown.
 function preview.Procs()
     local anchors = api.GetDemoAnchors and api.GetDemoAnchors()
     local profile = Profile()
+    if profile and profile.procStyle ~= "icons" and WarlockHudProcOverlay then
+        return ProcOverlays(profile)
+    end
     if not anchors or not anchors.procs or not profile then return false end
     local items, seconds = {}, 8
     for _, key in ipairs(profile.procOrder or api.ProcKeys or {}) do

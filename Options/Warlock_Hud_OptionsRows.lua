@@ -282,7 +282,11 @@ function WarlockHudOptionsRows.BuildProcs(context)
             print("|cffff7a7aWarlock HUD:|r The HUD must be built and a proc enabled to preview.")
         end
     end)
-    Text(procLayout, "Shows each enabled proc on the Procs row with its glow and countdown.",
+    Text(procLayout, "Shows each enabled proc as it will appear, overlay or icon.",
         150, -345, "GameFontHighlightSmall")
+    context.Check(procLayout, 20, -380, "Show procs as overlays around your character",
+        function() return context.Profile().procStyle ~= "icons" end,
+        function(value) context.Profile().procStyle = value and "overlay" or "icons" end,
+        "WeakAuras-style art near the screen centre, like Blizzard's spell alerts: Shadow Trance on both sides, Decimation above, Power Infusion as outer arcs, Soul Harvest below. Off: the icon row.")
     return procLayout
 end

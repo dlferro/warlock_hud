@@ -210,6 +210,9 @@ function WarlockHudProfile.CreateNormalizer(keys)
         if p.consumeReminders.wizardoil == nil then p.consumeReminders.wizardoil = true end
         p.consumeSize = math.max(16, math.min(64, tonumber(p.consumeSize) or 24))
         p.procSize = math.max(20, math.min(64, tonumber(p.procSize) or 32))
+        -- Procs show as overlay art around the character unless set to icons.
+        if p.procStyle ~= "icons" then p.procStyle = "overlay" end
+        p.procOverlayScale = math.max(0.5, math.min(2, tonumber(p.procOverlayScale) or 1))
         p.utilityBarSize = math.max(16, math.min(64, tonumber(p.utilityBarSize) or 32))
         local validFonts = { friz = true, arial = true, morpheus = true,
             nimrod = true, skurri = true }

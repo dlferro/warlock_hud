@@ -180,6 +180,14 @@ local function MakePopup(owner, entries, onPick)
     end)
     popup:Hide()
     popups[#popups + 1] = popup
+    -- Blizzard's flyout arrow on the top edge says "this button has a menu
+    -- above it". It dims in combat, when the menu cannot open.
+    local arrow = owner:CreateTexture(nil, "OVERLAY", nil, 7)
+    arrow:SetTexture("Interface\\Buttons\\ActionBarFlyoutButton")
+    arrow:SetTexCoord(0.625, 0.984375, 0.7421875, 0.828125)
+    arrow:SetSize(14, 6)
+    arrow:SetPoint("TOP", owner, "TOP", 0, 2)
+    owner.flyoutArrow = arrow
     owner:HookScript("OnEnter", function()
         if InCombatLockdown() then return end
         -- Only one popup at a time: entering a button closes the others now.
@@ -244,9 +252,17 @@ local function UpdateShardCount()
         state == "LOW" and 0.3 or state == "HIGH" and 0.1 or 1)
 end
 
+local function UpdateArrows(inCombat)
+    for _, key in ipairs({ "demon", "buffs", "stones" }) do
+        local arrow = buttons[key] and buttons[key].flyoutArrow
+        if arrow then arrow:SetAlpha(inCombat and 0.3 or 1) end
+    end
+end
+
 function bar.Refresh()
     if not anchor then return end
     UpdateShardCount()
+    UpdateArrows(InCombatLockdown())
     if InCombatLockdown() then
         pendingRefresh = true
         return
@@ -387,7 +403,7 @@ end
 bar.Build = Build
 
 local events = CreateFrame("Frame")
-for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED",
+for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED",
     "BAG_UPDATE_DELAYED", "SPELLS_CHANGED", "UNIT_PET", "GROUP_ROSTER_UPDATE",
     "SPELL_UPDATE_COOLDOWN" }) do
     events:RegisterEvent(event)
@@ -395,6 +411,10 @@ end
 events:SetScript("OnEvent", function(_, event)
     if not anchor then
         Build()
+        return
+    end
+    if event == "PLAYER_REGEN_DISABLED" then
+        UpdateArrows(true)
         return
     end
     if event == "SPELL_UPDATE_COOLDOWN" then

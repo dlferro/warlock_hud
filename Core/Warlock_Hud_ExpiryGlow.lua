@@ -91,10 +91,11 @@ function WarlockHudExpiryGlow.Attach(button, spellName)
     local fill = bar:GetStatusBarTexture()
     -- The pulsing glow, shown only where the engine's fill has reached.
     local glowTexture = bar:CreateTexture(nil, "OVERLAY")
-    glowTexture:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
+    -- Covers the whole icon, brightening it in gold as it pulses.
+    glowTexture:SetTexture("Interface\\Buttons\\WHITE8X8")
     glowTexture:SetBlendMode("ADD")
-    glowTexture:SetVertexColor(1, 0.82, 0.1, 1)
-    glowTexture:SetAllPoints(clip)
+    glowTexture:SetVertexColor(1, 0.75, 0.1, 0.65)
+    glowTexture:SetAllPoints(button)
     if not bar.CreateMaskTexture or not fill then
         glowState.status = "mask textures unavailable"
         clip:Hide()

@@ -70,8 +70,10 @@ function bar.UpdateCooldown(button)
     end
 end
 
-local function ShowTooltip(button, title)
-    GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
+-- Bar buttons show tooltips below the bar and popup choices above the popup,
+-- so a tooltip never covers the popup menu.
+local function ShowTooltip(button, title, anchorPoint)
+    GameTooltip:SetOwner(button, anchorPoint or "ANCHOR_BOTTOM")
     local action = button.action
     local shown = false
     if action and action.spell and GameTooltip.SetSpellByID and C_Spell
@@ -134,7 +136,7 @@ local function MakePopup(owner, entries, onPick)
         local list = entries()
         for index = #popup.choices + 1, #list do
             local choice = MakeIconButton(popup, true)
-            choice:SetScript("OnEnter", function(self) ShowTooltip(self, self.title or "") end)
+            choice:SetScript("OnEnter", function(self) ShowTooltip(self, self.title or "", "ANCHOR_TOP") end)
             choice:SetScript("OnLeave", function() GameTooltip:Hide() end)
             choice:SetScript("PostClick", function(self)
                 if onPick then onPick(self) end
@@ -331,7 +333,7 @@ local function Build()
         UpdateShardCount()
     end)
     shards:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
         GameTooltip:SetText("Soul Shards")
         GameTooltip:AddLine("Click: destroy one shard above your keep count, regular bags first.",
             0.4, 1, 0.4, true)

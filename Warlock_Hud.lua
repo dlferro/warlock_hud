@@ -1333,7 +1333,7 @@ function missingBar.MakeDemonPopup(owner)
     local size = BUFF_ICON_SIZE
     local popup = CreateFrame("Frame", nil, owner)
     popup:SetSize(#demons * (size + 2) + 2, size + 4)
-    popup:SetPoint("BOTTOM", owner, "TOP", 0, 4)
+    popup:SetPoint("BOTTOM", owner, "TOP", 0, 1)
     popup:SetFrameStrata("DIALOG")
     local background = popup:CreateTexture(nil, "BACKGROUND")
     background:SetAllPoints(popup)
@@ -1372,9 +1372,19 @@ function missingBar.MakeDemonPopup(owner)
         end)
         choice:SetScript("OnLeave", function() GameTooltip:Hide() end)
     end
-    popup:SetScript("OnUpdate", function(self)
+    -- Stay open while the cursor crosses the gap to the popup: the check
+    -- uses a padded area and only closes after the mouse has been away
+    -- from both for a moment.
+    local awayFor = 0
+    popup:SetScript("OnShow", function() awayFor = 0 end)
+    popup:SetScript("OnUpdate", function(self, elapsed)
         if InCombatLockdown() then return end
-        if not owner:IsMouseOver() and not self:IsMouseOver() then self:Hide() end
+        if owner:IsMouseOver(8, -4, -4, 4) or self:IsMouseOver(8, -8, -8, 8) then
+            awayFor = 0
+            return
+        end
+        awayFor = awayFor + elapsed
+        if awayFor > 0.4 then self:Hide() end
     end)
     popup:Hide()
     owner:HookScript("OnEnter", function()

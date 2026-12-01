@@ -91,29 +91,30 @@ function WarlockHudExpiryGlow.Attach(button, spellName)
     bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
     bar:SetStatusBarColor(1, 1, 1, 0)
     local fill = bar:GetStatusBarTexture()
-    -- A second clip frame whose right edge follows the engine's fill: the
-    -- glow inside it shows once the fill has crossed the icon. (A mask
-    -- texture softened and rounded the glow, so none is used.)
-    if not fill then
-        glowState.status = "no fill texture"
-        clip:Hide()
-        return
-    end
-    local reveal = CreateFrame("Frame", nil, clip)
-    reveal:SetPoint("TOPLEFT", clip, "TOPLEFT")
-    reveal:SetPoint("BOTTOMLEFT", clip, "BOTTOMLEFT")
-    reveal:SetPoint("RIGHT", fill, "RIGHT")
-    reveal:SetClipsChildren(true)
     -- Same look as the proc icons: a pulsing orange button border, kept at
     -- the proc proportions (52 px around a 32 px icon).
-    local glowTexture = reveal:CreateTexture(nil, "OVERLAY")
+    local glowTexture = bar:CreateTexture(nil, "OVERLAY")
     glowTexture:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
     glowTexture:SetBlendMode("ADD")
     glowTexture:SetVertexColor(1, 0.72, 0.12, 1)
     local glowSize = (button:GetWidth() or 32) * 52 / 32
     glowTexture:SetSize(glowSize, glowSize)
     glowTexture:SetPoint("CENTER", button, "CENTER")
-    local group = reveal:CreateAnimationGroup()
+    -- Show the glow only where the engine's fill has reached. The mask uses
+    -- CLAMP wrapping so its edges stay solid (black-clamped edges faded and
+    -- rounded the glow), and reaches well above and below the fill so the
+    -- glow is never trimmed vertically.
+    if not bar.CreateMaskTexture or not fill then
+        glowState.status = "mask textures unavailable"
+        clip:Hide()
+        return
+    end
+    local mask = bar:CreateMaskTexture()
+    mask:SetTexture("Interface\\Buttons\\WHITE8X8", "CLAMP", "CLAMP")
+    mask:SetPoint("TOPLEFT", fill, "TOPLEFT", 0, glowSize)
+    mask:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT", 0, -glowSize)
+    glowTexture:AddMaskTexture(mask)
+    local group = bar:CreateAnimationGroup()
     group:SetLooping("BOUNCE")
     local fade = group:CreateAnimation("Alpha")
     fade:SetFromAlpha(0.25)

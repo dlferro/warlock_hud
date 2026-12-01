@@ -120,7 +120,11 @@ updater:SetScript("OnUpdate", function(_, elapsed)
     since = 0
     local profile = WarlockHudAPI and WarlockHudAPI.GetProfile
         and WarlockHudAPI.GetProfile()
-    local enabled = not (profile and profile.expiryGlow == false)
+    -- While auras are secret the game refuses these lookups (and flags the
+    -- addon as tainted), so stay idle until they are readable again.
+    local secret = C_Secrets and C_Secrets.ShouldAurasBeSecret
+        and C_Secrets.ShouldAurasBeSecret()
+    local enabled = not (profile and profile.expiryGlow == false) and not secret
     if enabled then MatchDurations() end
     local curveObject = Curve()
     for _, glow in ipairs(glows) do

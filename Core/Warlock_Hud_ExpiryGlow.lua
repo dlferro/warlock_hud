@@ -83,7 +83,26 @@ function WarlockHudExpiryGlow.Attach(button, cooldown)
         end)
         duration = ok and object or nil
     end)
+    pcall(hooksecurefunc, cooldown, "SetCooldownFromExpirationTime", function(_, expiration, length)
+        if not C_DurationUtil or not C_DurationUtil.CreateDuration then return end
+        local ok, object = pcall(function()
+            local created = C_DurationUtil.CreateDuration()
+            created:SetTimeFromEnd(expiration, length)
+            return created
+        end)
+        duration = ok and object or nil
+    end)
     pcall(hooksecurefunc, cooldown, "Clear", function() duration = nil end)
+    -- Diagnostics for /whud auraprobe: which cooldown setters Blizzard calls.
+    glowState.calls = glowState.calls or {}
+    for name in pairs(getmetatable(cooldown) and getmetatable(cooldown).__index or {}) do
+        if type(name) == "string" and (name:find("^SetCooldown") or name:find("Duration")
+            or name == "Clear") then
+            pcall(hooksecurefunc, cooldown, name, function()
+                glowState.calls[name] = (glowState.calls[name] or 0) + 1
+            end)
+        end
+    end
 
     local elapsedSince = 0
     glow:SetScript("OnUpdate", function(_, elapsed)

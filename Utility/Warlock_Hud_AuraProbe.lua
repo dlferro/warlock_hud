@@ -73,6 +73,28 @@ function WarlockHudAuraProbe()
     end
     if WarlockHudExpiryGlow then
         Line("expiry glow: " .. tostring(WarlockHudExpiryGlow.status))
+        local calls = {}
+        for name, count in pairs(WarlockHudExpiryGlow.calls or {}) do
+            calls[#calls + 1] = name .. "=" .. count
+        end
+        Line("cooldown calls: " .. (#calls > 0 and table.concat(calls, ", ") or "none"))
+    end
+    -- Every method a native target aura button offers about auras or time.
+    local utility = containers.utility
+    local child = utility and utility.GetChildren and select(1, utility:GetChildren())
+    if child then
+        local names = {}
+        local index = getmetatable(child) and getmetatable(child).__index
+        for _, source in ipairs({ child, type(index) == "table" and index or {} }) do
+            for name in pairs(source) do
+                if type(name) == "string" and (name:find("Aura") or name:find("Duration")
+                    or name:find("Expir") or name:find("Unit") or name:find("Instance")) then
+                    names[#names + 1] = name
+                end
+            end
+        end
+        table.sort(names)
+        Line("aura button members: " .. (#names > 0 and table.concat(names, ", ") or "none"))
     end
     Line("done. Please paste these lines into the thread.")
 end

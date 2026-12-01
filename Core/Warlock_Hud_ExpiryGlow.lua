@@ -1,4 +1,4 @@
--- Expiry glow (experiment): a gold wash sweeps over a Target DoT icon as it
+-- DoT refresh sweep: a gold wash sweeps over a Target DoT icon as it
 -- nears its end. Forever hides aura timers from addons in combat, so the
 -- addon never reads the remaining time. Instead it gives the native aura
 -- button a duration bar, which the engine fills on its own, and shows only
@@ -84,7 +84,7 @@ function WarlockHudExpiryGlow.Attach(button, spellName)
     glowState.status = "attached"
 end
 
--- Out of combat, learn real durations and report the bar's direction.
+-- While auras are readable, learn each DoT's real full duration.
 local function Learn()
     if InCombatLockdown() or (C_Secrets and C_Secrets.ShouldAurasBeSecret
         and C_Secrets.ShouldAurasBeSecret()) then return end
@@ -98,12 +98,6 @@ local function Learn()
             if learnedDurations[glow.spellName] ~= aura.duration then
                 learnedDurations[glow.spellName] = aura.duration
                 Layout(glow)
-            end
-            local okValue, value = pcall(glow.bar.GetValue, glow.bar)
-            local okRange, low, high = pcall(glow.bar.GetMinMaxValues, glow.bar)
-            if okValue and okRange and not Secret(value) and not Secret(high) then
-                glowState.barReading = string.format("%s value %.1f of %.1f-%.1f",
-                    glow.spellName, value or -1, low or -1, high or -1)
             end
         end
     end

@@ -52,7 +52,7 @@ function WarlockHudOptionsGeneral.Build(context)
         end,
         "Shows timing markers for supported channels, including Rain of Fire and Drain spells.",
         false)
-    Check(general, 325, -342, "DoT refresh sweep (experiment)",
+    Check(general, 325, -342, "DoT refresh sweep",
         function() return Profile().expiryGlow ~= false end,
         function(value)
             if value then Profile().expiryGlow = nil else Profile().expiryGlow = false end

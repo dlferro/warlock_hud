@@ -3779,10 +3779,6 @@ SlashCmdList.WARLOCKHUD = function(message)
         DebugState()
         return
     end
-    if message == "auraprobe" and WarlockHudAuraProbe then
-        WarlockHudAuraProbe()
-        return
-    end
     if message == "shards" then
         ReportShardBags()
         return

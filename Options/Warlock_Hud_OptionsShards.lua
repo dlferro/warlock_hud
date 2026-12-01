@@ -11,8 +11,11 @@ function WarlockHudOptionsShards.Build(context)
     local shards = Panel("Warlock HUD - Soul Shards")
     Text(shards, "Hidden until Drain Soul is learned by default. Enable it early to arrange in Edit Mode.",
         20, -50, "GameFontHighlightSmall")
-    Text(shards, "Shard icon", 20, -80, "GameFontNormal")
-    Check(shards, 20, -105, "Show standalone Soul Shards icon (when the utility bar has no Shards button)",
+    local standalone = WarlockHudOptionsShowWhen(shards, function()
+        return not WarlockHudOptionsModes.UtilityShards()
+    end)
+    Text(standalone, "Shard icon", 20, -80, "GameFontNormal")
+    Check(standalone, 20, -105, "Show standalone Soul Shards icon",
         function()
             local enabled = Profile().enabled.soulshards
             if enabled ~= nil then return enabled == true end
@@ -23,7 +26,7 @@ function WarlockHudOptionsShards.Build(context)
             Profile().enabled.soulshards = value and true or false
         end,
         "Appears automatically after Drain Soul is learned unless disabled. Enable early to show it before then.")
-    SizeSlider(shards, "Shard icon size", "shardSize", 16, 64, 20, -140)
+    SizeSlider(standalone, "Shard icon size", "shardSize", 16, 64, 20, -140)
     -- A slider is greyed out while a Soul Bag option overrides it.
     local function BagOverrides(optionKey)
         return Profile()[optionKey] ~= false and api.LargestSoulBag
@@ -144,20 +147,13 @@ function WarlockHudOptionsShards.Build(context)
     ShardNumberSlider("Yellow at or above", "shardHighThreshold", -370,
         function() return Profile().shardLowThreshold + 1, 64 end, RefreshShardWarning,
         "shardHighFromBag")
-    Check(shards, 20, -410, "Warn when shards overflow the Soul Bag",
-        function() return Profile().shardWarnOverflow end,
-        function(value)
-            Profile().shardWarnOverflow = value
-            RefreshShardWarning()
-        end,
-        "Detects shards in regular bags while a Soul Bag is equipped.", false)
-    Check(shards, 205, -445, "Yellow only when my Soul Bag overflows",
+    Check(shards, 20, -410, "Yellow when shards overflow the Soul Bag",
         function() return Profile().shardHighFromBag ~= false end,
         function(value)
             Profile().shardHighFromBag = value
             RefreshShardWarning()
         end,
-        "Turns yellow once you have more shards than your largest equipped soul shard bag holds, instead of using the Yellow slider. A full bag stays normal. Without a soul bag, the slider applies.", false)
+        "Turns yellow when you have more shards than your largest equipped soul shard bag holds, or when shards sit in regular bags while a soul bag is equipped. A full bag stays normal. Off, or without a soul bag, the Yellow slider applies.", false)
     Button(shards, "Use warning defaults", 20, -445, 165, function()
         local defaults = DefaultProfile()
         Profile().shardLowThreshold = defaults.shardLowThreshold

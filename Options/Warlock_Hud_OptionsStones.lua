@@ -18,8 +18,13 @@ function WarlockHudOptionsStones.Build(context)
         profile.stones = profile.stones or {}
         return profile.stones
     end
-    local function StoneCheck(y, label, key, defaultOn, tooltip, onChange)
-        Check(stones, 20, y, label,
+    -- Name, countdown and flash draw on the Soulstone row icon, which the
+    -- combined bar replaces.
+    local rowIconOnly = WarlockHudOptionsShowWhen(stones, function()
+        return not WarlockHudOptionsModes.Combined()
+    end)
+    local function StoneCheck(y, label, key, defaultOn, tooltip, onChange, parent)
+        Check(parent or stones, 20, y, label,
             function()
                 local value = Stones()[key]
                 return value == nil and defaultOn or value == true
@@ -31,9 +36,11 @@ function WarlockHudOptionsStones.Build(context)
             tooltip, false)
     end
     StoneCheck(-80, "Enable Soulstone tracker", "soulstoneTracker", true)
-    StoneCheck(-115, "Show recipient name", "showSoulstoneName", true)
+    StoneCheck(-115, "Show recipient name", "showSoulstoneName", true,
+        nil, nil, rowIconOnly)
     StoneCheck(-150, "Show estimated countdown", "showSoulstoneCountdown", true,
-        "Uses a safe out-of-combat aura observation. It may be stale during combat.")
+        "Uses a safe out-of-combat aura observation. It may be stale during combat.",
+        nil, rowIconOnly)
     StoneCheck(-185, "Notify on expiry or uncertain loss", "notifySoulstoneLoss", false)
     StoneCheck(-220, "Flash Soulstone when available and off cooldown",
         "soulstoneReadyFlash", true,
@@ -42,8 +49,8 @@ function WarlockHudOptionsStones.Build(context)
             if WarlockHudRefreshSoulstoneWarning then
                 WarlockHudRefreshSoulstoneWarning()
             end
-        end)
-    Text(stones, "Details appear only while the Soulstone aura is confirmed active.",
+        end, rowIconOnly)
+    Text(rowIconOnly, "Details appear only while the Soulstone aura is confirmed active.",
         48, -253, "GameFontHighlightSmall")
     Text(stones, "Healthstones", 20, -285, "GameFontNormal")
     StoneCheck(-310, "Track completed Healthstone trades", "distributionTracker", true)

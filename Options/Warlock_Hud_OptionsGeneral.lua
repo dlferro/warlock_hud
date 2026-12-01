@@ -12,26 +12,28 @@ function WarlockHudOptionsGeneral.Build(context)
         function(value) api.SetAddonEnabled(value) end,
         "Settings remain available while the HUD is off. The visual rebuild waits until combat and aura protection allow it safely.")
 
-    Check(general, 325, -82, "Show the utility bar",
-        function() return Profile().utilityBarEnabled ~= false end,
-        function(value)
-            Profile().utilityBarEnabled = value
-            if WarlockHudUtilityBar then WarlockHudUtilityBar.Refresh() end
-        end,
-        "Clickable Soul Shards, demon, warlock buff and stone buttons. Hover the last three out of combat for more choices. Move it in Edit Mode. Its Shards button replaces the standalone Soul Shards icon.")
-
     Text(general, "Display Behavior", 24, -145, "GameFontNormal")
     Text(general, "Hidden rows still appear during combat and Edit Mode.",
         24, -170, "GameFontHighlightSmall")
     for index, option in ipairs({
         { "main", "Target DoTs" }, { "utility", "Utility" },
-        { "consumes", "Consumes" }, { "buffs", "Buffs" },
+        { "consumes", "Consumes" }, { "buffs", "Buffs / missing bar" },
         { "procs", "Procs" }, { "shards", "Soul Shards" },
     }) do
         local key, label = option[1], option[2]
         local x = index % 2 == 1 and 24 or 325
         local row = math.floor((index - 1) / 2)
-        Check(general, x, -198 - row * 38, label,
+        local parent = general
+        if key == "consumes" then
+            parent = WarlockHudOptionsShowWhen(general, function()
+                return not WarlockHudOptionsModes.Combined()
+            end)
+        elseif key == "shards" then
+            parent = WarlockHudOptionsShowWhen(general, function()
+                return not WarlockHudOptionsModes.UtilityShards()
+            end)
+        end
+        Check(parent, x, -198 - row * 38, label,
             function() return Profile().showOutOfCombat[key] ~= false end,
             function(value)
                 if value then Profile().showOutOfCombat[key] = nil

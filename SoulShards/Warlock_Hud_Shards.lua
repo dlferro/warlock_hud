@@ -81,7 +81,11 @@ function WarlockHudShards.WarningState(count, profile)
     end
     if count <= profile.shardLowThreshold then return "LOW" end
     if count >= WarlockHudShards.HighThreshold(profile) then return "HIGH" end
-    if profile.shardWarnOverflow and WarlockHudShards.HasShardOverflow() then return "HIGH" end
+    -- One option covers both: more shards than the bag holds (above) and
+    -- loose shards in regular bags while a soul bag is equipped.
+    if profile.shardHighFromBag ~= false and WarlockHudShards.HasShardOverflow() then
+        return "HIGH"
+    end
     return "NORMAL"
 end
 

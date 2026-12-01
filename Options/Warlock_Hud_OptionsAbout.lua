@@ -36,6 +36,7 @@ function WarlockHudOptionsAbout.Build(context)
     for index, label in ipairs({
         "Version", "Interface", "Active profile", "Specialization",
         "Spec profile", "Multi-Target DoTs", "Summon Queue",
+        "Missing buffs bar", "Utility bar",
     }) do
         local row = Text(about, "", 24, -220 - (index - 1) * 21,
             "GameFontHighlightSmall")
@@ -107,6 +108,8 @@ function WarlockHudOptionsAbout.Build(context)
             tostring(db.activeProfile or "Unknown"), groupName,
             tostring(specProfile), profile.multiDotEnabled and "On" or "Off",
             profile.summonQueueEnabled and "On" or "Off",
+            profile.combinedMissingBar ~= false and "On" or "Off (separate rows)",
+            profile.utilityBarEnabled ~= false and "On" or "Off",
         }
         for index, row in ipairs(setupRows) do
             row.text:SetText(row.label .. ": " .. setupValues[index])

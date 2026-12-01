@@ -168,6 +168,25 @@ local function Button(parent, label, x, y, width, onClick)
     return button
 end
 
+-- A layer over a settings page for options that only apply in some modes.
+-- Widgets made on it keep the page's coordinates; it shows while
+-- predicate() is true and re-checks on every settings refresh.
+function WarlockHudOptionsShowWhen(page, predicate)
+    local layer = CreateFrame("Frame", nil, page)
+    layer:SetAllPoints(page)
+    refreshers[#refreshers + 1] = function()
+        local ok, shown = pcall(predicate)
+        layer:SetShown(not ok or shown and true or false)
+    end
+    return layer
+end
+WarlockHudOptionsModes = {
+    Combined = function() return Profile().combinedMissingBar ~= false end,
+    UtilityShards = function()
+        return Profile().utilityBarEnabled ~= false and Profile().enabled.ubshards ~= false
+    end,
+}
+
 local function Check(parent, x, y, label, getValue, setValue, tooltip, needsRebuild,
     checkSize, labelGap)
     checkSize = checkSize or 22
@@ -923,6 +942,16 @@ local function LinkedTargetUtilityRows(parent)
         end
         refreshers[#refreshers + 1] = function()
             local order = Profile()[orderKey]
+            if WarlockHudOptionsModes.Combined() then
+                -- Healthstone, Soulstone and the missing-demon reminder live in
+                -- the combined bar, so their row tiles do nothing.
+                local moved = { healthstone = true, soulstone = true, demon = true }
+                local shown = {}
+                for _, key in ipairs(order) do
+                    if not moved[key] then shown[#shown + 1] = key end
+                end
+                order = shown
+            end
             for index, entry in ipairs(tiles) do
                 local key = order[index]
                 local tile = entry.frame

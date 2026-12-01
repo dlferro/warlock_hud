@@ -151,7 +151,10 @@ function WarlockHudOptionsRows.BuildBuffs(context)
     local buffLayout = Panel("Warlock HUD - Buffs")
     Text(buffLayout, "Top-right checks enable or disable each buff. Drag grips to reorder; move row in Edit Mode.",
         20, -50, "GameFontHighlightSmall")
-    Check(buffLayout, 430, -78, "Enable Buffs row",
+    local separateOnly = WarlockHudOptionsShowWhen(buffLayout, function()
+        return not WarlockHudOptionsModes.Combined()
+    end)
+    Check(separateOnly, 430, -78, "Enable Buffs row",
         function() return Profile().buffsEnabled ~= false end,
         function(value)
             Profile().buffsEnabled = value
@@ -229,7 +232,7 @@ function WarlockHudOptionsRows.BuildBuffs(context)
         20, -454, "GameFontHighlightSmall")
     Text(buffLayout, "Separate rows: missing group buffs pulse when your group has the matching class.",
         20, -472, "GameFontHighlightSmall")
-    Check(buffLayout, 20, -490, "Color when active; grey when missing (separate rows)",
+    Check(separateOnly, 20, -490, "Color when active; grey when missing (separate rows)",
         function() return Profile().colorActiveBuffs ~= false end,
         function(value)
             if value then Profile().colorActiveBuffs = nil

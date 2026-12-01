@@ -32,7 +32,7 @@ assert(WarlockHudShards.GetCount() == 3)
 assert(WarlockHudShards.HasShardOverflow() == true)
 local profile = {
     shardWarningsEnabled = true, shardLowThreshold = 1,
-    shardHighThreshold = 5, shardWarnOverflow = true, shardHighFromBag = false,
+    shardHighThreshold = 5, shardWarnOverflow = true,
 }
 assert(WarlockHudShards.WarningState(0, profile) == 'LOW')
 assert(WarlockHudShards.WarningState(6, profile) == 'HIGH')
@@ -49,7 +49,7 @@ visual.glow.Show = function() visual.shown = true end
 visual.glow.Hide = function() visual.shown = false end
 WarlockHudShards.UpdateDisplay(visual, profile)
 assert(visual.count == 3 and visual.shown == true)
-profile.shardWarnOverflow = false
+profile.shardHighFromBag = false
 assert(WarlockHudShards.WarningState(3, profile) == 'NORMAL')
 WarlockHudShards.UpdateDisplay(visual, profile)
 assert(visual.shown == false and visual.iconAlpha == 1)
@@ -57,7 +57,8 @@ assert(visual.shown == false and visual.iconAlpha == 1)
 assert(WarlockHudShards.LargestSoulBag() == 2)
 profile.shardHighFromBag = nil
 assert(WarlockHudShards.HighThreshold(profile) == 3)
-assert(WarlockHudShards.WarningState(2, profile) == 'NORMAL')
+-- A loose shard in a regular bag (bag 0) also counts as overflow.
+assert(WarlockHudShards.WarningState(2, profile) == 'HIGH')
 assert(WarlockHudShards.WarningState(3, profile) == 'HIGH')
 profile.shardLowThreshold = 3
 assert(WarlockHudShards.HighThreshold(profile) == 4)

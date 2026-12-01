@@ -62,7 +62,7 @@ function WarlockHudOptionsGeneral.Build(context)
                 WarlockHudExpiryGlow.Refresh()
             end
         end,
-        "A gold glow pulses on a Target DoT icon during its refresh window: your hasted cast time, or the hasted global cooldown for instants, before it ends. The game drives it, so it works in combat.",
+        "A gold glow pulses on a Target DoT icon during its refresh window: at least 2.5 seconds before it ends, longer if your hasted cast needs it. The game drives it, so it works in combat.",
         false)
     Check(general, 24, -372, "Warn about lower-rank spells",
         function() return Profile().enabled.downrankWarnings ~= false end,

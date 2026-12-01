@@ -9,7 +9,7 @@
 -- cooldown for instants) plus a small buffer. Cast time and haste are
 -- ordinary spell data, not aura data. The full duration comes from the
 -- aura while it is readable out of combat, else from the defaults below.
-WarlockHudExpiryGlow = { status = "not started", buffer = 0.3 }
+WarlockHudExpiryGlow = { status = "not started", buffer = 0.3, minimum = 2.5 }
 local glowState = WarlockHudExpiryGlow
 
 -- Classic base durations in seconds; replaced by what the game reports.
@@ -45,7 +45,9 @@ local function RefreshWindow(spellName)
             castSeconds = info.castTime / 1000
         end
     end
-    return math.max(castSeconds, HastedGCD()) + glowState.buffer
+    -- At least 2.5 s, so there is time to react; longer when a hasted cast
+    -- needs it.
+    return math.max(glowState.minimum, math.max(castSeconds, HastedGCD()) + glowState.buffer)
 end
 
 WarlockHudExpiryGlow.RefreshSeconds = RefreshWindow

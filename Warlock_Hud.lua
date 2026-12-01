@@ -537,13 +537,18 @@ local function DestroyOneShard()
         Report("Soul shard count is unavailable on this client.")
         return false
     end
-    if count <= WarlockHudShards.KeepCount(profile) then return false end
+    local keep = WarlockHudShards.KeepCount(profile)
+    if count <= keep then
+        return false
+    end
     local getInfo = C_Container.GetContainerItemInfo
     for bag = 0, 4 do
         for slot = 1, C_Container.GetContainerNumSlots(bag) do
             if C_Container.GetContainerItemID(bag, slot) == SOUL_SHARD_ID then
                 local info = getInfo and getInfo(bag, slot)
-                if info and info.isLocked then return false end
+                if info and info.isLocked then
+                    return false
+                end
             end
         end
     end
@@ -588,7 +593,33 @@ local function DestroyOneShard()
         end
     end
     end
+    Report("No shard could be picked: bag types were not readable. Try /whud shards.")
     return false
+end
+
+-- /whud shards: what the trim sees, for troubleshooting.
+local function ReportShardBags()
+    local count = WarlockHudShards.GetCount()
+    Report("Shards: " .. tostring(count) .. ", keeping "
+        .. tostring(WarlockHudShards.KeepCount(profile)) .. ", largest soul bag: "
+        .. tostring(WarlockHudShards.LargestSoulBag() or "none") .. ".")
+    if not C_Container or not C_Container.GetContainerNumSlots then return end
+    for bag = 0, 4 do
+        local slots = C_Container.GetContainerNumSlots(bag) or 0
+        if slots > 0 then
+            local shards = 0
+            for slot = 1, slots do
+                if C_Container.GetContainerItemID(bag, slot) == SOUL_SHARD_ID then
+                    shards = shards + 1
+                end
+            end
+            local _, family = C_Container.GetContainerNumFreeSlots(bag)
+            local soul = IsSoulShardBag(bag)
+            Report("Bag " .. bag .. ": " .. slots .. " slots, " .. shards
+                .. " shards, soul bag " .. tostring(soul) .. " (family "
+                .. tostring(family) .. ")")
+        end
+    end
 end
 
 local function DestroyShardClick()
@@ -3714,6 +3745,10 @@ SlashCmdList.WARLOCKHUD = function(message)
     if message == "debug" then
         if WarlockHudOpenDebugTrace then WarlockHudOpenDebugTrace() end
         DebugState()
+        return
+    end
+    if message == "shards" then
+        ReportShardBags()
         return
     end
     if message == "trimshard" then

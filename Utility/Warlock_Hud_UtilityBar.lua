@@ -7,7 +7,6 @@ local api = WarlockHudAPI
 WarlockHudUtilityBar = {}
 local bar = WarlockHudUtilityBar
 
-local SIZE = 32
 local SPACING = 2
 local CROP = (1 - 1 / 1.3) / 2
 local SHARD_ID = 6265
@@ -26,6 +25,12 @@ local buttons = {}
 local pendingRefresh = false
 
 local function Profile() return api and api.GetProfile and api.GetProfile() end
+
+-- Button size from the Utility Bar page (16-64 px, default 32).
+local function Size()
+    local p = Profile()
+    return p and tonumber(p.utilityBarSize) or 32
+end
 
 local function SpellAction(names)
     local name = api.HighestKnownSpell(names)
@@ -95,7 +100,7 @@ end
 local function MakeIconButton(parent, secure, fallbackTexture)
     local button = CreateFrame("Button", nil, parent,
         secure and "SecureActionButtonTemplate" or nil)
-    button:SetSize(SIZE, SIZE)
+    button:SetSize(Size(), Size())
     -- Secure buttons filter down/up themselves; a plain button would fire twice.
     if secure then button:RegisterForClicks("AnyUp", "AnyDown")
     else button:RegisterForClicks("LeftButtonUp") end
@@ -156,13 +161,14 @@ local function MakePopup(owner, entries, onPick)
                 choice.keepOpen = entry.keepOpen
                 Apply(choice, entry.action)
                 choice:ClearAllPoints()
-                choice:SetPoint("LEFT", popup, "LEFT", 2 + (index - 1) * (SIZE + SPACING), 0)
+                choice:SetSize(Size(), Size())
+                choice:SetPoint("LEFT", popup, "LEFT", 2 + (index - 1) * (Size() + SPACING), 0)
                 choice:Show()
             else
                 choice:Hide()
             end
         end
-        popup:SetSize(math.max(1, #list) * (SIZE + SPACING) + 2, SIZE + 4)
+        popup:SetSize(math.max(1, #list) * (Size() + SPACING) + 2, Size() + 4)
         popup.count = #list
     end
     -- Stay open while the cursor crosses to the popup; close shortly after
@@ -281,13 +287,14 @@ function bar.Refresh()
             local on = p.enabled[orderKey] ~= false
             button:SetShown(on)
             if on then
+                button:SetSize(Size(), Size())
                 button:ClearAllPoints()
-                button:SetPoint("LEFT", anchor, "LEFT", visible * (SIZE + SPACING), 0)
+                button:SetPoint("LEFT", anchor, "LEFT", visible * (Size() + SPACING), 0)
                 visible = visible + 1
             end
         end
     end
-    anchor:SetWidth(math.max(1, visible * (SIZE + SPACING) - SPACING))
+    anchor:SetSize(math.max(1, visible * (Size() + SPACING) - SPACING), Size())
     Apply(buttons.demon, api.MissingBarAction("demon"))
     Apply(buttons.buffs, SpellAction({ "Fel Armor", "Demon Armor", "Demon Skin" }))
     Apply(buttons.stones, api.MissingBarAction("healthstone"))
@@ -318,7 +325,7 @@ end
 local function Build()
     if anchor or InCombatLockdown() or not Profile() then return end
     anchor = CreateFrame("Frame", "WarlockHudUtilityBarFrame", UIParent)
-    anchor:SetSize(4 * SIZE + 3 * SPACING, SIZE)
+    anchor:SetSize(4 * Size() + 3 * SPACING, Size())
     anchor:SetMovable(true)
     anchor:SetClampedToScreen(true)
     PlaceAnchor()
@@ -334,7 +341,7 @@ local function Build()
         buffs = "Warlock buffs", stones = "Stones" }
     for index, key in ipairs(order) do
         local button = MakeIconButton(anchor, key ~= "shards", fallbacks[key])
-        button:SetPoint("LEFT", anchor, "LEFT", (index - 1) * (SIZE + SPACING), 0)
+        button:SetPoint("LEFT", anchor, "LEFT", (index - 1) * (Size() + SPACING), 0)
         button:SetScript("OnEnter", function(self) ShowTooltip(self, titles[key]) end)
         button:SetScript("OnLeave", function() GameTooltip:Hide() end)
         buttons[key] = button

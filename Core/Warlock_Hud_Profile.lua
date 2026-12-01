@@ -210,6 +210,7 @@ function WarlockHudProfile.CreateNormalizer(keys)
         if p.consumeReminders.wizardoil == nil then p.consumeReminders.wizardoil = true end
         p.consumeSize = math.max(16, math.min(64, tonumber(p.consumeSize) or 24))
         p.procSize = math.max(20, math.min(64, tonumber(p.procSize) or 32))
+        p.utilityBarSize = math.max(16, math.min(64, tonumber(p.utilityBarSize) or 32))
         local validFonts = { friz = true, arial = true, morpheus = true,
             nimrod = true, skurri = true }
         if not validFonts[p.fontFace] then p.fontFace = nil end

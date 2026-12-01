@@ -4,7 +4,7 @@ local refreshers = {}
 local dirty = false
 local NUMERIC_DEFAULTS = {
     mainSize = 48, cooldownSize = 24, buffSize = 24,
-    procSize = 32, consumeSize = 24, shardSize = 32,
+    procSize = 32, consumeSize = 24, shardSize = 32, utilityBarSize = 32,
 }
 
 local LABELS = {
@@ -1334,6 +1334,8 @@ Text(utilityPanel, "Demon: click summons your last pick. Buffs: click casts your
     20, -278, "GameFontHighlightSmall")
 Text(utilityPanel, "Stones: click uses or creates a Healthstone; hover for Soulstone and weapon stone.",
     20, -296, "GameFontHighlightSmall")
+Text(utilityPanel, "Icon size", 20, -330, "GameFontNormal")
+SizeSlider(utilityPanel, "Utility button size", "utilityBarSize", 16, 64, 20, -355)
 refreshers[#refreshers + 1] = function()
     if WarlockHudUtilityBar and WarlockHudUtilityBar.Refresh then
         WarlockHudUtilityBar.Refresh()

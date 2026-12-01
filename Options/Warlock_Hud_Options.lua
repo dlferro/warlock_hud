@@ -32,7 +32,7 @@ local LABELS = {
     armor = "Armor / Skin", wellfed = "Well Fed",
     flask = "Flask", spelldamage = "Spell Damage Elixir",
     shadow = "Shadow Damage Elixir", fire = "Fire Damage Elixir",
-    wizardoil = "Weapon Buff", manaregen = "Mana Regeneration",
+    wizardoil = "Weapon Stone", weaponoil = "Wizard Oil", manaregen = "Mana Regeneration",
     owl = "Elixir of the Owl", wickedregen = "Elixir of Wicked Regeneration",
     greaterfortitude = "Elixir of Greater Fortitude",
     phalanx = "Elixir of the Phalanx", whale = "Elixir of the Whale",
@@ -45,7 +45,7 @@ local LABELS = {
 }
 local TILE_LABELS = { motw = "Wild", breath = "Breath",
     spelldamage = "Spell Dmg", shadow = "Shadow", fire = "Fire",
-    wizardoil = "Weapon", manaregen = "Mana", owl = "Owl",
+    wizardoil = "Stone", weaponoil = "Oil", manaregen = "Mana", owl = "Owl",
     wickedregen = "Wicked Regen", greaterfortitude = "Greater Fortitude",
     phalanx = "Phalanx", whale = "Whale",
     demonicbrand = "Brand", demon = "Missing Demon",
@@ -343,7 +343,7 @@ local function IconForKey(key)
     local itemIDs = {
         owl = 250337, wickedregen = 250336, greaterfortitude = 250335,
         phalanx = 250329, whale = 250348,
-        ubshards = 6265, ubstones = 5512,
+        ubshards = 6265, ubstones = 5512, weaponoil = 20749,
     }
     if itemIDs[key] and C_Item and C_Item.GetItemIconByID then
         local itemIcon = C_Item.GetItemIconByID(itemIDs[key])

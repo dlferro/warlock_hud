@@ -5,7 +5,7 @@ local ICON_SIZE = 48
 local COOLDOWN_ICON_SIZE = 24
 local BUFF_ICON_SIZE = 24
 local consumeState = { size = 24, keys = {
-    "wellfed", "flask", "spelldamage", "shadow", "fire", "wizardoil",
+    "wellfed", "flask", "spelldamage", "shadow", "fire", "wizardoil", "weaponoil",
     "manaregen", "owl", "wickedregen", "greaterfortitude", "phalanx", "whale",
 }, glows = {} }
 local PROC_ICON_SIZE = 32
@@ -1097,6 +1097,28 @@ local function StoneData(key)
     end
 end
 
+-- Wizard Oil slot: oil icon, tooltip and missing glow.
+function missingBar.BuildWeaponOil(holder)
+    local icon = holder:CreateTexture(nil, "ARTWORK")
+    icon:SetAllPoints(holder)
+    icon:SetTexture(C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(20749)
+        or "Interface\\Icons\\INV_Potion_104")
+    icon:SetTexCoord(ICON_CROP, 1 - ICON_CROP, ICON_CROP, 1 - ICON_CROP)
+    icon:SetDesaturated(missingBar.ReminderDesaturated(profile.colorActiveConsumes))
+    holder:EnableMouse(true)
+    holder:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Wizard Oil")
+        GameTooltip:AddLine("Tracks a Wizard Oil on your weapon.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    holder:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    local border = MakeBorder(holder, 0, consumeState.size)
+    local glow = missingBar.MakeBarGlow(holder, 0, border, consumeState.size, true)
+    glow.pulseIcon = icon
+    consumeState.glows.weaponoil = glow
+end
+
 function missingBar.BuildStoneIcon(holder, key)
     local stone = StoneData(key)
     local icon = holder:CreateTexture(nil, "ARTWORK")
@@ -1258,6 +1280,8 @@ local function MissingBarAction(key)
             return { type = "spell", spell = create,
                 label = create .. ", then click again to apply it" }
         end
+        return nil
+    elseif key == "weaponoil" then
         local oilID, oilName = FindBagItem(STONE_ITEM_PATTERNS.oil)
         if oilID then
             return { type = "macro", macrotext = "/use item:" .. oilID .. "\n/use 16",
@@ -1443,7 +1467,8 @@ missingBar.MakeMissingBarButton = MakeMissingBarButton
 missingBar.LABELS = {
     armor = "Armor", soullink = "Link", demon = "Demon",
     healthstone = "Health", soulstone = "Soul", wellfed = "Food", flask = "Flask",
-    spelldamage = "Arcane", shadow = "Shadow", fire = "Fire", wizardoil = "Weapon",
+    spelldamage = "Arcane", shadow = "Shadow", fire = "Fire", wizardoil = "Stone",
+    weaponoil = "Oil",
     manaregen = "Mana", owl = "Owl", wickedregen = "Wicked",
     greaterfortitude = "Fort", phalanx = "Phalanx", whale = "Whale",
 }
@@ -1452,6 +1477,7 @@ missingBar.LABELS = {
 missingBar.NAMES = {
     armor = "Demon Armor / Demon Skin", soullink = "Soul Link", wellfed = "Well Fed",
     demon = "Demon", healthstone = "Healthstone", soulstone = "Soulstone",
+    weaponoil = "Wizard Oil",
     flask = "Flask", spelldamage = "Spell Damage Elixir",
     shadow = "Shadow Damage Elixir", fire = "Fire Damage Elixir",
     manaregen = "Mana Regeneration", owl = "Elixir of the Owl",
@@ -1633,8 +1659,8 @@ local function ReadWeaponCoating()
     if InCombatLockdown() or not C_Item or not C_Item.GetWeaponEnchantInfo then
         return nil
     end
-    local ok, status, remainingMs = pcall(function()
-        local oilFound = false
+    local ok, status, remainingMs, oil = pcall(function()
+        local oilFound, stone, stoneRemaining = false, nil, nil
         local slots = { 0, 1, 2 }
         for _, slot in ipairs(slots) do
             local enchants = C_Item.GetWeaponEnchantInfo(slot)
@@ -1657,26 +1683,28 @@ local function ReadWeaponCoating()
                     return nil
                 end
                 if present and (consumeState.firestoneEnchantIDs[id]
-                    or firestoneIcon) then
+                    or firestoneIcon) and not stone then
+                    stone = "firestone"
                     local timeLeft = enchant.timeLeft
-                    if issecretvalue and issecretvalue(timeLeft) then
-                        return "firestone"
+                    if not (issecretvalue and issecretvalue(timeLeft))
+                        and type(timeLeft) == "number" then
+                        stoneRemaining = timeLeft
                     end
-                    return "firestone", type(timeLeft) == "number" and timeLeft or nil
-                end
-                if present and consumeState.spellstoneEnchantIDs
+                elseif present and consumeState.spellstoneEnchantIDs
                     and (consumeState.spellstoneEnchantIDs[id]
-                        or spellstoneIcon) then
-                    return "spellstone"
+                        or spellstoneIcon) and not stone then
+                    stone = "spellstone"
+                elseif present and consumeState.oilEnchantIDs[id] then
+                    oilFound = true
                 end
-                if present and consumeState.oilEnchantIDs[id] then oilFound = true end
             end
         end
-        return oilFound and "oil" or false
+        if stone then return stone, stoneRemaining, oilFound end
+        return oilFound and "oil" or false, nil, oilFound
     end)
     if not ok or (issecretvalue and issecretvalue(status)) then return nil end
     if issecretvalue and issecretvalue(remainingMs) then remainingMs = nil end
-    return status, remainingMs
+    return status, remainingMs, oil
 end
 
 local function UpdateConsumableGlows()
@@ -1693,13 +1721,25 @@ local function UpdateConsumableGlows()
         end
     end
     local oilGlow = consumeState.glows.wizardoil
+    local weaponOilGlow = consumeState.glows.weaponoil
+    local coating, remainingMs, oilOn
+    if oilGlow or weaponOilGlow then
+        coating, remainingMs, oilOn = ReadWeaponCoating()
+    end
+    if weaponOilGlow then
+        local oilStatus
+        if coating ~= nil then oilStatus = oilOn and true or false end
+        SetMissingGlow(weaponOilGlow, oilStatus, profile.colorActiveConsumes)
+        if not profile.consumeReminders.weaponoil then
+            weaponOilGlow:Hide()
+            weaponOilGlow.pulseIcon:SetAlpha(1)
+        end
+    end
     if oilGlow then
-        local coating, remainingMs = ReadWeaponCoating()
         local coatingActive = coating == "firestone" or coating == "spellstone"
-            or coating == "oil"
         local coatingStatus
         if coatingActive then coatingStatus = true
-        elseif coating == false then coatingStatus = false end
+        elseif coating ~= nil then coatingStatus = false end
         SetMissingGlow(oilGlow, coatingStatus, profile.colorActiveConsumes)
         if coating ~= nil and consumeState.oilIcon then
             consumeState.coating = coating
@@ -3016,11 +3056,9 @@ local function Build()
         oilHolder:EnableMouse(true)
         oilHolder:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            local coatingNames = {
-                firestone = "Firestone", spellstone = "Spellstone", oil = "Wizard Oil",
-            }
-            GameTooltip:SetText(coatingNames[consumeState.coating] or "Weapon Buff")
-            GameTooltip:AddLine("Tracks Wizard Oil, Firestone, or Spellstone on your weapon.",
+            local coatingNames = { firestone = "Firestone", spellstone = "Spellstone" }
+            GameTooltip:SetText(coatingNames[consumeState.coating] or "Weapon Stone")
+            GameTooltip:AddLine("Tracks a Firestone or Spellstone on your weapon. Wizard Oil has its own icon.",
                 1, 1, 1, true)
             if consumeState.coating == "firestone" then
                 if consumeState.coatingExpiresAt then
@@ -3046,8 +3084,8 @@ local function Build()
         local oilIcon = oilHolder:CreateTexture(nil, "ARTWORK")
         oilIcon:SetAllPoints(oilHolder)
         oilIcon:SetTexture(C_Item and C_Item.GetItemIconByID
-            and C_Item.GetItemIconByID(20749)
-            or "Interface\\Icons\\INV_Potion_104")
+            and C_Item.GetItemIconByID(5522)
+            or "Interface\\Icons\\INV_Misc_Gem_Sapphire_01")
         consumeState.oilIcon = oilIcon
         consumeState.oilTexture = oilIcon:GetTexture()
         consumeState.firestoneTexture = 134085
@@ -3071,6 +3109,7 @@ local function Build()
         oilGlow.pulseIcon = oilIcon
         consumeState.glows.wizardoil = oilGlow
     end
+    if consumeHolders.weaponoil then missingBar.BuildWeaponOil(consumeHolders.weaponoil) end
 
     for _, buff in ipairs(BUFFS) do
         local x = Position(buffOrder, buff.key, BUFF_ICON_SIZE)
@@ -3318,6 +3357,9 @@ local function GetDemoIconTexture(key)
     -- its texture without rebuilding the HUD.
     if key == "wizardoil" then
         return Texture(consumeState.oilIcon)
+    elseif key == "weaponoil" then
+        local glow = consumeState.glows and consumeState.glows.weaponoil
+        return Texture(glow and glow.pulseIcon)
     elseif key == "wellfed" then
         return Texture(wellFedGlow and wellFedGlow.pulseIcon)
     elseif key == "armor" then

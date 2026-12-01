@@ -103,15 +103,16 @@ function WarlockHudOptionsRows.BuildConsumes(context)
     for index, option in ipairs({
         { "wellfed", "Well Fed" }, { "flask", "Flask" },
         { "spelldamage", "Spell Damage" }, { "shadow", "Shadow Damage" },
-        { "fire", "Fire Damage" }, { "wizardoil", "Weapon Buff" },
+        { "fire", "Fire Damage" }, { "wizardoil", "Weapon Stone" },
+        { "weaponoil", "Wizard Oil" },
         { "manaregen", "Mana Regeneration" }, { "owl", "Owl" },
         { "wickedregen", "Wicked Regen" },
         { "greaterfortitude", "Greater Fortitude" },
         { "phalanx", "Phalanx" }, { "whale", "Whale" },
     }) do
         local key, label = option[1], option[2]
-        Check(consumeLayout, 20 + ((index - 1) % 4) * 175,
-            -420 - math.floor((index - 1) / 4) * 26, "Remind: " .. label,
+        Check(consumeLayout, 20 + ((index - 1) % 5) * 140,
+            -420 - math.floor((index - 1) / 5) * 26, label,
             function() return Profile().consumeReminders[key] == true end,
             function(value)
                 Profile().consumeReminders[key] = value

@@ -237,7 +237,7 @@ local function StoneEntries()
     local list = {}
     for _, entry in ipairs({
         { "healthstone", "Healthstone" }, { "soulstone", "Soulstone" },
-        { "wizardoil", "Weapon stone" },
+        { "wizardoil", "Weapon stone" }, { "weaponoil", "Wizard Oil" },
     }) do
         local action = api.MissingBarAction(entry[1])
         if action then list[#list + 1] = { action = action, title = entry[2] } end

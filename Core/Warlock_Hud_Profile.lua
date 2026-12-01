@@ -198,6 +198,10 @@ function WarlockHudProfile.CreateNormalizer(keys)
                 or (key == "petHealthAlertColorR" and 1
                     or key == "petHealthAlertColorG" and 0.015 or 0.015)
         end
+        -- The Wizard Oil slot split from the weapon slot; start it matching.
+        if p.enabled.weaponoil == nil and p.enabled.wizardoil ~= nil then
+            p.enabled.weaponoil = p.enabled.wizardoil
+        end
         -- New categories stay opt-in even when an older share code omits them.
         for _, key in ipairs(keys.consume) do
             if key ~= "wellfed" and p.enabled[key] == nil then
@@ -208,6 +212,7 @@ function WarlockHudProfile.CreateNormalizer(keys)
         if type(p.consumeReminders) ~= "table" then p.consumeReminders = {} end
         if p.consumeReminders.wellfed == nil then p.consumeReminders.wellfed = true end
         if p.consumeReminders.wizardoil == nil then p.consumeReminders.wizardoil = true end
+        if p.consumeReminders.weaponoil == nil then p.consumeReminders.weaponoil = true end
         p.consumeSize = math.max(16, math.min(64, tonumber(p.consumeSize) or 24))
         p.procSize = math.max(20, math.min(64, tonumber(p.procSize) or 32))
         -- Procs show as overlay art around the character unless set to icons.

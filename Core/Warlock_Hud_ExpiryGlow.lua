@@ -151,7 +151,7 @@ function WarlockHudExpiryGlow.Attach(button, spellName)
     end
     -- The clip is larger than the icon so the glow's outer halo shows.
     local clip = CreateFrame("Frame", nil, button)
-    local size = (button:GetWidth() or 32) * 1.7
+    local size = (button:GetWidth() or 32) * 2.1
     clip:SetSize(size, size)
     clip:SetPoint("CENTER", button, "CENTER")
     clip:SetClipsChildren(true)
@@ -166,7 +166,9 @@ function WarlockHudExpiryGlow.Attach(button, spellName)
     glowTexture:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
     glowTexture:SetBlendMode("ADD")
     glowTexture:SetVertexColor(1, 0.72, 0.12, 1)
-    local glowSize = (button:GetWidth() or 32) * 52 / 32
+    -- A touch larger than the proc ratio so the ring clears the DoT icon's
+    -- own border and covers the whole button.
+    local glowSize = (button:GetWidth() or 32) * 1.9
     glowTexture:SetSize(glowSize, glowSize)
     glowTexture:SetPoint("CENTER", button, "CENTER")
     -- Show the glow only where the engine's fill has reached. Outside the

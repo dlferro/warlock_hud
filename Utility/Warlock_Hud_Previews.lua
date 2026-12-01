@@ -55,7 +55,7 @@ local function ShowRow(anchor, size, items, options)
         -- Proc look, also used by the DoT refresh pulse: a pulsing orange
         -- border around the icon.
         overlay:SetPoint("CENTER", holder, "CENTER")
-        local glowSize = options.procGlow and size + 20 or size * 52 / 32
+        local glowSize = options.procGlow and size + 20 or size * 1.9
         overlay:SetSize(glowSize, glowSize)
         overlay:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
         overlay:SetVertexColor(1, 0.72, 0.12, 1)

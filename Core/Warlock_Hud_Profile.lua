@@ -304,6 +304,9 @@ function WarlockHudProfile.CreateNormalizer(keys)
         barDefaults[#barDefaults + 1] = "soulstone"
         for _, key in ipairs(p.consumeOrder) do barDefaults[#barDefaults + 1] = key end
         p.missingBarOrder = NormalizeOrder(p.missingBarOrder, barDefaults)
+        -- Utility bar button order.
+        p.utilityBarOrder = NormalizeOrder(p.utilityBarOrder,
+            { "ubshards", "ubdemon", "ubbuffs", "ubstones" })
         -- Where each combined-bar item may show: "group" (party or raid) or
         -- "raid". Missing or unknown values mean always.
         if type(p.missingBarScope) ~= "table" then p.missingBarScope = {} end

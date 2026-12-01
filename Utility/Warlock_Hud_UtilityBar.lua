@@ -1,0 +1,353 @@
+-- Utility bar: an always-visible row of clickable warlock tools. Shards trims
+-- one extra shard; Demon, Buffs and Stones each cast their main action on
+-- click and open a popup of choices on hover (out of combat only, because
+-- secure buttons cannot show or hide in combat). Actions come from the
+-- combined-bar code in Warlock_Hud.lua through WarlockHudAPI.
+local api = WarlockHudAPI
+WarlockHudUtilityBar = {}
+local bar = WarlockHudUtilityBar
+
+local SIZE = 32
+local SPACING = 2
+local CROP = (1 - 1 / 1.3) / 2
+local SHARD_ID = 6265
+local DEMONS = { "Imp", "Voidwalker", "Succubus", "Felhunter", "Felguard" }
+-- Each entry lists ranks or variants, best first; the first known one is used.
+local BUFF_SPELLS = {
+    { "Fel Armor" },
+    { "Demon Armor", "Demon Skin" },
+    { "Shadow Ward" },
+    { "Unending Breath" },
+    { "Detect Greater Invisibility", "Detect Invisibility", "Detect Lesser Invisibility" },
+}
+
+local anchor, mover
+local buttons = {}
+local pendingRefresh = false
+
+local function Profile() return api and api.GetProfile and api.GetProfile() end
+
+local function SpellAction(names)
+    local name = api.HighestKnownSpell(names)
+    return name and { type = "spell", spell = name, label = "Cast " .. name }
+end
+
+local function Texture(action, fallback)
+    if action and action.itemID and C_Item and C_Item.GetItemIconByID then
+        return C_Item.GetItemIconByID(action.itemID)
+    end
+    if action and action.spell and C_Spell and C_Spell.GetSpellTexture then
+        return C_Spell.GetSpellTexture(action.spell) or fallback
+    end
+    return fallback
+end
+
+-- Secure attributes; call out of combat only.
+local function Apply(button, action)
+    button:SetAttribute("type", action and action.type or nil)
+    button:SetAttribute("spell", action and action.spell or nil)
+    button:SetAttribute("item", action and action.item or nil)
+    button:SetAttribute("macrotext", action and action.macrotext or nil)
+    button.action = action
+    local texture = Texture(action, button.fallbackTexture)
+    if texture then button.icon:SetTexture(texture) end
+    button.icon:SetDesaturated(action == nil)
+end
+
+local function ShowTooltip(button, title)
+    GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
+    local action = button.action
+    local shown = false
+    if action and action.spell and GameTooltip.SetSpellByID and C_Spell
+        and C_Spell.GetSpellIDForSpellIdentifier then
+        local spellID = C_Spell.GetSpellIDForSpellIdentifier(action.spell)
+        if spellID then shown = pcall(GameTooltip.SetSpellByID, GameTooltip, spellID) end
+    elseif action and action.itemID and GameTooltip.SetItemByID then
+        shown = pcall(GameTooltip.SetItemByID, GameTooltip, action.itemID)
+    end
+    if not shown then GameTooltip:SetText(title) end
+    GameTooltip:AddLine(action and ("Click: " .. action.label)
+        or "Nothing to click: not learned or none in your bags.", 0.4, 1, 0.4, true)
+    if button.popup then
+        GameTooltip:AddLine("Hover out of combat for more choices.", 1, 1, 1, true)
+    end
+    GameTooltip:Show()
+end
+
+local function MakeIconButton(parent, secure, fallbackTexture)
+    local button = CreateFrame("Button", nil, parent,
+        secure and "SecureActionButtonTemplate" or nil)
+    button:SetSize(SIZE, SIZE)
+    -- Secure buttons filter down/up themselves; a plain button would fire twice.
+    if secure then button:RegisterForClicks("AnyUp", "AnyDown")
+    else button:RegisterForClicks("LeftButtonUp") end
+    local background = button:CreateTexture(nil, "BACKGROUND")
+    background:SetPoint("TOPLEFT", button, "TOPLEFT", -1, 1)
+    background:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 1, -1)
+    background:SetColorTexture(0, 0, 0, 1)
+    local icon = button:CreateTexture(nil, "ARTWORK")
+    icon:SetAllPoints(button)
+    icon:SetTexCoord(CROP, 1 - CROP, CROP, 1 - CROP)
+    icon:SetTexture(fallbackTexture)
+    button.icon = icon
+    button.fallbackTexture = fallbackTexture
+    local highlight = button:CreateTexture(nil, "HIGHLIGHT")
+    highlight:SetAllPoints(button)
+    highlight:SetColorTexture(1, 1, 1, 0.15)
+    return button
+end
+
+-- A popup of secure choice buttons above owner. entries(): list of
+-- { action, title } for the choices that are available right now.
+local function MakePopup(owner, entries, onPick)
+    local popup = CreateFrame("Frame", nil, owner)
+    popup:SetPoint("BOTTOM", owner, "TOP", 0, 1)
+    popup:SetFrameStrata("DIALOG")
+    local background = popup:CreateTexture(nil, "BACKGROUND")
+    background:SetAllPoints(popup)
+    background:SetColorTexture(0, 0, 0, 0.75)
+    popup.choices = {}
+    function popup.Refresh()
+        local list = entries()
+        for index = #popup.choices + 1, #list do
+            local choice = MakeIconButton(popup, true)
+            choice:SetScript("OnEnter", function(self) ShowTooltip(self, self.title or "") end)
+            choice:SetScript("OnLeave", function() GameTooltip:Hide() end)
+            choice:SetScript("PostClick", function(self)
+                if onPick then onPick(self) end
+                if not InCombatLockdown() then
+                    popup:Hide()
+                    bar.Refresh()
+                end
+            end)
+            popup.choices[index] = choice
+        end
+        for index, choice in ipairs(popup.choices) do
+            local entry = list[index]
+            if entry then
+                choice.title = entry.title
+                choice.pick = entry.pick
+                Apply(choice, entry.action)
+                choice:ClearAllPoints()
+                choice:SetPoint("LEFT", popup, "LEFT", 2 + (index - 1) * (SIZE + SPACING), 0)
+                choice:Show()
+            else
+                choice:Hide()
+            end
+        end
+        popup:SetSize(math.max(1, #list) * (SIZE + SPACING) + 2, SIZE + 4)
+        popup.count = #list
+    end
+    -- Stay open while the cursor crosses to the popup; close shortly after
+    -- the mouse leaves both.
+    local awayFor = 0
+    popup:SetScript("OnShow", function() awayFor = 0 end)
+    popup:SetScript("OnUpdate", function(self, elapsed)
+        if InCombatLockdown() then return end
+        if owner:IsMouseOver(8, -4, -4, 4) or self:IsMouseOver(8, -8, -8, 8) then
+            awayFor = 0
+            return
+        end
+        awayFor = awayFor + elapsed
+        if awayFor > 0.4 then self:Hide() end
+    end)
+    popup:Hide()
+    owner:HookScript("OnEnter", function()
+        if InCombatLockdown() then return end
+        popup.Refresh()
+        if popup.count and popup.count > 0 then popup:Show() end
+    end)
+    owner.popup = popup
+    return popup
+end
+
+local function DemonEntries()
+    local list = {}
+    for _, name in ipairs(DEMONS) do
+        local action = SpellAction({ "Summon " .. name })
+        if action then
+            list[#list + 1] = { action = action, title = "Summon " .. name, pick = name }
+        end
+    end
+    return list
+end
+
+local function BuffEntries()
+    local list = {}
+    for _, names in ipairs(BUFF_SPELLS) do
+        local action = SpellAction(names)
+        if action then list[#list + 1] = { action = action, title = action.spell } end
+    end
+    return list
+end
+
+local function StoneEntries()
+    local list = {}
+    for _, entry in ipairs({
+        { "healthstone", "Healthstone" }, { "soulstone", "Soulstone" },
+        { "wizardoil", "Weapon stone" },
+    }) do
+        local action = api.MissingBarAction(entry[1])
+        if action then list[#list + 1] = { action = action, title = entry[2] } end
+    end
+    return list
+end
+
+local function UpdateShardCount()
+    local button = buttons.shards
+    if not button then return end
+    local count = api.GetSoulShardCount and api.GetSoulShardCount()
+    button.count:SetText(count and tostring(count) or "")
+end
+
+function bar.Refresh()
+    if not anchor then return end
+    UpdateShardCount()
+    if InCombatLockdown() then
+        pendingRefresh = true
+        return
+    end
+    pendingRefresh = false
+    local p = Profile()
+    local shown = p and p.utilityBarEnabled ~= false
+        and (not api.IsAddonEnabled or api.IsAddonEnabled())
+    anchor:SetShown(shown and true or false)
+    if not shown then return end
+    -- Saved order; a tile's checkmark on the Utility Bar page hides it.
+    local visible = 0
+    for _, orderKey in ipairs(p.utilityBarOrder or { "ubshards", "ubdemon", "ubbuffs", "ubstones" }) do
+        local button = buttons[orderKey:sub(3)]
+        if button then
+            local on = p.enabled[orderKey] ~= false
+            button:SetShown(on)
+            if on then
+                button:ClearAllPoints()
+                button:SetPoint("LEFT", anchor, "LEFT", visible * (SIZE + SPACING), 0)
+                visible = visible + 1
+            end
+        end
+    end
+    anchor:SetWidth(math.max(1, visible * (SIZE + SPACING) - SPACING))
+    Apply(buttons.demon, api.MissingBarAction("demon"))
+    Apply(buttons.buffs, SpellAction({ "Fel Armor", "Demon Armor", "Demon Skin" }))
+    Apply(buttons.stones, api.MissingBarAction("healthstone"))
+    for _, key in ipairs({ "demon", "buffs", "stones" }) do
+        local popup = buttons[key].popup
+        if popup and popup:IsShown() then popup.Refresh() end
+    end
+end
+
+local function SavePosition()
+    local x, y = anchor:GetCenter()
+    if not x or not y then return end
+    local p = Profile()
+    if not p then return end
+    p.utilityBarX = x / UIParent:GetWidth()
+    p.utilityBarY = y / UIParent:GetHeight()
+end
+
+local function PlaceAnchor()
+    local p = Profile()
+    local x = p and type(p.utilityBarX) == "number" and p.utilityBarX or 0.5
+    local y = p and type(p.utilityBarY) == "number" and p.utilityBarY or 0.18
+    anchor:ClearAllPoints()
+    anchor:SetPoint("CENTER", UIParent, "BOTTOMLEFT",
+        x * UIParent:GetWidth(), y * UIParent:GetHeight())
+end
+
+local function Build()
+    if anchor or InCombatLockdown() or not Profile() then return end
+    anchor = CreateFrame("Frame", "WarlockHudUtilityBarFrame", UIParent)
+    anchor:SetSize(4 * SIZE + 3 * SPACING, SIZE)
+    anchor:SetMovable(true)
+    anchor:SetClampedToScreen(true)
+    PlaceAnchor()
+
+    local order = { "shards", "demon", "buffs", "stones" }
+    local fallbacks = {
+        shards = C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(SHARD_ID),
+        demon = C_Spell.GetSpellTexture(688),
+        buffs = C_Spell.GetSpellTexture(706) or C_Spell.GetSpellTexture(687),
+        stones = C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(5512),
+    }
+    local titles = { shards = "Soul Shards", demon = "Summon demon",
+        buffs = "Warlock buffs", stones = "Stones" }
+    for index, key in ipairs(order) do
+        local button = MakeIconButton(anchor, key ~= "shards", fallbacks[key])
+        button:SetPoint("LEFT", anchor, "LEFT", (index - 1) * (SIZE + SPACING), 0)
+        button:SetScript("OnEnter", function(self) ShowTooltip(self, titles[key]) end)
+        button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        buttons[key] = button
+    end
+
+    -- Shards: a plain button; the click is the press the game needs to delete.
+    local shards = buttons.shards
+    shards.count = shards:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+    shards.count:SetPoint("BOTTOMRIGHT", shards, "BOTTOMRIGHT", -2, 2)
+    shards:SetScript("OnClick", function()
+        if WarlockHudTrimShard then WarlockHudTrimShard() end
+        UpdateShardCount()
+    end)
+    shards:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Soul Shards")
+        GameTooltip:AddLine("Click: destroy one shard above your keep count, regular bags first.",
+            0.4, 1, 0.4, true)
+        GameTooltip:AddLine("Works in combat, one shard per click.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+
+    MakePopup(buttons.demon, DemonEntries, function(choice)
+        local p = Profile()
+        if p and choice.pick then p.missingBarDemon = choice.pick end
+    end)
+    MakePopup(buttons.buffs, BuffEntries)
+    MakePopup(buttons.stones, StoneEntries)
+
+    -- Edit Mode mover, like the HUD rows.
+    mover = CreateFrame("Button", nil, anchor)
+    mover:SetAllPoints(anchor)
+    mover:SetFrameStrata("DIALOG")
+    mover:EnableMouse(true)
+    mover:RegisterForDrag("LeftButton")
+    local shade = mover:CreateTexture(nil, "BACKGROUND")
+    shade:SetAllPoints(mover)
+    shade:SetColorTexture(0, 0.65, 0.85, 0.25)
+    local label = mover:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    label:SetPoint("BOTTOM", mover, "TOP", 0, 5)
+    label:SetText("Warlock HUD Utility Bar")
+    mover:SetScript("OnDragStart", function()
+        if not InCombatLockdown() then anchor:StartMoving() end
+    end)
+    mover:SetScript("OnDragStop", function()
+        anchor:StopMovingOrSizing()
+        SavePosition()
+    end)
+    mover:Hide()
+    local editCheck = 0
+    anchor:SetScript("OnUpdate", function(_, elapsed)
+        editCheck = editCheck + elapsed
+        if editCheck < 0.25 then return end
+        editCheck = 0
+        if pendingRefresh and not InCombatLockdown() then bar.Refresh() end
+        if InCombatLockdown() then return end
+        local editing = EditModeManagerFrame and EditModeManagerFrame:IsShown()
+        mover:SetShown(editing and true or false)
+    end)
+    bar.Refresh()
+end
+bar.Build = Build
+
+local events = CreateFrame("Frame")
+for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED",
+    "BAG_UPDATE_DELAYED", "SPELLS_CHANGED", "UNIT_PET", "GROUP_ROSTER_UPDATE" }) do
+    events:RegisterEvent(event)
+end
+events:SetScript("OnEvent", function(_, event)
+    if not anchor then
+        Build()
+        return
+    end
+    if event == "PLAYER_ENTERING_WORLD" and not InCombatLockdown() then PlaceAnchor() end
+    bar.Refresh()
+end)

@@ -11,6 +11,8 @@ local LABELS = {
     corruption = "Corruption", bane = "Banes", curse = "Curses", drain = "Drains",
     immolate = "Immolate", siphonlife = "Siphon Life", demonicbrand = "Demonic Brand",
     healthstone = "Healthstone", soulstone = "Soulstone", fear = "Fear",
+    ubshards = "Soul Shards", ubdemon = "Summon demon", ubbuffs = "Warlock buffs",
+    ubstones = "Stones",
     banish = "Banish",
     conflagrate = "Conflagrate",
     deathcoil = "Death Coil", shadowward = "Shadow Ward",
@@ -46,7 +48,8 @@ local TILE_LABELS = { motw = "Wild", breath = "Breath",
     wizardoil = "Weapon", manaregen = "Mana", owl = "Owl",
     wickedregen = "Wicked Regen", greaterfortitude = "Greater Fortitude",
     phalanx = "Phalanx", whale = "Whale",
-    demonicbrand = "Brand", demon = "Missing Demon" }
+    demonicbrand = "Brand", demon = "Missing Demon",
+    ubshards = "Shards", ubdemon = "Demon", ubbuffs = "Buffs", ubstones = "Stones" }
 
 local ICON_HELP = {
     corruption = "Target DoT. Shows its active aura countdown.",
@@ -315,12 +318,13 @@ local function IconForKey(key)
         touchoffire = 18791, felenergy = 18792, soullink = 19028,
         fort = 1243, motw = 1126, int = 1459,
         spirit = 14752, kings = 20217, salv = 1038,
-        thorns = 467, breath = 5697,
+        thorns = 467, breath = 5697, ubdemon = 688, ubbuffs = 706,
         powerinfusion = 10060, nightfall = 17941, soulharvest = 1242853,
     }
     local itemIDs = {
         owl = 250337, wickedregen = 250336, greaterfortitude = 250335,
         phalanx = 250329, whale = 250348,
+        ubshards = 6265, ubstones = 5512,
     }
     if itemIDs[key] and C_Item and C_Item.GetItemIconByID then
         local itemIcon = C_Item.GetItemIconByID(itemIDs[key])
@@ -1304,6 +1308,37 @@ SettingsWindow.AddPage("buffs", "Buffs", "HUD", buffLayout, {
 })
 refreshers[#refreshers + 1] = function() SettingsWindow.Refresh() end
 SettingsWindow.AddPage("procs", "Procs", "HUD", procLayout)
+
+-- Utility Bar page: show it, and order or hide its buttons.
+local utilityPanel = Panel("Warlock HUD - Utility Bar")
+Text(utilityPanel, "Clickable warlock tools. Hover Demon, Buffs and Stones out of combat for more choices; move the bar in Edit Mode.",
+    20, -50, "GameFontHighlightSmall")
+Check(utilityPanel, 20, -75, "Show the utility bar",
+    function() return Profile().utilityBarEnabled ~= false end,
+    function(value)
+        Profile().utilityBarEnabled = value
+        if WarlockHudUtilityBar then WarlockHudUtilityBar.Refresh() end
+    end, nil, false)
+OrderSection(utilityPanel, "Buttons", "utilityBarOrder",
+    { "ubshards", "ubdemon", "ubbuffs", "ubstones" }, -120, 4, function()
+        Profile().utilityBarOrder = { "ubshards", "ubdemon", "ubbuffs", "ubstones" }
+        for _, key in ipairs(Profile().utilityBarOrder) do Profile().enabled[key] = nil end
+        MarkChanged(false)
+    end, 202, 68, true, true, 80, 76)
+Text(utilityPanel, "Drag the gold grips to reorder. The checkmark shows or hides a button.",
+    20, -230, "GameFontHighlightSmall")
+Text(utilityPanel, "Shards: click trims one shard above your keep count (see Soul Shards).",
+    20, -260, "GameFontHighlightSmall")
+Text(utilityPanel, "Demon: click summons your last pick. Buffs: click casts your armor.",
+    20, -278, "GameFontHighlightSmall")
+Text(utilityPanel, "Stones: click uses or creates a Healthstone; hover for Soulstone and weapon stone.",
+    20, -296, "GameFontHighlightSmall")
+refreshers[#refreshers + 1] = function()
+    if WarlockHudUtilityBar and WarlockHudUtilityBar.Refresh then
+        WarlockHudUtilityBar.Refresh()
+    end
+end
+SettingsWindow.AddPage("utilitybar", "Utility Bar", "HUD", utilityPanel)
 SettingsWindow.AddPage("fonts", "Fonts", "HUD", fonts)
 SettingsWindow.AddPage("pethealth", "Pet Health Alert", "Warlock", petHealthAlert)
 SettingsWindow.AddPage("shards", "Soul Shards", "Warlock", shards)

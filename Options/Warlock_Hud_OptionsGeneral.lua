@@ -12,6 +12,15 @@ function WarlockHudOptionsGeneral.Build(context)
         function(value) api.SetAddonEnabled(value) end,
         "Settings remain available while the HUD is off. The visual rebuild waits until combat and aura protection allow it safely.")
 
+    Check(general, 325, -82, "Show the utility bar",
+        function() return Profile().utilityBarEnabled ~= false end,
+        function(value)
+            Profile().utilityBarEnabled = value
+            if WarlockHudUtilityBar then WarlockHudUtilityBar.Refresh() end
+        end,
+        "Clickable Soul Shards, demon, warlock buff and stone buttons. Hover the last three out of combat for more choices. Move it in Edit Mode.",
+        false)
+
     Text(general, "Display Behavior", 24, -145, "GameFontNormal")
     Text(general, "Hidden rows still appear during combat and Edit Mode.",
         24, -170, "GameFontHighlightSmall")

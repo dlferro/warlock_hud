@@ -3836,6 +3836,9 @@ WarlockHudAPI = {
     NormalizeSummonKeywords = NormalizeSummonKeywords,
     Racials = RACIALS,
     GetProfile = function() return profile end,
+    -- Shared with the utility bar.
+    MissingBarAction = MissingBarAction,
+    HighestKnownSpell = HighestKnownSpell,
     GetDemoAnchors = function()
         if not container or not hudRoot then return nil end
         return {

@@ -96,5 +96,47 @@ function WarlockHudAuraProbe()
         table.sort(names)
         Line("aura button members: " .. (#names > 0 and table.concat(names, ", ") or "none"))
     end
+    -- C_UnitAuras functions that deal with durations or instance IDs.
+    local names = {}
+    for name in pairs(C_UnitAuras or {}) do
+        if type(name) == "string" and (name:find("Duration") or name:find("Instance")
+            or name:find("Expir")) then names[#names + 1] = name end
+    end
+    table.sort(names)
+    Line("C_UnitAuras time APIs: " .. (#names > 0 and table.concat(names, ", ") or "none"))
+
+    -- Can a secret target DoT still reach a duration object and a curve?
+    local tested = false
+    for _, spell in ipairs(WarlockHudEffects and WarlockHudEffects.Spells or {}) do
+        if tested then break end
+        local ok, aura = pcall(C_UnitAuras.GetAuraDataBySpellName, "target", spell.name,
+            "HARMFUL|PLAYER")
+        if ok and aura ~= nil then
+            tested = true
+            Line("target " .. spell.name .. ": aura table secret "
+                .. tostring(issecretvalue and issecretvalue(aura) or false))
+            local okID, id = pcall(function() return aura.auraInstanceID end)
+            Line("  instance id: " .. (okID and (issecretvalue and issecretvalue(id)
+                and "secret" or tostring(id)) or ("error " .. tostring(id))))
+            if okID and id ~= nil and C_UnitAuras.GetAuraDuration then
+                local okD, duration = pcall(C_UnitAuras.GetAuraDuration, "target", id)
+                Line("  GetAuraDuration: " .. (okD and type(duration) or ("error " .. tostring(duration))))
+                if okD and duration and C_CurveUtil and C_CurveUtil.CreateColorCurve then
+                    local okE, result = pcall(function()
+                        local curve = C_CurveUtil.CreateColorCurve()
+                        curve:AddPoint(0, CreateColor(1, 0, 0, 1))
+                        curve:AddPoint(60, CreateColor(0, 1, 0, 1))
+                        local color = duration:EvaluateRemainingDuration(curve)
+                        local texture = UIParent:CreateTexture()
+                        texture:SetVertexColor(color:GetRGBA())
+                        texture:Hide()
+                        return "curve applied to a texture"
+                    end)
+                    Line("  curve test: " .. (okE and result or ("error " .. tostring(result))))
+                end
+            end
+        end
+    end
+    if not tested then Line("no DoT of yours on the target to test") end
     Line("done. Please paste these lines into the thread.")
 end

@@ -52,6 +52,22 @@ local function Apply(button, action)
     local texture = Texture(action, button.fallbackTexture)
     if texture then button.icon:SetTexture(texture) end
     button.icon:SetDesaturated(action == nil)
+    bar.UpdateCooldown(button)
+end
+
+function bar.UpdateCooldown(button)
+    local action = button.action
+    if not button.cooldown then return end
+    if not (action and action.spell and C_Spell and C_Spell.GetSpellCooldownDuration) then
+        button.cooldown:Clear()
+        return
+    end
+    local ok, duration = pcall(C_Spell.GetSpellCooldownDuration, action.spell, true)
+    if ok and duration then
+        pcall(button.cooldown.SetCooldownFromDurationObject, button.cooldown, duration)
+    else
+        button.cooldown:Clear()
+    end
 end
 
 local function ShowTooltip(button, title)
@@ -91,6 +107,12 @@ local function MakeIconButton(parent, secure, fallbackTexture)
     icon:SetTexture(fallbackTexture)
     button.icon = icon
     button.fallbackTexture = fallbackTexture
+    -- Spell cooldown swipe, drawn natively from the game's duration object.
+    local cooldown = CreateFrame("Cooldown", nil, button, "CooldownFrameTemplate")
+    cooldown:SetAllPoints(button)
+    cooldown:SetDrawBling(false)
+    cooldown:SetDrawEdge(false)
+    button.cooldown = cooldown
     local highlight = button:CreateTexture(nil, "HIGHLIGHT")
     highlight:SetAllPoints(button)
     highlight:SetColorTexture(1, 1, 1, 0.15)
@@ -116,6 +138,7 @@ local function MakePopup(owner, entries, onPick)
             choice:SetScript("OnLeave", function() GameTooltip:Hide() end)
             choice:SetScript("PostClick", function(self)
                 if onPick then onPick(self) end
+                if self.keepOpen then return end
                 if not InCombatLockdown() then
                     popup:Hide()
                     bar.Refresh()
@@ -128,6 +151,7 @@ local function MakePopup(owner, entries, onPick)
             if entry then
                 choice.title = entry.title
                 choice.pick = entry.pick
+                choice.keepOpen = entry.keepOpen
                 Apply(choice, entry.action)
                 choice:ClearAllPoints()
                 choice:SetPoint("LEFT", popup, "LEFT", 2 + (index - 1) * (SIZE + SPACING), 0)
@@ -169,6 +193,12 @@ end
 
 local function DemonEntries()
     local list = {}
+    -- Fel Domination first, when talented; the popup stays open after it so
+    -- the next click can pick the demon to summon quickly.
+    local felDomination = SpellAction({ "Fel Domination" })
+    if felDomination then
+        list[1] = { action = felDomination, title = "Fel Domination", keepOpen = true }
+    end
     for _, name in ipairs(DEMONS) do
         local action = SpellAction({ "Summon " .. name })
         if action then
@@ -356,12 +386,26 @@ bar.Build = Build
 
 local events = CreateFrame("Frame")
 for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED",
-    "BAG_UPDATE_DELAYED", "SPELLS_CHANGED", "UNIT_PET", "GROUP_ROSTER_UPDATE" }) do
+    "BAG_UPDATE_DELAYED", "SPELLS_CHANGED", "UNIT_PET", "GROUP_ROSTER_UPDATE",
+    "SPELL_UPDATE_COOLDOWN" }) do
     events:RegisterEvent(event)
 end
 events:SetScript("OnEvent", function(_, event)
     if not anchor then
         Build()
+        return
+    end
+    if event == "SPELL_UPDATE_COOLDOWN" then
+        -- Cooldown swipes are display only and safe to update in combat.
+        for _, key in ipairs({ "demon", "buffs", "stones" }) do
+            local button = buttons[key]
+            if button then
+                bar.UpdateCooldown(button)
+                for _, choice in ipairs(button.popup and button.popup.choices or {}) do
+                    bar.UpdateCooldown(choice)
+                end
+            end
+        end
         return
     end
     if event == "PLAYER_ENTERING_WORLD" and not InCombatLockdown() then PlaceAnchor() end

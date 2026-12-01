@@ -3655,6 +3655,18 @@ local function DebugState()
     end
 end
 SlashCmdList.WARLOCKHUD = function(message)
+    -- Macro conditionals: /whud [mod:alt] trimshard or /whud trimshard [mod:alt].
+    message = (message or ""):match("^%s*(.-)%s*$")
+    if message:sub(1, 1) == "[" and SecureCmdOptionParse then
+        message = SecureCmdOptionParse(message)
+        if not message then return end
+        message = message:match("^%s*(.-)%s*$")
+    end
+    local command, options = message:match("^(%S+)%s+(%[.*)$")
+    if command and SecureCmdOptionParse then
+        if not SecureCmdOptionParse(options) then return end
+        message = command
+    end
     if message == "petbuffs" then
         WarlockHudDebug.TracePetBuffs(Report)
         return

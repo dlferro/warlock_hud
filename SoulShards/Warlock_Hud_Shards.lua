@@ -47,13 +47,14 @@ function WarlockHudShards.LargestSoulBag()
     return largest
 end
 
--- Yellow threshold: the largest soul bag's size when that option is on and
--- a soul bag is equipped, otherwise the saved slider value.
+-- Yellow threshold: one more than the largest soul bag holds (a full bag is
+-- normal; spilling over is the warning) when that option is on and a soul
+-- bag is equipped, otherwise the saved slider value.
 function WarlockHudShards.HighThreshold(profile)
     local high = profile.shardHighThreshold
     if profile.shardHighFromBag ~= false then
         local bagSize = WarlockHudShards.LargestSoulBag()
-        if bagSize then high = math.max(profile.shardLowThreshold + 1, bagSize) end
+        if bagSize then high = math.max(profile.shardLowThreshold + 1, bagSize + 1) end
     end
     return high
 end

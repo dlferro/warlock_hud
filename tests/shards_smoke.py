@@ -56,8 +56,9 @@ assert(visual.shown == false and visual.iconAlpha == 1)
 -- With the bag option on, yellow follows the largest soul bag (2 slots).
 assert(WarlockHudShards.LargestSoulBag() == 2)
 profile.shardHighFromBag = nil
-assert(WarlockHudShards.HighThreshold(profile) == 2)
-assert(WarlockHudShards.WarningState(2, profile) == 'HIGH')
+assert(WarlockHudShards.HighThreshold(profile) == 3)
+assert(WarlockHudShards.WarningState(2, profile) == 'NORMAL')
+assert(WarlockHudShards.WarningState(3, profile) == 'HIGH')
 profile.shardLowThreshold = 3
 assert(WarlockHudShards.HighThreshold(profile) == 4)
 profile.shardKeepCount = 8

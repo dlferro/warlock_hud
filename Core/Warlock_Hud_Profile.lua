@@ -219,6 +219,10 @@ function WarlockHudProfile.CreateNormalizer(keys)
         if p.procStyle ~= "icons" then p.procStyle = "overlay" end
         p.procOverlayScale = math.max(0.5, math.min(2, tonumber(p.procOverlayScale) or 1))
         p.utilityBarSize = math.max(16, math.min(64, tonumber(p.utilityBarSize) or 32))
+        -- Reagent restocking at vendors: off unless turned on.
+        p.restockEnabled = p.restockEnabled == true
+        if type(p.restockTargets) ~= "table" then p.restockTargets = {} end
+        p.restockGoldCap = math.max(1, math.min(100, tonumber(p.restockGoldCap) or 5))
         local validFonts = { friz = true, arial = true, morpheus = true,
             nimrod = true, skurri = true }
         if not validFonts[p.fontFace] then p.fontFace = nil end

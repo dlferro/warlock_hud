@@ -1377,6 +1377,44 @@ SettingsWindow.AddPage("fonts", "Fonts", "HUD", fonts)
 SettingsWindow.AddPage("pethealth", "Pet Health Alert", "Warlock", petHealthAlert)
 SettingsWindow.AddPage("shards", "Soul Shards", "Warlock", shards)
 SettingsWindow.AddPage("stones", "Stones", "Warlock", stones)
+
+-- Reagents page: auto-buy targets used when a vendor opens.
+local reagentsPanel = Panel("Warlock HUD - Reagents")
+Text(reagentsPanel, "When you open a vendor that sells these, Warlock HUD buys up to your target count.",
+    20, -50, "GameFontHighlightSmall")
+Check(reagentsPanel, 20, -75, "Restock reagents automatically at vendors",
+    function() return Profile().restockEnabled == true end,
+    function(value) Profile().restockEnabled = value end,
+    "Buys only what is missing up to each target, never more than the gold cap per visit, and prints what it bought.",
+    false)
+local function ReagentSlider(label, y, minimum, maximum, getValue, setValue, suffix)
+    Text(reagentsPanel, label, 20, y - 5, "GameFontHighlight")
+    local valueText = Text(reagentsPanel, "", 400, y - 5, "GameFontHighlight")
+    local slider = CreateFrame("Slider", nil, reagentsPanel, "OptionsSliderTemplate")
+    slider:SetSize(165, 17)
+    slider:SetPoint("TOPLEFT", reagentsPanel, "TOPLEFT", 210, y - 3)
+    slider:SetMinMaxValues(minimum, maximum)
+    slider:SetValueStep(1)
+    slider:SetObeyStepOnDrag(true)
+    slider:SetScript("OnValueChanged", function(_, value)
+        value = math.floor(value + 0.5)
+        valueText:SetText(value .. (suffix or ""))
+        if getValue() ~= value then setValue(value) end
+    end)
+    refreshers[#refreshers + 1] = function() slider:SetValue(getValue()) end
+end
+Text(reagentsPanel, "Targets", 20, -120, "GameFontNormal")
+for index, reagent in ipairs(WarlockHudRestock.Reagents) do
+    ReagentSlider(reagent.name, -150 - (index - 1) * 35, 0, 20,
+        function() return WarlockHudRestock.Target(Profile(), reagent) end,
+        function(value) Profile().restockTargets[reagent.key] = value end)
+end
+local capY = -150 - #WarlockHudRestock.Reagents * 35 - 20
+Text(reagentsPanel, "Spending", 20, capY, "GameFontNormal")
+ReagentSlider("Gold cap per vendor visit", capY - 30, 1, 100,
+    function() return Profile().restockGoldCap or 5 end,
+    function(value) Profile().restockGoldCap = value end, "g")
+SettingsWindow.AddPage("reagents", "Reagents", "Warlock", reagentsPanel)
 SettingsWindow.AddPage("summons", "Summons", "Group", summons)
 SettingsWindow.AddPage("assignments", "Assignments", "Group", assignmentsPanel)
 SettingsWindow.AddPage("notifications", "Notifications", "Group", notifications)

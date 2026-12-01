@@ -198,11 +198,13 @@ function WarlockHudOptionsRows.BuildBuffs(context)
         Profile().colorActiveBuffs = nil
         MarkChanged()
     end, 102, 68, true, true, 50, 50)
+    -- 17 items: 9 columns keep them in two rows inside the framed area.
+    local combinedColumns = math.ceil(#api.MissingBarKeys / 2)
     OrderSection(combinedItems, "Combined bar items", "missingBarOrder", api.MissingBarKeys,
-        -165, 8, function()
+        -165, combinedColumns, function()
             ResetRowValues("buffSize", "missingBarOrder", {}, DefaultProfile())
             MarkChanged()
-        end, 102, 68, true, true, 50, 50)
+        end, 50 + (504 - combinedColumns * 50) / 2, 68, true, true, 50, 50)
     Text(buffLayout, "Display", 20, -390, "GameFontNormal")
     Check(buffLayout, 20, -408, "One missing-only bar for buffs and consumes",
         function() return Profile().combinedMissingBar ~= false end,

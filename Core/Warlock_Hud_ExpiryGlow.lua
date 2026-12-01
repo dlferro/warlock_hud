@@ -61,9 +61,12 @@ local FADE_IN = 0.15
 -- starting exactly when the refresh window opens. Past that point the fill
 -- covers the whole icon, so the masked glow stays fully visible until the
 -- DoT ends.
+-- Native aura buttons and their children become forbidden to addon code
+-- in combat, so layout only runs out of combat and never reads sizes back.
 local function Layout(glow)
+    if InCombatLockdown() then return end
     local full = FullDuration(glow.spellName)
-    local width = glow.clip:GetWidth() or 32
+    local width = glow.width or 32
     if not full or full <= 0 or width <= 0 then glow.clip:Hide() return end
     local window = math.min(RefreshWindow(glow.spellName), full)
     local barWidth = width * full / FADE_IN
@@ -127,7 +130,8 @@ function WarlockHudExpiryGlow.Attach(button, spellName)
         clip:Hide()
         return
     end
-    local glow = { button = button, clip = clip, bar = bar, spellName = spellName }
+    local glow = { button = button, clip = clip, bar = bar, spellName = spellName,
+        width = size }
     glows[#glows + 1] = glow
     Layout(glow)
     glowState.status = "attached"
@@ -153,6 +157,7 @@ local function Learn()
 end
 
 local function Refresh()
+    if InCombatLockdown() then return end
     local profile = WarlockHudAPI and WarlockHudAPI.GetProfile
         and WarlockHudAPI.GetProfile()
     local enabled = not (profile and profile.expiryGlow == false)

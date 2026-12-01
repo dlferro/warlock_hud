@@ -24,9 +24,35 @@ local function Scale()
     return profile and tonumber(profile.procOverlayScale) or 1
 end
 
-local function Art(frame, design, flipX, flipY, rotate)
+-- Uses the overlay art when the client has it; otherwise the proc's own
+-- spell icon, so the alert always shows something.
+local function ProcIcon(key)
+    for _, proc in ipairs(WarlockHudPlayerEffects and WarlockHudPlayerEffects.Procs or {}) do
+        if proc.key == key then
+            return C_Spell.GetSpellTexture(proc.ids[1]) or C_Spell.GetSpellTexture(proc.name)
+        end
+    end
+end
+
+local function Fit(texture, width, height, scale)
+    if texture.isFallback then
+        texture:SetSize(64 * scale, 64 * scale)
+    else
+        texture:SetSize(width, height)
+    end
+end
+
+local function Art(frame, design, flipX, flipY, rotate, key)
     local texture = frame:CreateTexture(nil, "ARTWORK")
-    texture:SetTexture(design.texture)
+    local loaded = texture:SetTexture(design.texture)
+    if loaded == false or not texture:GetTexture() then
+        texture:SetTexture(ProcIcon(key) or "Interface\\Icons\\INV_Misc_QuestionMark")
+        texture:SetBlendMode("BLEND")
+        texture:SetVertexColor(1, 1, 1, 0.9)
+        frame.usedFallback = true
+        texture.isFallback = true
+        return texture
+    end
     texture:SetBlendMode("ADD")
     texture:SetVertexColor(design.color[1], design.color[2], design.color[3], 1)
     texture:SetTexCoord(flipX and 1 or 0, flipX and 0 or 1, flipY and 1 or 0, flipY and 0 or 1)
@@ -46,18 +72,23 @@ function overlay.Decorate(frame, key)
     if design.place == "sides" then
         frame:SetSize(offset * 2 + width, height)
         frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
-        local left = Art(frame, design, false, false)
-        left:SetSize(width, height)
+        local left = Art(frame, design, false, false, nil, key)
+        Fit(left, width, height, scale)
         left:SetPoint("CENTER", frame, "CENTER", -offset, 0)
-        local right = Art(frame, design, true, false)
-        right:SetSize(width, height)
+        local right = Art(frame, design, true, false, nil, key)
+        Fit(right, width, height, scale)
         right:SetPoint("CENTER", frame, "CENTER", offset, 0)
     else
         local up = design.place == "top"
         frame:SetSize(width, height)
         frame:SetPoint("CENTER", UIParent, "CENTER", 0, up and offset or -offset)
-        local art = Art(frame, design, false, not up)
-        art:SetAllPoints(frame)
+        local art = Art(frame, design, false, not up, nil, key)
+        if art.isFallback then
+            Fit(art, width, height, scale)
+            art:SetPoint("CENTER", frame, "CENTER")
+        else
+            art:SetAllPoints(frame)
+        end
     end
     -- Gentle pulse, like Blizzard's overlays.
     local group = frame:CreateAnimationGroup()

@@ -2506,7 +2506,7 @@ local function BuildTargetAuraSlots(auraContainer, utilityAuras, mainOrder, util
                     end
                     button:SetDurationCooldown(cooldown)
                     if spell.group ~= 2 and WarlockHudExpiryGlow then
-                        WarlockHudExpiryGlow.Attach(button, cooldown, spell.ids, spell.name)
+                        WarlockHudExpiryGlow.Attach(button, spell.name)
                     end
                     if spell.talentEffect and button.SetApplicationCount then
                         -- Blizzard writes application counts directly to this

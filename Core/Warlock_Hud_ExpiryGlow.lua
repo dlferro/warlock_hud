@@ -59,7 +59,7 @@ local function Layout(glow)
 end
 
 -- Adds the experiment to a native Target DoT button.
-function WarlockHudExpiryGlow.Attach(button, cooldown, spellIDs, spellName)
+function WarlockHudExpiryGlow.Attach(button, spellName)
     if not button.SetDurationBar or not spellName or not FullDuration(spellName) then
         return
     end

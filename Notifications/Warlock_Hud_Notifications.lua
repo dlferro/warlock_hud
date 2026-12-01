@@ -767,7 +767,7 @@ local function FindBestHealthstone()
     if not C_Container or not C_Container.GetContainerNumSlots
         or not C_Container.GetContainerItemInfo then return nil end
     for _, itemID in ipairs(api.Stones[1].ids) do
-        for bag = 0, NUM_BAG_SLOTS or 4 do
+        for bag = 0, WarlockHudShards.LastBag() do
             local okCount, count = pcall(C_Container.GetContainerNumSlots, bag)
             if okCount and Public(count) and type(count) == "number" then
                 for slot = 1, count do

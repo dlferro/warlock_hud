@@ -1,6 +1,12 @@
 -- Shard and bag queries plus the shard-row display. Deletion remains in the HUD.
 WarlockHudShards = { ItemID = 6265 }
 
+-- Last equipped bag index. Modern clients add a fifth bag slot (index 5,
+-- the reagent/extra slot), where a soul bag can be equipped.
+function WarlockHudShards.LastBag()
+    return NUM_TOTAL_EQUIPPED_BAG_SLOTS or math.max(5, NUM_BAG_SLOTS or 4)
+end
+
 function WarlockHudShards.IsSoulShardBag(bag)
     if bag == 0 then return false end
     if not C_Container or not C_Container.GetContainerNumFreeSlots then return nil end
@@ -14,7 +20,7 @@ function WarlockHudShards.HasShardOverflow()
     if not C_Container or not C_Container.GetContainerNumSlots
         or not C_Container.GetContainerItemID then return nil end
     local soulBagCapacity, regularShards = 0, false
-    for bag = 0, (NUM_BAG_SLOTS or 4) do
+    for bag = 0, WarlockHudShards.LastBag() do
         local ok, slots = pcall(C_Container.GetContainerNumSlots, bag)
         if not ok or (issecretvalue and issecretvalue(slots))
             or type(slots) ~= "number" then return nil end
@@ -36,7 +42,7 @@ end
 function WarlockHudShards.LargestSoulBag()
     if not C_Container or not C_Container.GetContainerNumSlots then return nil end
     local largest
-    for bag = 1, (NUM_BAG_SLOTS or 4) do
+    for bag = 1, WarlockHudShards.LastBag() do
         local ok, slots = pcall(C_Container.GetContainerNumSlots, bag)
         if ok and type(slots) == "number" and slots > 0
             and (not issecretvalue or not issecretvalue(slots))

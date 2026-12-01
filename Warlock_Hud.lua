@@ -542,7 +542,7 @@ local function DestroyOneShard()
         return false
     end
     local getInfo = C_Container.GetContainerItemInfo
-    for bag = 0, 4 do
+    for bag = 0, WarlockHudShards.LastBag() do
         for slot = 1, C_Container.GetContainerNumSlots(bag) do
             if C_Container.GetContainerItemID(bag, slot) == SOUL_SHARD_ID then
                 local info = getInfo and getInfo(bag, slot)
@@ -553,7 +553,7 @@ local function DestroyOneShard()
         end
     end
     for _, soulPass in ipairs({ false, true }) do
-    for bag = 0, 4 do
+    for bag = 0, WarlockHudShards.LastBag() do
         if IsSoulShardBag(bag) == soulPass then
         for slot = 1, C_Container.GetContainerNumSlots(bag) do
             if C_Container.GetContainerItemID(bag, slot) == SOUL_SHARD_ID then
@@ -604,7 +604,7 @@ local function ReportShardBags()
         .. tostring(WarlockHudShards.KeepCount(profile)) .. ", largest soul bag: "
         .. tostring(WarlockHudShards.LargestSoulBag() or "none") .. ".")
     if not C_Container or not C_Container.GetContainerNumSlots then return end
-    for bag = 0, 4 do
+    for bag = 0, WarlockHudShards.LastBag() do
         local slots = C_Container.GetContainerNumSlots(bag) or 0
         if slots > 0 then
             local shards = 0
@@ -1003,7 +1003,7 @@ end
 
 local function FindBagItem(pattern)
     if not C_Container or not C_Container.GetContainerNumSlots then return nil end
-    for bag = 0, 4 do
+    for bag = 0, WarlockHudShards.LastBag() do
         local slots = C_Container.GetContainerNumSlots(bag) or 0
         for slot = 1, slots do
             local itemID = C_Container.GetContainerItemID(bag, slot)
@@ -1030,7 +1030,7 @@ local function FindBestFood()
     if not C_Container or not C_Container.GetContainerNumSlots
         or not C_Item or not C_Item.GetItemNameByID then return nil end
     local found = {}
-    for bag = 0, 4 do
+    for bag = 0, WarlockHudShards.LastBag() do
         local slots = C_Container.GetContainerNumSlots(bag) or 0
         for slot = 1, slots do
             local itemID = C_Container.GetContainerItemID(bag, slot)

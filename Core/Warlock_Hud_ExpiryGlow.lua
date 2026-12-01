@@ -58,11 +58,73 @@ local function Layout(glow)
     local width = glow.button:GetWidth() or 32
     if not full or full <= 0 then glow.clip:Hide() return end
     local share = math.max(0.01, math.min(0.5, RefreshWindow(glow.spellName) / full))
-    glow.bar:SetWidth(width / share)
+    if glow.vertical then
+        glow.bar:SetHeight((glow.button:GetHeight() or width) / share)
+    else
+        glow.bar:SetWidth(width / share)
+    end
     glow.clip:Show()
 end
 
--- Adds the experiment to a native Target DoT button.
+-- Style trial: one look per aura so they can be compared side by side.
+local STYLE_BY_SPELL = {
+    ["Corruption"] = "spark", ["Immolate"] = "heat", ["Siphon Life"] = "outline",
+    ["Bane of Agony"] = "rising", ["Bane of Doom"] = "rising", ["Bane of Havoc"] = "rising",
+}
+
+local function Pulse(frame, low)
+    local group = frame:CreateAnimationGroup()
+    group:SetLooping("BOUNCE")
+    local fade = group:CreateAnimation("Alpha")
+    fade:SetFromAlpha(low)
+    fade:SetToAlpha(1)
+    fade:SetDuration(0.35)
+    group:Play()
+end
+
+-- Dresses the engine-filled bar. Everything is either the bar's fill or
+-- anchored to it, so it only shows once the fill reaches the icon.
+local function Style(style, clip, bar, button)
+    bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+    local fill = bar:GetStatusBarTexture()
+    if fill and fill.SetBlendMode then fill:SetBlendMode("ADD") end
+    if style == "spark" then
+        -- A cast-bar spark rides the fill's leading edge across the icon.
+        bar:SetStatusBarColor(1, 0.85, 0.3, 0.15)
+        local spark = bar:CreateTexture(nil, "OVERLAY")
+        spark:SetTexture("Interface\\CastingBar\\UI-CastingBar-Spark")
+        spark:SetBlendMode("ADD")
+        spark:SetSize(16, (button:GetHeight() or 32) * 2)
+        spark:SetPoint("CENTER", fill, "RIGHT")
+        Pulse(clip, 0.7)
+    elseif style == "heat" then
+        -- Hot orange-red wash.
+        bar:SetStatusBarColor(1, 0.3, 0.05, 0.8)
+        Pulse(clip, 0.45)
+    elseif style == "rising" then
+        -- Gold rises from the bottom of the icon like liquid.
+        bar:SetStatusBarColor(1, 0.78, 0.15, 0.75)
+        Pulse(clip, 0.55)
+    elseif style == "outline" then
+        -- Only the top and bottom edges fill in; the icon stays clear.
+        bar:SetStatusBarColor(1, 0.82, 0.1, 0)
+        for _, edge in ipairs({ "TOP", "BOTTOM" }) do
+            local line = bar:CreateTexture(nil, "OVERLAY")
+            line:SetColorTexture(1, 0.82, 0.1, 1)
+            line:SetBlendMode("ADD")
+            line:SetPoint(edge .. "LEFT", fill, edge .. "LEFT")
+            line:SetPoint(edge .. "RIGHT", fill, edge .. "RIGHT")
+            line:SetHeight(3)
+        end
+        Pulse(clip, 0.5)
+    else
+        -- Pulse: the original bright gold wash.
+        bar:SetStatusBarColor(1, 0.78, 0.15, 0.75)
+        Pulse(clip, 0.45)
+    end
+end
+
+-- Adds the sweep to a native Target DoT button.
 function WarlockHudExpiryGlow.Attach(button, spellName)
     if not button.SetDurationBar or not spellName or not FullDuration(spellName) then
         return
@@ -71,29 +133,28 @@ function WarlockHudExpiryGlow.Attach(button, spellName)
     clip:SetAllPoints(button)
     clip:SetClipsChildren(true)
     clip:SetFrameLevel(button:GetFrameLevel() + 4)
+    local style = STYLE_BY_SPELL[spellName] or "pulse"
+    local vertical = style == "rising"
     local bar = CreateFrame("StatusBar", nil, clip)
-    bar:SetPoint("TOPRIGHT", clip, "TOPRIGHT")
-    bar:SetPoint("BOTTOMRIGHT", clip, "BOTTOMRIGHT")
-    bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
-    -- Bright additive gold that pulses, like Blizzard's proc glow, so the
-    -- sweep reads clearly over the icon.
-    bar:SetStatusBarColor(1, 0.78, 0.15, 0.75)
-    local fill = bar:GetStatusBarTexture()
-    if fill and fill.SetBlendMode then fill:SetBlendMode("ADD") end
-    local pulse = clip:CreateAnimationGroup()
-    pulse:SetLooping("BOUNCE")
-    local fade = pulse:CreateAnimation("Alpha")
-    fade:SetFromAlpha(0.45)
-    fade:SetToAlpha(1)
-    fade:SetDuration(0.35)
-    pulse:Play()
+    if vertical then
+        -- Fills upward; the window is the top end, so it rises from the
+        -- icon's bottom edge.
+        bar:SetOrientation("VERTICAL")
+        bar:SetPoint("TOPLEFT", clip, "TOPLEFT")
+        bar:SetPoint("TOPRIGHT", clip, "TOPRIGHT")
+    else
+        bar:SetPoint("TOPRIGHT", clip, "TOPRIGHT")
+        bar:SetPoint("BOTTOMRIGHT", clip, "BOTTOMRIGHT")
+    end
+    Style(style, clip, bar, button)
     local ok, err = pcall(button.SetDurationBar, button, bar)
     if not ok then
         glowState.status = "SetDurationBar failed: " .. tostring(err)
         clip:Hide()
         return
     end
-    local glow = { button = button, clip = clip, bar = bar, spellName = spellName }
+    local glow = { button = button, clip = clip, bar = bar, spellName = spellName,
+        vertical = vertical, style = style }
     glows[#glows + 1] = glow
     Layout(glow)
     glowState.status = "attached"

@@ -198,6 +198,12 @@ local function UpdateShardCount()
     if not button then return end
     local count = api.GetSoulShardCount and api.GetSoulShardCount()
     button.count:SetText(count and tostring(count) or "")
+    -- Same red/yellow warning as the old standalone shard icon.
+    local state = count and WarlockHudShards.WarningState(count, Profile()) or "NORMAL"
+    button.icon:SetVertexColor(1, state == "LOW" and 0.25 or state == "HIGH" and 0.85 or 1,
+        state == "LOW" and 0.25 or state == "HIGH" and 0.1 or 1)
+    button.count:SetTextColor(1, state == "LOW" and 0.3 or state == "HIGH" and 0.85 or 1,
+        state == "LOW" and 0.3 or state == "HIGH" and 0.1 or 1)
 end
 
 function bar.Refresh()

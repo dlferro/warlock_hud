@@ -12,7 +12,7 @@ function WarlockHudOptionsShards.Build(context)
     Text(shards, "Hidden until Drain Soul is learned by default. Enable it early to arrange in Edit Mode.",
         20, -50, "GameFontHighlightSmall")
     Text(shards, "Shard icon", 20, -80, "GameFontNormal")
-    Check(shards, 20, -105, "Show Soul Shards icon",
+    Check(shards, 20, -105, "Show standalone Soul Shards icon (when the utility bar has no Shards button)",
         function()
             local enabled = Profile().enabled.soulshards
             if enabled ~= nil then return enabled == true end

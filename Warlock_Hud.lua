@@ -1068,6 +1068,11 @@ end
 
 -- Items the combined bar takes over from the main and utility rows.
 local MOVED_TO_BAR = { demon = true, healthstone = true, soulstone = true }
+function missingBar.UtilityHasShards()
+    return profile ~= nil and profile.utilityBarEnabled ~= false
+        and profile.enabled.ubshards ~= false
+end
+
 function missingBar.WithoutDemon(order)
     if not missingBar.built then return order end
     local result = {}
@@ -2823,7 +2828,8 @@ local function Build()
         border:Hide()
     end
 
-    BuildShardRow(saved)
+    -- The utility bar's Shards button replaces the standalone shard icon.
+    if not missingBar.UtilityHasShards() then BuildShardRow(saved) end
 
     BuildTargetAuraSlots(auraContainer, utilityAuras, mainOrder, cooldownOrder, rowWidth)
 

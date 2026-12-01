@@ -1318,7 +1318,7 @@ Check(utilityPanel, 20, -75, "Show the utility bar",
     function(value)
         Profile().utilityBarEnabled = value
         if WarlockHudUtilityBar then WarlockHudUtilityBar.Refresh() end
-    end, nil, false)
+    end, "Its Shards button replaces the standalone Soul Shards icon.")
 OrderSection(utilityPanel, "Buttons", "utilityBarOrder",
     { "ubshards", "ubdemon", "ubbuffs", "ubstones" }, -120, 4, function()
         Profile().utilityBarOrder = { "ubshards", "ubdemon", "ubbuffs", "ubstones" }

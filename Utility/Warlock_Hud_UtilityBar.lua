@@ -99,6 +99,7 @@ end
 
 -- A popup of secure choice buttons above owner. entries(): list of
 -- { action, title } for the choices that are available right now.
+local popups = {}
 local function MakePopup(owner, entries, onPick)
     local popup = CreateFrame("Frame", nil, owner)
     popup:SetPoint("BOTTOM", owner, "TOP", 0, 1)
@@ -152,8 +153,13 @@ local function MakePopup(owner, entries, onPick)
         if awayFor > 0.4 then self:Hide() end
     end)
     popup:Hide()
+    popups[#popups + 1] = popup
     owner:HookScript("OnEnter", function()
         if InCombatLockdown() then return end
+        -- Only one popup at a time: entering a button closes the others now.
+        for _, other in ipairs(popups) do
+            if other ~= popup then other:Hide() end
+        end
         popup.Refresh()
         if popup.count and popup.count > 0 then popup:Show() end
     end)
@@ -303,6 +309,10 @@ local function Build()
         GameTooltip:Show()
     end)
 
+    shards:HookScript("OnEnter", function()
+        if InCombatLockdown() then return end
+        for _, popup in ipairs(popups) do popup:Hide() end
+    end)
     MakePopup(buttons.demon, DemonEntries, function(choice)
         local p = Profile()
         if p and choice.pick then p.missingBarDemon = choice.pick end

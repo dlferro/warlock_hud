@@ -3843,8 +3843,8 @@ SlashCmdList.WARLOCKHUD = function(message)
         DebugState()
         return
     end
-    if message == "glowdebug" and WarlockHudExpiryGlow then
-        WarlockHudExpiryGlow.Debug()
+    if message:match("^glowdebug") and WarlockHudExpiryGlow then
+        WarlockHudExpiryGlow.Debug(message:match("^glowdebug%s+(%S+)"))
         return
     end
     if message == "shards" then

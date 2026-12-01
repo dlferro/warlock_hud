@@ -82,8 +82,20 @@ local function FullDuration(spellName)
         or DEFAULT_DURATIONS[spellName]
 end
 
--- /whud glowdebug: what each DoT glow is using.
-function WarlockHudExpiryGlow.Debug()
+-- /whud glowdebug: what each DoT glow is using. "/whud glowdebug bar"
+-- toggles showing the engine's raw duration bar across each DoT icon.
+function WarlockHudExpiryGlow.Debug(option)
+    if option == "bar" then
+        if InCombatLockdown() then
+            print("|cffff7a7aWarlock HUD glow:|r toggle the raw bar out of combat.")
+            return
+        end
+        glowState.rawBar = not glowState.rawBar
+        for _, glow in ipairs(glows) do pcall(WarlockHudExpiryGlow.Layout, glow, true) end
+        print("|cffff7a7aWarlock HUD glow:|r raw duration bar "
+            .. (glowState.rawBar and "shown (red fill across each DoT icon)" or "hidden"))
+        return
+    end
     local lines = {}
     for _, glow in ipairs(glows) do
         local name = glow.spellName
@@ -114,6 +126,13 @@ local function Layout(glow, atCreation)
     local window = math.min(RefreshWindow(glow.spellName), full)
     local barWidth = width * full / FADE_IN
     local start = barWidth * (1 - window / full)
+    if glowState.rawBar then
+        -- Debug: show the engine's bar across the icon, unscaled, in red.
+        barWidth, start = width, 0
+        glow.bar:SetStatusBarColor(1, 0.1, 0.1, 0.55)
+    else
+        glow.bar:SetStatusBarColor(1, 1, 1, 0)
+    end
     glow.bar:ClearAllPoints()
     glow.bar:SetPoint("TOPLEFT", glow.clip, "TOPLEFT", -start, 0)
     glow.bar:SetPoint("BOTTOMLEFT", glow.clip, "BOTTOMLEFT", -start, 0)
@@ -122,6 +141,8 @@ local function Layout(glow, atCreation)
     glow.needsLayout = false
     glow.clip:Show()
 end
+
+WarlockHudExpiryGlow.Layout = Layout
 
 -- Adds the pulse to a native Target DoT button.
 function WarlockHudExpiryGlow.Attach(button, spellName)

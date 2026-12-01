@@ -21,6 +21,7 @@ def manifest():
     entries.extend((
         Path("Bindings.xml"),
         Path("Textures/ThreatDot.tga"),
+        Path("Textures/MaskWhite.tga"),
         Path("Textures/WelcomeBasic.tga"),
         Path("Textures/WelcomeAdvanced.tga"),
         Path("README.md"),

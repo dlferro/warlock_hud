@@ -169,17 +169,21 @@ function WarlockHudExpiryGlow.Attach(button, spellName)
     local glowSize = (button:GetWidth() or 32) * 52 / 32
     glowTexture:SetSize(glowSize, glowSize)
     glowTexture:SetPoint("CENTER", button, "CENTER")
-    -- Show the glow only where the engine's fill has reached. The mask uses
-    -- CLAMP wrapping so its edges stay solid (black-clamped edges faded and
-    -- rounded the glow), and reaches well above and below the fill so the
-    -- glow is never trimmed vertically.
+    -- Show the glow only where the engine's fill has reached. Outside the
+    -- mask must stay black (CLAMP wrapping showed the glow everywhere, so it
+    -- was on for the whole DoT). The mask is the addon's own 1024 px white
+    -- texture: stretched across the long fill, an 8 px texture blurred its
+    -- leading edge over hundreds of pixels, which rounded and shrank the
+    -- glow. It also reaches above and below the fill so the glow is not
+    -- trimmed vertically.
     if not bar.CreateMaskTexture or not fill then
         glowState.status = "mask textures unavailable"
         clip:Hide()
         return
     end
     local mask = bar:CreateMaskTexture()
-    mask:SetTexture("Interface\\Buttons\\WHITE8X8", "CLAMP", "CLAMP")
+    mask:SetTexture("Interface\\AddOns\\Warlock_Hud\\Textures\\MaskWhite",
+        "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
     mask:SetPoint("TOPLEFT", fill, "TOPLEFT", 0, glowSize)
     mask:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT", 0, -glowSize)
     glowTexture:AddMaskTexture(mask)

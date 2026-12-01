@@ -1,143 +1,135 @@
--- Expiry glow: a pulsing gold border on a Target DoT icon during its last
--- few seconds. The addon never reads the remaining time. It asks the game
--- for the DoT's duration object (by aura instance ID) and lets the game
--- evaluate a colour curve against it; the result only feeds the texture
--- colour. Native aura buttons set their countdown inside the engine, so the
--- duration is looked up on the target rather than hooked from the button.
-WarlockHudExpiryGlow = { seconds = 3, status = "not started" }
+-- Expiry glow (experiment): a gold wash sweeps over a Target DoT icon as it
+-- nears its end. Forever hides aura timers from addons in combat, so the
+-- addon never reads the remaining time. Instead it gives the native aura
+-- button a duration bar, which the engine fills on its own, and shows only
+-- the final stretch of that bar through a clipped window on the icon.
+--
+-- The window is sized so it covers the refresh window: your hasted cast
+-- time (or the hasted global cooldown for instants) plus a small buffer,
+-- as a share of the DoT's full duration. Cast time and haste are ordinary
+-- spell data, not aura data. The full duration comes from the aura while
+-- it is readable out of combat, else from the defaults below.
+WarlockHudExpiryGlow = { status = "not started", buffer = 0.3 }
 local glowState = WarlockHudExpiryGlow
 
+-- Classic base durations in seconds; replaced by what the game reports.
+local DEFAULT_DURATIONS = {
+    ["Corruption"] = 18, ["Immolate"] = 15, ["Bane of Agony"] = 24,
+    ["Bane of Doom"] = 60, ["Bane of Havoc"] = 12, ["Siphon Life"] = 30,
+    ["Curse of the Elements"] = 300, ["Curse of Weakness"] = 120,
+    ["Curse of Recklessness"] = 120, ["Curse of Tongues"] = 30,
+    ["Curse of Exhaustion"] = 12,
+}
+local learnedDurations = {}
 local glows = {}
-local curve
-local function Curve()
-    if curve ~= nil then return curve or nil end
-    curve = false
-    if not C_CurveUtil or not C_CurveUtil.CreateColorCurve or not CreateColor then
-        glowState.status = "no colour curve API"
-        return nil
-    end
-    local ok, result = pcall(function()
-        local colorCurve = C_CurveUtil.CreateColorCurve()
-        local seconds = glowState.seconds
-        -- Remaining seconds to colour: visible gold up to the threshold,
-        -- transparent just above it.
-        colorCurve:AddPoint(0, CreateColor(1, 0.82, 0.1, 1))
-        colorCurve:AddPoint(seconds, CreateColor(1, 0.82, 0.1, 1))
-        colorCurve:AddPoint(seconds + 0.05, CreateColor(1, 0.82, 0.1, 0))
-        colorCurve:AddPoint(86400, CreateColor(1, 0.82, 0.1, 0))
-        return colorCurve
-    end)
-    if ok and result then
-        curve = result
-        glowState.status = "curve ready"
-    else
-        glowState.status = "curve failed: " .. tostring(result)
-    end
-    return curve or nil
-end
 
 local function Secret(value) return issecretvalue and issecretvalue(value) end
 
--- Adds the glow to a native Target DoT button. spellIDs: the ranks that
--- button shows.
-function WarlockHudExpiryGlow.Attach(button, cooldown, spellIDs)
-    if not Curve() or type(spellIDs) ~= "table" then return end
-    local glow = CreateFrame("Frame", nil, button)
-    glow:SetPoint("CENTER", button, "CENTER")
-    local size = (button:GetWidth() or 32) * 1.7
-    glow:SetSize(size, size)
-    glow:SetFrameLevel(button:GetFrameLevel() + 5)
-    local texture = glow:CreateTexture(nil, "OVERLAY")
-    texture:SetAllPoints(glow)
-    texture:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
-    texture:SetBlendMode("ADD")
-    texture:SetVertexColor(1, 0.82, 0.1, 0)
-    local pulse = glow:CreateAnimationGroup()
-    pulse:SetLooping("BOUNCE")
-    local fade = pulse:CreateAnimation("Alpha")
-    fade:SetFromAlpha(0.35)
-    fade:SetToAlpha(1)
-    fade:SetDuration(0.4)
-    pulse:Play()
-    local ids = {}
-    for _, id in ipairs(spellIDs) do ids[id] = true end
-    glows[#glows + 1] = { button = button, texture = texture, ids = ids }
+local function HastedGCD()
+    local haste = GetHaste and GetHaste() or 0
+    if Secret(haste) or type(haste) ~= "number" then haste = 0 end
+    return math.max(1, 1.5 / (1 + haste / 100))
 end
 
--- Finds each tracked DoT of yours on the target and its duration object.
-local function MatchDurations()
-    for _, glow in ipairs(glows) do glow.duration = nil end
-    if not C_UnitAuras or not C_UnitAuras.GetUnitAuraInstanceIDs
-        or not C_UnitAuras.GetAuraDuration then
-        glowState.status = "no instance ID API"
+-- Seconds before expiry when a refresh cast should start.
+local function RefreshWindow(spellName)
+    local castSeconds = 0
+    if C_Spell and C_Spell.GetSpellInfo then
+        local ok, info = pcall(C_Spell.GetSpellInfo, spellName)
+        if ok and type(info) == "table" and type(info.castTime) == "number"
+            and not Secret(info.castTime) then
+            castSeconds = info.castTime / 1000
+        end
+    end
+    return math.max(castSeconds, HastedGCD()) + glowState.buffer
+end
+
+local function FullDuration(spellName)
+    return learnedDurations[spellName] or DEFAULT_DURATIONS[spellName]
+end
+
+-- Sizes the bar so the clipped window shows its last `share` of travel.
+local function Layout(glow)
+    local full = FullDuration(glow.spellName)
+    local width = glow.button:GetWidth() or 32
+    if not full or full <= 0 then glow.clip:Hide() return end
+    local share = math.max(0.01, math.min(0.5, RefreshWindow(glow.spellName) / full))
+    glow.bar:SetWidth(width / share)
+    glow.clip:Show()
+end
+
+-- Adds the experiment to a native Target DoT button.
+function WarlockHudExpiryGlow.Attach(button, cooldown, spellIDs, spellName)
+    if not button.SetDurationBar or not spellName or not FullDuration(spellName) then
         return
     end
-    local ok, instanceIDs = pcall(C_UnitAuras.GetUnitAuraInstanceIDs, "target", "HARMFUL|PLAYER")
-    if not ok or type(instanceIDs) ~= "table" then
-        glowState.status = "instance IDs unavailable: " .. tostring(instanceIDs)
+    local clip = CreateFrame("Frame", nil, button)
+    clip:SetAllPoints(button)
+    clip:SetClipsChildren(true)
+    clip:SetFrameLevel(button:GetFrameLevel() + 4)
+    local bar = CreateFrame("StatusBar", nil, clip)
+    bar:SetPoint("TOPRIGHT", clip, "TOPRIGHT")
+    bar:SetPoint("BOTTOMRIGHT", clip, "BOTTOMRIGHT")
+    bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+    bar:SetStatusBarColor(1, 0.82, 0.1, 0.45)
+    local ok, err = pcall(button.SetDurationBar, button, bar)
+    if not ok then
+        glowState.status = "SetDurationBar failed: " .. tostring(err)
+        clip:Hide()
         return
     end
-    local secretSpell = false
-    for _, instanceID in ipairs(instanceIDs) do
-        local okSpell, spellID = pcall(function()
-            local aura = C_UnitAuras.GetAuraDataByAuraInstanceID("target", instanceID)
-            return aura and aura.spellId
-        end)
-        if okSpell and spellID ~= nil and Secret(spellID) then
-            secretSpell = true
-        elseif okSpell and spellID then
-            for _, glow in ipairs(glows) do
-                if glow.ids[spellID] then
-                    local okDuration, duration = pcall(C_UnitAuras.GetAuraDuration,
-                        "target", instanceID)
-                    if okDuration and duration then glow.duration = duration end
-                end
+    local glow = { button = button, clip = clip, bar = bar, spellName = spellName }
+    glows[#glows + 1] = glow
+    Layout(glow)
+    glowState.status = "attached"
+end
+
+-- Out of combat, learn real durations and report the bar's direction.
+local function Learn()
+    if InCombatLockdown() or (C_Secrets and C_Secrets.ShouldAurasBeSecret
+        and C_Secrets.ShouldAurasBeSecret()) then return end
+    if not C_UnitAuras or not C_UnitAuras.GetAuraDataBySpellName then return end
+    for _, glow in ipairs(glows) do
+        local ok, aura = pcall(C_UnitAuras.GetAuraDataBySpellName, "target",
+            glow.spellName, "HARMFUL|PLAYER")
+        if ok and type(aura) == "table" and not Secret(aura)
+            and type(aura.duration) == "number" and not Secret(aura.duration)
+            and aura.duration > 0 then
+            if learnedDurations[glow.spellName] ~= aura.duration then
+                learnedDurations[glow.spellName] = aura.duration
+                Layout(glow)
+            end
+            local okValue, value = pcall(glow.bar.GetValue, glow.bar)
+            local okRange, low, high = pcall(glow.bar.GetMinMaxValues, glow.bar)
+            if okValue and okRange and not Secret(value) and not Secret(high) then
+                glowState.barReading = string.format("%s value %.1f of %.1f-%.1f",
+                    glow.spellName, value or -1, low or -1, high or -1)
             end
         end
     end
-    glowState.lastCount = #instanceIDs
-    glowState.secretSpell = secretSpell
 end
 
-local function Paint(glow, curveObject)
-    local ok, err = pcall(function()
-        local color = glow.duration:EvaluateRemainingDuration(curveObject)
-        glow.texture:SetVertexColor(color:GetRGBA())
-    end)
-    if ok then
-        glowState.status = "working"
-    else
-        glow.texture:SetVertexColor(1, 0.82, 0.1, 0)
-        glowState.status = "evaluate failed: " .. tostring(err)
-    end
-end
-
-local updater = CreateFrame("Frame")
-local since = 0
-updater:SetScript("OnUpdate", function(_, elapsed)
-    since = since + elapsed
-    if since < 0.15 or #glows == 0 then return end
-    since = 0
+local function Refresh()
     local profile = WarlockHudAPI and WarlockHudAPI.GetProfile
         and WarlockHudAPI.GetProfile()
-    -- While auras are secret the game refuses these lookups (and flags the
-    -- addon as tainted), so stay idle until they are readable again.
-    local secret = C_Secrets and C_Secrets.ShouldAurasBeSecret
-        and C_Secrets.ShouldAurasBeSecret()
-    local enabled = not (profile and profile.expiryGlow == false) and not secret
-    if enabled then MatchDurations() end
-    local curveObject = Curve()
+    local enabled = not (profile and profile.expiryGlow == false)
     for _, glow in ipairs(glows) do
-        if enabled and glow.duration and curveObject and glow.button:IsVisible() then
-            Paint(glow, curveObject)
-        else
-            glow.texture:SetVertexColor(1, 0.82, 0.1, 0)
-        end
+        if enabled then Layout(glow) else glow.clip:Hide() end
     end
-    if glowState.secretSpell and glowState.status ~= "working" then
-        glowState.status = "your DoT spell IDs are secret; cannot match icons"
-    end
+end
+
+local events = CreateFrame("Frame")
+for _, event in ipairs({ "UNIT_SPELL_HASTE", "SPELLS_CHANGED", "PLAYER_TARGET_CHANGED",
+    "UNIT_AURA", "PLAYER_REGEN_ENABLED" }) do
+    pcall(events.RegisterEvent, events, event)
+end
+events:SetScript("OnEvent", function(_, event, unit)
+    if event == "UNIT_AURA" and unit ~= "target" then return end
+    if event == "UNIT_SPELL_HASTE" and unit ~= "player" then return end
+    Learn()
+    Refresh()
 end)
 
 -- Rebuilds recreate the buttons; drop glows whose buttons are gone.
 function WarlockHudExpiryGlow.Reset() glows = {} end
+WarlockHudExpiryGlow.Refresh = Refresh

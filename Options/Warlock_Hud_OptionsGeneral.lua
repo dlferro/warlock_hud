@@ -52,12 +52,15 @@ function WarlockHudOptionsGeneral.Build(context)
         end,
         "Shows timing markers for supported channels, including Rain of Fire and Drain spells.",
         false)
-    Check(general, 325, -342, "Glow DoTs in their last 3 seconds",
+    Check(general, 325, -342, "DoT refresh sweep (experiment)",
         function() return Profile().expiryGlow ~= false end,
         function(value)
             if value then Profile().expiryGlow = nil else Profile().expiryGlow = false end
+            if WarlockHudExpiryGlow and WarlockHudExpiryGlow.Refresh then
+                WarlockHudExpiryGlow.Refresh()
+            end
         end,
-        "A pulsing gold border on Target DoT icons shortly before they expire. The game computes it, so it also works in combat.",
+        "A gold wash sweeps over a Target DoT icon during its refresh window: your hasted cast time, or the hasted global cooldown for instants, before it ends. The game drives it, so it works in combat.",
         false)
     Check(general, 24, -372, "Warn about lower-rank spells",
         function() return Profile().enabled.downrankWarnings ~= false end,

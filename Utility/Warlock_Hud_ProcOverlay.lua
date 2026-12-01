@@ -16,12 +16,13 @@ local PA = "Interface\\AddOns\\ForeverAuras\\PowerAurasMedia\\Auras\\Aura"
 -- no pulse. Stacking tinted copies in additive blend, squashing them and
 -- pulsing made the earlier designs look muddy.
 overlay.Designs = {
-    -- Shadow Trance: a purple petal ring above the character.
-    nightfall = { { art = 11, w = 200, h = 200, x = 0, y = 70, color = { 0.72, 0.35, 1, 1 } } },
+    -- Shadow Trance: runic arcs either side of the character, glowing purple.
+    nightfall = { { art = 1, w = 300, h = 300, x = 0, y = 20, color = { 0.7, 0.3, 1, 1 },
+        blend = "ADD", pulse = true } },
     -- Power Infusion: a pink swirl at the centre.
     powerinfusion = { { art = 95, w = 112, h = 112, x = 0, y = 0, color = { 1, 0.5, 0.9, 1 } } },
-    -- Decimation: a bronze-red ornate ring below the character.
-    decimation = { { art = 23, w = 220, h = 220, x = 0, y = -80, color = { 1, 0.42, 0.16, 1 } } },
+    -- Decimation: clean arcs either side of the character, red-orange.
+    decimation = { { art = 6, w = 300, h = 300, x = 0, y = 20, color = { 1, 0.35, 0.1, 1 } } },
     -- Soul Harvest: a spiky green ring beside the character.
     soulharvest = { { art = 103, w = 128, h = 128, x = 175, y = 15, color = { 0.45, 1, 0.35, 1 } } },
 }
@@ -54,7 +55,8 @@ function overlay.Decorate(frame, key)
         local ok = texture:SetTexture(PA .. layer.art)
         if ok ~= false and texture:GetTexture() then
             loadedAny = true
-            texture:SetBlendMode("BLEND")
+            texture:SetBlendMode(layer.blend or "BLEND")
+            if layer.pulse then frame.wantsPulse = true end
             local c = layer.color
             texture:SetVertexColor(c[1], c[2], c[3], c[4] or 1)
             texture:SetSize(layer.w * scale, layer.h * scale)
@@ -62,6 +64,16 @@ function overlay.Decorate(frame, key)
         else
             texture:Hide()
         end
+    end
+    if frame.wantsPulse then
+        -- A soft glow pulse for designs marked as glowing.
+        local group = frame:CreateAnimationGroup()
+        group:SetLooping("BOUNCE")
+        local fade = group:CreateAnimation("Alpha")
+        fade:SetFromAlpha(0.55)
+        fade:SetToAlpha(1)
+        fade:SetDuration(0.7)
+        group:Play()
     end
     if not loadedAny then
         -- ForeverAuras missing: show the proc's icon where the design would be.

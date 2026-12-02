@@ -28,9 +28,12 @@ overlay.Designs = {
     soulharvest = { { art = 5, w = 250, h = 250, x = 0, y = 20, color = { 0.45, 1, 0.35, 1 } } },
 }
 
+-- The Procs page size slider scales the designs too: 32 px (the default)
+-- is full size, so 20-64 px gives roughly 0.6x to 2x.
 local function Scale()
     local profile = WarlockHudAPI and WarlockHudAPI.GetProfile and WarlockHudAPI.GetProfile()
-    return profile and tonumber(profile.procOverlayScale) or 1
+    local size = profile and tonumber(profile.procSize) or 32
+    return size / 32 * (profile and tonumber(profile.procOverlayScale) or 1)
 end
 
 local function ProcIcon(key)

@@ -254,7 +254,7 @@ function WarlockHudOptionsRows.BuildProcs(context)
     Text(procLayout, "Top-right checks enable or disable each proc. Procs show only while active; drag grips to reorder.",
         20, -50, "GameFontHighlightSmall")
     Text(procLayout, "Icon size", 20, -85, "GameFontNormal")
-    SizeSlider(procLayout, "Proc icon size", "procSize", 20, 64, 20, -110)
+    SizeSlider(procLayout, "Proc size (icons and overlays)", "procSize", 20, 64, 20, -110)
     local trackedFrame = CreateFrame("Frame", nil, procLayout)
     trackedFrame:SetSize(504, 68)
     trackedFrame:SetPoint("TOPLEFT", procLayout, "TOPLEFT", 50, -201)

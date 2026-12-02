@@ -19,12 +19,13 @@ overlay.Designs = {
     -- Shadow Trance: runic arcs either side of the character, glowing purple.
     nightfall = { { art = 1, w = 300, h = 300, x = 0, y = 20, color = { 0.7, 0.3, 1, 1 },
         blend = "ADD", pulse = true } },
-    -- Power Infusion: a pink swirl at the centre.
-    powerinfusion = { { art = 95, w = 112, h = 112, x = 0, y = 0, color = { 1, 0.5, 0.9, 1 } } },
-    -- Decimation: clean arcs either side of the character, red-orange.
-    decimation = { { art = 6, w = 300, h = 300, x = 0, y = 20, color = { 1, 0.35, 0.1, 1 } } },
-    -- Soul Harvest: a spiky green ring beside the character.
-    soulharvest = { { art = 103, w = 128, h = 128, x = 175, y = 15, color = { 0.45, 1, 0.35, 1 } } },
+    -- Power Infusion: claw marks either side, gold, outside the other designs.
+    powerinfusion = { { art = 7, w = 380, h = 380, x = 0, y = 20, color = { 1, 0.85, 0.35, 1 } } },
+    -- Decimation: clean arcs either side of the character, red-orange; sized
+    -- between the others so several procs can show at once.
+    decimation = { { art = 6, w = 340, h = 340, x = 0, y = 20, color = { 1, 0.35, 0.1, 1 } } },
+    -- Soul Harvest: vine arcs either side, green, inside the other designs.
+    soulharvest = { { art = 5, w = 250, h = 250, x = 0, y = 20, color = { 0.45, 1, 0.35, 1 } } },
 }
 
 local function Scale()

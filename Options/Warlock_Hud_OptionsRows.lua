@@ -288,6 +288,6 @@ function WarlockHudOptionsRows.BuildProcs(context)
     context.Check(procLayout, 20, -380, "Show procs as overlays around your character",
         function() return context.Profile().procStyle ~= "icons" end,
         function(value) context.Profile().procStyle = value and "overlay" or "icons" end,
-        "WeakAuras-style designs around your character: Shadow Trance a purple petal ring with scythe arcs above, Power Infusion a pink swirl in the centre, Decimation a bronze-red ring below, Soul Harvest a green burst at the side. Uses ForeverAuras' Power Auras art. Off: the icon row.")
+        "WeakAuras-style designs either side of your character: Shadow Trance glowing purple runes, Decimation red-orange arcs, Soul Harvest green vines, Power Infusion gold claws. Uses ForeverAuras' Power Auras art. Off: the icon row.")
     return procLayout
 end

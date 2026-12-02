@@ -10,7 +10,7 @@ local bar = WarlockHudUtilityBar
 local SPACING = 2
 local CROP = (1 - 1 / 1.3) / 2
 local SHARD_ID = 6265
-local DEMONS = { "Imp", "Voidwalker", "Succubus", "Felhunter", "Felguard" }
+local DEMONS = { "Imp", "Voidwalker", "Succubus", "Incubus", "Felhunter", "Felguard" }
 -- Each entry lists ranks or variants, best first; the first known one is used.
 local BUFF_SPELLS = {
     { "Fel Armor" },

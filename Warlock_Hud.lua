@@ -1046,7 +1046,7 @@ local function FindBestFood()
     end
 end
 
-local DEMON_NAMES = { "Imp", "Voidwalker", "Succubus", "Felhunter", "Felguard" }
+local DEMON_NAMES = { "Imp", "Voidwalker", "Succubus", "Incubus", "Felhunter", "Felguard" }
 
 local function KnownDemons()
     local known = {}

@@ -217,6 +217,9 @@ function WarlockHudProfile.CreateNormalizer(keys)
         p.procSize = math.max(20, math.min(64, tonumber(p.procSize) or 32))
         -- Procs show as overlay art around the character unless set to icons.
         if p.procStyle ~= "icons" then p.procStyle = "overlay" end
+        -- Per-proc overlay graphic (Power Auras number) and colour picks.
+        if type(p.procArt) ~= "table" then p.procArt = {} end
+        if type(p.procArtColor) ~= "table" then p.procArtColor = {} end
         p.procOverlayScale = math.max(0.5, math.min(2, tonumber(p.procOverlayScale) or 1))
         p.utilityBarSize = math.max(16, math.min(64, tonumber(p.utilityBarSize) or 32))
         -- Reagent restocking at vendors: off unless turned on.

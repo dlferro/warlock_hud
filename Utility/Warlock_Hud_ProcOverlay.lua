@@ -36,6 +36,51 @@ local function Scale()
     return size / 32 * (profile and tonumber(profile.procOverlayScale) or 1)
 end
 
+-- Colour choices offered on the Procs page.
+overlay.Colors = {
+    { key = "purple", label = "Purple", rgb = { 0.7, 0.3, 1 } },
+    { key = "redorange", label = "Red-orange", rgb = { 1, 0.35, 0.1 } },
+    { key = "green", label = "Green", rgb = { 0.45, 1, 0.35 } },
+    { key = "gold", label = "Gold", rgb = { 1, 0.85, 0.35 } },
+    { key = "pink", label = "Pink", rgb = { 1, 0.5, 0.9 } },
+    { key = "blue", label = "Blue", rgb = { 0.35, 0.65, 1 } },
+    { key = "white", label = "White", rgb = { 1, 1, 1 } },
+}
+overlay.ArtCount = 145
+overlay.ArtPath = PA
+
+local function ColorByKey(key)
+    for _, color in ipairs(overlay.Colors) do
+        if color.key == key then return color end
+    end
+end
+overlay.ColorByKey = ColorByKey
+
+-- The design to draw: the default, with the player's picks from the Procs
+-- page (graphic number and colour) applied to its main layer.
+function overlay.Layers(key)
+    local layers = overlay.Designs[key]
+    if not layers then return nil end
+    local profile = WarlockHudAPI and WarlockHudAPI.GetProfile and WarlockHudAPI.GetProfile()
+    local art = profile and profile.procArt and tonumber(profile.procArt[key])
+    local colorKey = profile and profile.procArtColor and profile.procArtColor[key]
+    if not art and not colorKey then return layers end
+    local result = {}
+    for index, layer in ipairs(layers) do
+        local copy = {}
+        for field, value in pairs(layer) do copy[field] = value end
+        if index == 1 then
+            if art and art >= 1 and art <= overlay.ArtCount then copy.art = math.floor(art) end
+            local color = ColorByKey(colorKey)
+            if color then
+                copy.color = { color.rgb[1], color.rgb[2], color.rgb[3], 1 }
+            end
+        end
+        result[index] = copy
+    end
+    return result
+end
+
 local function ProcIcon(key)
     for _, proc in ipairs(WarlockHudPlayerEffects and WarlockHudPlayerEffects.Procs or {}) do
         if proc.key == key then
@@ -47,7 +92,7 @@ end
 -- Builds the design on `frame` (a native aura button or a preview frame),
 -- centred on the character. Returns false for an unknown proc.
 function overlay.Decorate(frame, key)
-    local layers = overlay.Designs[key]
+    local layers = overlay.Layers(key)
     if not layers then return false end
     local scale = Scale()
     frame:ClearAllPoints()

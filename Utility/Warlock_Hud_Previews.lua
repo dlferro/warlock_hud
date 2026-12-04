@@ -112,18 +112,19 @@ end
 
 -- Proc overlays: each enabled proc's art around the character, one after
 -- another.
-local function ProcOverlays(profile)
+local function ProcOverlays(profile, onlyKey)
     Stop()
     local frame = CreateFrame("Frame", nil, UIParent)
     frame:SetAllPoints(UIParent)
     frame:SetFrameStrata("HIGH")
     local pieces = {}
     for _, key in ipairs(profile.procOrder or api.ProcKeys or {}) do
-        if profile.enabled[key] ~= false and WarlockHudProcOverlay.Designs[key] then
+        if (onlyKey == nil and profile.enabled[key] ~= false or key == onlyKey)
+            and WarlockHudProcOverlay.Designs[key] then
             local piece = CreateFrame("Frame", nil, frame)
             WarlockHudProcOverlay.Decorate(piece, key)
             -- Sample countdown where the real time-left text goes.
-            local layer = WarlockHudProcOverlay.Designs[key][1]
+            local layer = WarlockHudProcOverlay.Layers(key)[1]
             local scale = (tonumber(profile.procSize) or 32) / 32
             piece.timer = piece:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
             local font = piece.timer:GetFont()
@@ -148,6 +149,13 @@ local function ProcOverlays(profile)
     end)
     active = frame
     return true
+end
+
+-- One proc's overlay, for the graphic picker.
+function preview.ProcOverlay(key)
+    local profile = Profile()
+    if not profile or not WarlockHudProcOverlay then return false end
+    return ProcOverlays(profile, key)
 end
 
 -- Procs: each enabled proc with its pulsing border and countdown.

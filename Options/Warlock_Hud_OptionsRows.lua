@@ -288,6 +288,75 @@ function WarlockHudOptionsRows.BuildProcs(context)
     context.Check(procLayout, 20, -380, "Show procs as overlays around your character",
         function() return context.Profile().procStyle ~= "icons" end,
         function(value) context.Profile().procStyle = value and "overlay" or "icons" end,
-        "WeakAuras-style designs either side of your character: Shadow Trance glowing purple runes, Decimation red-orange arcs, Soul Harvest green vines, Power Infusion gold claws. Uses ForeverAuras' Power Auras art. Off: the icon row.")
+        "WeakAuras-style designs around your character, using ForeverAuras' Power Auras art. Choose each proc's graphic and colour below. Off: the icon row.")
+
+    -- Graphic picker: per proc, a Power Auras graphic number and a colour.
+    local overlay = WarlockHudProcOverlay
+    if overlay then
+        context.Text(procLayout, "Overlay graphics", 20, -412, "GameFontNormal")
+        context.Text(procLayout, "Arrows change the graphic (shift: 10 at a time); Show previews it.",
+            140, -416, "GameFontHighlightSmall")
+        local names = { nightfall = "Shadow Trance", decimation = "Decimation",
+            powerinfusion = "Power Infusion", soulharvest = "Soul Harvest" }
+        local order = { "nightfall", "decimation", "powerinfusion", "soulharvest" }
+        local function Art(key)
+            local p = context.Profile()
+            return tonumber(p.procArt[key]) or overlay.Designs[key][1].art
+        end
+        local function ColorIndex(key)
+            local p = context.Profile()
+            for index, color in ipairs(overlay.Colors) do
+                if color.key == p.procArtColor[key] then return index end
+            end
+        end
+        local function Changed()
+            MarkChanged()
+            if WarlockHudPreview and WarlockHudPreview.Stop then WarlockHudPreview.Stop() end
+        end
+        for index, key in ipairs(order) do
+            local x = 20 + ((index - 1) % 2) * 345
+            local y = -440 - math.floor((index - 1) / 2) * 36
+            context.Text(procLayout, names[key], x, y - 7, "GameFontHighlight")
+            local swatch = procLayout:CreateTexture(nil, "ARTWORK")
+            swatch:SetSize(30, 30)
+            swatch:SetPoint("TOPLEFT", procLayout, "TOPLEFT", x + 100, y)
+            local back = procLayout:CreateTexture(nil, "BACKGROUND")
+            back:SetAllPoints(swatch)
+            back:SetColorTexture(0, 0, 0, 0.8)
+            local number = context.Text(procLayout, "", x + 158, y - 7, "GameFontHighlight")
+            local function Step(delta)
+                local p = context.Profile()
+                local value = Art(key) + delta
+                value = (value - 1) % overlay.ArtCount + 1
+                p.procArt[key] = value
+                Changed()
+            end
+            context.Button(procLayout, "<", x + 134, y - 2, 22, function()
+                Step(IsShiftKeyDown() and -10 or -1)
+            end)
+            context.Button(procLayout, ">", x + 186, y - 2, 22, function()
+                Step(IsShiftKeyDown() and 10 or 1)
+            end)
+            local colorButton = context.Button(procLayout, "", x + 212, y - 2, 74, function()
+                local p = context.Profile()
+                local nextIndex = (ColorIndex(key) or 0) % #overlay.Colors + 1
+                p.procArtColor[key] = overlay.Colors[nextIndex].key
+                Changed()
+            end)
+            context.Button(procLayout, "Show", x + 290, y - 2, 46, function()
+                if WarlockHudPreview and WarlockHudPreview.ProcOverlay then
+                    WarlockHudPreview.ProcOverlay(key)
+                end
+            end)
+            context.refreshers[#context.refreshers + 1] = function()
+                local layer = overlay.Layers(key)[1]
+                swatch:SetTexture(overlay.ArtPath .. layer.art)
+                swatch:SetVertexColor(layer.color[1], layer.color[2], layer.color[3], 1)
+                number:SetText("#" .. layer.art)
+                local colorIndex = ColorIndex(key)
+                colorButton:SetText(colorIndex and overlay.Colors[colorIndex].label or "Default")
+            end
+        end
+    end
     return procLayout
 end

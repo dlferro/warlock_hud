@@ -1191,6 +1191,7 @@ local procLayout = WarlockHudOptionsRows.BuildProcs({
     Button = Button,
     Check = Check,
     Profile = Profile,
+    refreshers = refreshers,
     Text = Text,
     SizeSlider = SizeSlider,
     OrderSection = OrderSection,

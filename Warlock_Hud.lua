@@ -3900,6 +3900,10 @@ SlashCmdList.WARLOCKHUD = function(message)
         WarlockHudExpiryGlow.Debug(message:match("^glowdebug%s+(%S+)"))
         return
     end
+    if message == "procgate" and WarlockHudProcGate then
+        WarlockHudProcGate.Debug()
+        return
+    end
     if message == "shards" then
         ReportShardBags()
         return

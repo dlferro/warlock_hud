@@ -101,4 +101,17 @@ function overlay.Init(button, key)
     icon:SetAlpha(0)
     if button.SetIcon then button:SetIcon(icon) end
     overlay.Decorate(button, key)
+    -- Time left, written by the engine (works in combat), at the top centre
+    -- of the design.
+    local layer = overlay.Designs[key] and overlay.Designs[key][1]
+    if layer and button.SetDurationText then
+        local scale = Scale()
+        local text = button:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        local font, size = text:GetFont()
+        if font then text:SetFont(font, math.max(14, math.floor(18 * scale)), "OUTLINE") end
+        text:SetTextColor(1, 1, 1, 1)
+        text:SetPoint("BOTTOM", button, "CENTER", layer.x * scale,
+            (layer.y + layer.h / 2) * scale + 4)
+        pcall(button.SetDurationText, button, text)
+    end
 end

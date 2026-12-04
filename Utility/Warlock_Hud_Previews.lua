@@ -122,6 +122,15 @@ local function ProcOverlays(profile)
         if profile.enabled[key] ~= false and WarlockHudProcOverlay.Designs[key] then
             local piece = CreateFrame("Frame", nil, frame)
             WarlockHudProcOverlay.Decorate(piece, key)
+            -- Sample countdown where the real time-left text goes.
+            local layer = WarlockHudProcOverlay.Designs[key][1]
+            local scale = (tonumber(profile.procSize) or 32) / 32
+            piece.timer = piece:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+            local font = piece.timer:GetFont()
+            if font then piece.timer:SetFont(font, math.max(14, math.floor(18 * scale)), "OUTLINE") end
+            piece.timer:SetTextColor(1, 1, 1, 1)
+            piece.timer:SetPoint("BOTTOM", piece, "CENTER", layer.x * scale,
+                (layer.y + layer.h / 2) * scale + 4)
             piece:Hide()
             pieces[#pieces + 1] = piece
         end
@@ -130,7 +139,11 @@ local function ProcOverlays(profile)
     local started = GetTime()
     frame:SetScript("OnUpdate", function()
         local index = math.floor((GetTime() - started) / 3) + 1
-        for position, piece in ipairs(pieces) do piece:SetShown(position == index) end
+        local left = 3 - ((GetTime() - started) % 3)
+        for position, piece in ipairs(pieces) do
+            piece:SetShown(position == index)
+            if piece.timer then piece.timer:SetText(string.format("%.1f", left)) end
+        end
         if index > #pieces then Stop() end
     end)
     active = frame

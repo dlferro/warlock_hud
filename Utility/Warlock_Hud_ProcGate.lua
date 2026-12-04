@@ -32,10 +32,9 @@ local function OnCooldown(spellName)
         if duration <= 1.5 then return false, "ready (or GCD)" end
         return start > 0 and start + duration > GetTime(), "times"
     end
-    local active = info.isActive
-    if type(active) == "boolean" and not Secret(active) then
-        return active, "isActive"
-    end
+    -- isActive is also true during the global cooldown, so casting anything
+    -- would hide the proc; with secret times, leave it to the curve, which
+    -- ignores the last 1.6 s.
     return nil, "secret"
 end
 gate.OnCooldown = OnCooldown

@@ -1057,12 +1057,32 @@ local function KnownDemons()
 end
 
 -- The remembered pick when still known, else the first known demon.
--- The demon to summon. forSacrifice: the one summoned only to be
--- sacrificed (remembered separately from the follow-up demon).
-local function ChosenDemon(forSacrifice)
+-- In Forever, sacrificing the Imp gives +15% Shadow damage and the Sayaad
+-- (Succubus or Incubus) +15% Fire damage. Shadow builds sacrifice the Imp
+-- and keep a Sayaad out; Fire builds do the reverse. Destruction-leaning
+-- talents mean a Fire build.
+local function SpecDemon(forSacrifice)
+    local fire = TalentPoints(3) > TalentPoints(1)
+    local wantImp = forSacrifice ~= fire
+    local known = {}
+    for _, name in ipairs(KnownDemons()) do known[name] = true end
+    if wantImp then return known.Imp and "Imp" or nil end
+    return known.Succubus and "Succubus" or known.Incubus and "Incubus" or nil
+end
+
+-- The demon to summon. With Demonic Sacrifice learned, the demon to
+-- sacrifice and the follow-up demon come from the spec unless picked from
+-- the popup for that step. forSacrifice: the demon summoned to sacrifice.
+local function ChosenDemon(forSacrifice, sacrificeBuild)
     local known = KnownDemons()
-    local pick = profile and (forSacrifice and profile.missingBarSacrificeDemon
-        or profile.missingBarDemon)
+    local pick
+    if sacrificeBuild then
+        pick = profile and (forSacrifice and profile.missingBarSacrificeDemon
+            or profile.missingBarFollowDemon) or SpecDemon(forSacrifice)
+        pick = pick or SpecDemon(forSacrifice)
+    else
+        pick = profile and profile.missingBarDemon
+    end
     for _, name in ipairs(known) do
         if name == pick then return name end
     end
@@ -1254,7 +1274,7 @@ local function MissingBarAction(key)
                 label = "Cast Demonic Sacrifice" }
         end
         local forSacrifice = stage == "summon_sacrifice"
-        local name = ChosenDemon(forSacrifice)
+        local name = ChosenDemon(forSacrifice, KnownSpellID(18788) == true)
         return name and { type = "spell", spell = "Summon " .. name,
             label = "Summon " .. name .. (forSacrifice and " to sacrifice" or "")
                 .. " (hover to pick another)" }
@@ -1394,8 +1414,11 @@ function missingBar.MakeDemonPopup(owner)
         choice:SetScript("PostClick", function()
             if profile then
                 -- The pick applies to the step the icon is on.
-                if groupBuffIcons.demonStage == "summon_sacrifice" then
+                local stage = groupBuffIcons.demonStage
+                if stage == "summon_sacrifice" then
                     profile.missingBarSacrificeDemon = name
+                elseif KnownSpellID(18788) == true then
+                    profile.missingBarFollowDemon = name
                 else
                     profile.missingBarDemon = name
                 end

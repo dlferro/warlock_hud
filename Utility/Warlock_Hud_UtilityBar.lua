@@ -75,10 +75,30 @@ function bar.UpdateCooldown(button)
     end
 end
 
--- Bar buttons show tooltips below the bar and popup choices above the popup,
--- so a tooltip never covers the popup menu.
-local function ShowTooltip(button, title, anchorPoint)
-    GameTooltip:SetOwner(button, anchorPoint or "ANCHOR_BOTTOM")
+-- Where the bar sits decides where menus and tooltips go: menus open away
+-- from the nearest top or bottom edge, and tooltips sit beside the bar (or
+-- beside the open menu), on the side with more room, so neither covers the
+-- bar.
+local function BarInUpperHalf()
+    local _, y = anchor and anchor:GetCenter()
+    return y ~= nil and y > UIParent:GetHeight() / 2
+end
+
+local function PlaceTooltip(owner, beside)
+    GameTooltip:SetOwner(owner, "ANCHOR_NONE")
+    GameTooltip:ClearAllPoints()
+    local x = beside:GetCenter()
+    local toLeft = x ~= nil and x > UIParent:GetWidth() * 0.6
+    local vertical = BarInUpperHalf() and "TOP" or "BOTTOM"
+    if toLeft then
+        GameTooltip:SetPoint(vertical .. "RIGHT", beside, vertical .. "LEFT", -8, 0)
+    else
+        GameTooltip:SetPoint(vertical .. "LEFT", beside, vertical .. "RIGHT", 8, 0)
+    end
+end
+
+local function ShowTooltip(button, title, besideFrame)
+    PlaceTooltip(button, besideFrame or anchor or button)
     local action = button.action
     local shown = false
     if action and action.spell and GameTooltip.SetSpellByID and C_Spell
@@ -141,7 +161,7 @@ local function MakePopup(owner, entries, onPick)
         local list = entries()
         for index = #popup.choices + 1, #list do
             local choice = MakeIconButton(popup, true)
-            choice:SetScript("OnEnter", function(self) ShowTooltip(self, self.title or "", "ANCHOR_TOP") end)
+            choice:SetScript("OnEnter", function(self) ShowTooltip(self, self.title or "", popup) end)
             choice:SetScript("OnLeave", function() GameTooltip:Hide() end)
             choice:SetScript("PostClick", function(self)
                 if onPick then onPick(self) end
@@ -204,6 +224,13 @@ local function MakePopup(owner, entries, onPick)
     owner.flyoutBack = back
     owner:HookScript("OnEnter", function()
         if InCombatLockdown() then return end
+        -- Open away from the screen edge the bar is near.
+        popup:ClearAllPoints()
+        if BarInUpperHalf() then
+            popup:SetPoint("TOP", owner, "BOTTOM", 0, -1)
+        else
+            popup:SetPoint("BOTTOM", owner, "TOP", 0, 1)
+        end
         -- Only one popup at a time: entering a button closes the others now.
         for _, other in ipairs(popups) do
             if other ~= popup then other:Hide() end
@@ -267,6 +294,21 @@ local function UpdateShardCount()
 end
 
 local function UpdateArrows(inCombat)
+    local down = not InCombatLockdown() and BarInUpperHalf()
+    for _, key in ipairs({ "demon", "buffs", "stones" }) do
+        local owner = buttons[key]
+        local arrow = owner and owner.flyoutArrow
+        if arrow and not InCombatLockdown() then
+            arrow:ClearAllPoints()
+            if down then
+                arrow:SetPoint("TOP", owner, "BOTTOM", 0, -1)
+                arrow:SetTexCoord(0.625, 0.984375, 0.828125, 0.7421875)
+            else
+                arrow:SetPoint("BOTTOM", owner, "TOP", 0, 1)
+                arrow:SetTexCoord(0.625, 0.984375, 0.7421875, 0.828125)
+            end
+        end
+    end
     for _, key in ipairs({ "demon", "buffs", "stones" }) do
         local arrow = buttons[key] and buttons[key].flyoutArrow
         if arrow then arrow:SetAlpha(inCombat and 0.3 or 1) end
@@ -366,7 +408,7 @@ local function Build()
         UpdateShardCount()
     end)
     shards:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        PlaceTooltip(self, anchor or self)
         GameTooltip:SetText("Soul Shards")
         GameTooltip:AddLine("Click: destroy one shard above your keep count, regular bags first.",
             0.4, 1, 0.4, true)
@@ -403,6 +445,7 @@ local function Build()
     mover:SetScript("OnDragStop", function()
         anchor:StopMovingOrSizing()
         SavePosition()
+        bar.Refresh()
     end)
     mover:Hide()
     local editCheck = 0

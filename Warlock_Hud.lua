@@ -1057,9 +1057,12 @@ local function KnownDemons()
 end
 
 -- The remembered pick when still known, else the first known demon.
-local function ChosenDemon()
+-- The demon to summon. forSacrifice: the one summoned only to be
+-- sacrificed (remembered separately from the follow-up demon).
+local function ChosenDemon(forSacrifice)
     local known = KnownDemons()
-    local pick = profile and profile.missingBarDemon
+    local pick = profile and (forSacrifice and profile.missingBarSacrificeDemon
+        or profile.missingBarDemon)
     for _, name in ipairs(known) do
         if name == pick then return name end
     end
@@ -1245,15 +1248,16 @@ local function MissingBarAction(key)
             label = "Soulstone your friendly target, or yourself", itemID = owned }
     end
     if key == "demon" then
-        -- With Demonic Sacrifice learned and a demon out, sacrifice it.
-        local petOut = UnitExists("pet") and not UnitIsDeadOrGhost("pet")
-        if KnownSpellID(18788) == true and petOut then
+        local stage = groupBuffIcons.demonStage
+        if stage == "sacrifice" then
             return { type = "spell", spell = "Demonic Sacrifice",
                 label = "Cast Demonic Sacrifice" }
         end
-        local name = ChosenDemon()
+        local forSacrifice = stage == "summon_sacrifice"
+        local name = ChosenDemon(forSacrifice)
         return name and { type = "spell", spell = "Summon " .. name,
-            label = "Summon " .. name .. " (hover to pick another)" }
+            label = "Summon " .. name .. (forSacrifice and " to sacrifice" or "")
+                .. " (hover to pick another)" }
     end
     if key == "wellfed" then
         local itemID, name = FindBestFood()
@@ -1388,7 +1392,14 @@ function missingBar.MakeDemonPopup(owner)
             or "Interface\\Icons\\INV_Misc_QuestionMark")
         icon:SetTexCoord(ICON_CROP, 1 - ICON_CROP, ICON_CROP, 1 - ICON_CROP)
         choice:SetScript("PostClick", function()
-            if profile then profile.missingBarDemon = name end
+            if profile then
+                -- The pick applies to the step the icon is on.
+                if groupBuffIcons.demonStage == "summon_sacrifice" then
+                    profile.missingBarSacrificeDemon = name
+                else
+                    profile.missingBarDemon = name
+                end
+            end
             if not InCombatLockdown() then
                 popup:Hide()
                 RefreshMissingBarActions()
@@ -1863,9 +1874,23 @@ local function UpdateDemonology()
     if pet ~= nil then
         -- Missing when there is no demon and no sacrifice buff, or, once
         -- Demonic Sacrifice is learned, whenever no sacrifice buff is up.
+        -- With Demonic Sacrifice learned there are three steps:
+        --   "summon_sacrifice": no sacrifice buff, no demon -> summon one to sacrifice
+        --   "sacrifice": no sacrifice buff, demon out -> sacrifice it
+        --   "summon": sacrifice buff up, no demon -> summon the follow-up demon
+        -- Without the talent: no demon and no sacrifice buff -> summon.
         local sacrificeKnown = KnownSpellID(18788) == true
-        groupBuffIcons.demonMissing = allSacrificesInactive
-            and (pet == false or sacrificeKnown)
+        local sacrificeUp = not allSacrificesInactive and sacrifice
+        local stage
+        if sacrificeKnown then
+            if allSacrificesInactive and pet == false then stage = "summon_sacrifice"
+            elseif allSacrificesInactive and pet == true then stage = "sacrifice"
+            elseif sacrificeUp and pet == false then stage = "summon" end
+        elseif allSacrificesInactive and pet == false then
+            stage = "summon"
+        end
+        groupBuffIcons.demonStage = stage
+        groupBuffIcons.demonMissing = stage ~= nil
     end
     -- The combined bar shows or hides its demon icon without a rebuild.
     if not missingBar.built and (pet == true or sacrifice or allSacrificesInactive)

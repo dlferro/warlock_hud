@@ -341,6 +341,7 @@ function WarlockHudProfile.CreateNormalizer(keys)
         end
         -- Last demon picked from the combined bar's demon popup.
         if type(p.missingBarDemon) ~= "string" then p.missingBarDemon = nil end
+        if type(p.missingBarSacrificeDemon) ~= "string" then p.missingBarSacrificeDemon = nil end
         if type(p.showOutOfCombat) ~= "table" then p.showOutOfCombat = {} end
         -- Unending Breath is optional and its native button is anchored after
         -- the packed buffs, so keep its settings tile at that same right edge.

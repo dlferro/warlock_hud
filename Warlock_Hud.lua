@@ -979,8 +979,11 @@ local function TalentPoints(tab)
     local ok, count = pcall(GetNumTalents, tab)
     if not ok or type(count) ~= "number" then return 0 end
     local total = 0
+    -- With dual spec, read the active talent group; without the group
+    -- argument the client can report the primary spec's ranks.
+    local group = ActiveTalentGroup()
     for index = 1, count do
-        local found, _, _, _, _, rank = pcall(GetTalentInfo, tab, index)
+        local found, _, _, _, _, rank = pcall(GetTalentInfo, tab, index, false, false, group)
         if found and type(rank) == "number" then total = total + rank end
     end
     return total

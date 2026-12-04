@@ -3235,18 +3235,22 @@ local function Build()
                 for _, spellID in ipairs(proc.ids) do includeSpellIDs[spellID] = true end
                 local currentID = C_Spell.GetSpellIDForSpellIdentifier(proc.name)
                 if currentID then includeSpellIDs[currentID] = true end
+                -- Gated procs (Decimation: only while Soul Fire is ready) get
+                -- their own container.
+                local container = WarlockHudProcGate
+                    and WarlockHudProcGate.ContainerFor(proc.key, procAuras) or procAuras
                 if profile.procStyle ~= "icons" and WarlockHudProcOverlay
                     and WarlockHudProcOverlay.Designs[proc.key] then
                     -- Overlay art around the character; the engine still
                     -- decides when the proc shows.
-                    procAuras:AddAuraSlot(proc.key, "HELPFUL", {
+                    container:AddAuraSlot(proc.key, "HELPFUL", {
                         candidateFilters = { includeSpellIDs = includeSpellIDs },
                         initializeFrame = function(button)
                             WarlockHudProcOverlay.Init(button, proc.key)
                         end,
                     })
                 else
-                procAuras:AddAuraGroup(proc.key, "HELPFUL", {
+                container:AddAuraGroup(proc.key, "HELPFUL", {
                     candidateFilters = { includeSpellIDs = includeSpellIDs },
                     maxFrameCount = 1,
                     layout = { groupSpacing = ICON_SPACING },
@@ -3359,6 +3363,7 @@ local function Rebuild()
     consumeState.glows, consumeState.slots = {}, nil
     consumeState.holders = nil
     if WarlockHudExpiryGlow then WarlockHudExpiryGlow.Reset() end
+    if WarlockHudProcGate then WarlockHudProcGate.Reset() end
     missingBar.testUntil, missingBar.testToken = nil, nil
     missingBar.buttons, missingBar.pendingLayout = {}, false
     wellFedSlotCreated = false

@@ -110,8 +110,8 @@ function overlay.Init(button, key)
         local font, size = text:GetFont()
         if font then text:SetFont(font, math.max(14, math.floor(18 * scale)), "OUTLINE") end
         text:SetTextColor(1, 1, 1, 1)
-        text:SetPoint("BOTTOM", button, "CENTER", layer.x * scale,
-            (layer.y + layer.h / 2) * scale + 4)
+        text:SetPoint("TOP", button, "CENTER", layer.x * scale,
+            (layer.y + layer.h / 2 - layer.h * 0.12) * scale)
         pcall(button.SetDurationText, button, text)
     end
 end

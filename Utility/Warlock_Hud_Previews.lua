@@ -129,8 +129,8 @@ local function ProcOverlays(profile)
             local font = piece.timer:GetFont()
             if font then piece.timer:SetFont(font, math.max(14, math.floor(18 * scale)), "OUTLINE") end
             piece.timer:SetTextColor(1, 1, 1, 1)
-            piece.timer:SetPoint("BOTTOM", piece, "CENTER", layer.x * scale,
-                (layer.y + layer.h / 2) * scale + 4)
+            piece.timer:SetPoint("TOP", piece, "CENTER", layer.x * scale,
+                (layer.y + layer.h / 2 - layer.h * 0.12) * scale)
             piece:Hide()
             pieces[#pieces + 1] = piece
         end

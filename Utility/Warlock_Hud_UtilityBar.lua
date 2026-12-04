@@ -191,9 +191,17 @@ local function MakePopup(owner, entries, onPick)
     local arrow = owner:CreateTexture(nil, "OVERLAY", nil, 7)
     arrow:SetTexture("Interface\\Buttons\\ActionBarFlyoutButton")
     arrow:SetTexCoord(0.625, 0.984375, 0.7421875, 0.828125)
-    arrow:SetSize(14, 6)
-    arrow:SetPoint("TOP", owner, "TOP", 0, 2)
+    -- Larger, brighter and on a dark tab just above the button, so it reads
+    -- against any icon.
+    arrow:SetSize(20, 9)
+    arrow:SetVertexColor(1, 0.92, 0.35, 1)
+    arrow:SetPoint("BOTTOM", owner, "TOP", 0, 1)
+    local back = owner:CreateTexture(nil, "OVERLAY", nil, 6)
+    back:SetColorTexture(0, 0, 0, 0.85)
+    back:SetSize(24, 11)
+    back:SetPoint("CENTER", arrow, "CENTER")
     owner.flyoutArrow = arrow
+    owner.flyoutBack = back
     owner:HookScript("OnEnter", function()
         if InCombatLockdown() then return end
         -- Only one popup at a time: entering a button closes the others now.
@@ -262,6 +270,8 @@ local function UpdateArrows(inCombat)
     for _, key in ipairs({ "demon", "buffs", "stones" }) do
         local arrow = buttons[key] and buttons[key].flyoutArrow
         if arrow then arrow:SetAlpha(inCombat and 0.3 or 1) end
+        local back = buttons[key] and buttons[key].flyoutBack
+        if back then back:SetAlpha(inCombat and 0.3 or 1) end
     end
 end
 

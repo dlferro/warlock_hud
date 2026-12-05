@@ -974,7 +974,19 @@ local function HighestKnownSpell(names)
 end
 
 -- Talent points by tree (1 Affliction, 2 Demonology, 3 Destruction).
+-- Points spent from the tab header (both return layouts the client has used).
+local function TabInfoPoints(tab, group)
+    if not GetTalentTabInfo then return 0 end
+    local results = { pcall(GetTalentTabInfo, tab, false, false, group) }
+    if not results[1] then return 0 end
+    local points = type(results[2]) == "string" and results[4] or results[6]
+    if type(points) ~= "number" or (issecretvalue and issecretvalue(points)) then return 0 end
+    return points
+end
+
 local function TreePoints(tab, group)
+    local fromTab = TabInfoPoints(tab, group)
+    if fromTab > 0 then return fromTab end
     if not GetNumTalents or not GetTalentInfo then return 0 end
     local ok, count = pcall(GetNumTalents, tab)
     if not ok or type(count) ~= "number" then return 0 end
@@ -986,6 +998,27 @@ local function TreePoints(tab, group)
     return total
 end
 
+-- When the client reports no talent points at all, count learned spells
+-- that only come from each tree's talents (every rank listed).
+local TREE_SIGNATURES = {
+    [1] = { 18265, 18223, 18288, 18220, 18094, 18095, 18271, 18272, 18273, 18274, 18275,
+        17810, 17811, 17812, 17813, 17814, 17783, 17784, 17785, 17786, 17787,
+        18174, 18175, 18176, 18177, 18178, 18827, 18829, 18213, 18372 },
+    [2] = { 18708, 19028, 18788, 30146, 18697, 18698, 18699, 18700, 18701,
+        18744, 18745, 18746, 18747, 18748, 18709, 18710, 18769, 18770, 18771, 18772, 18773 },
+    [3] = { 17877, 17962, 1293817, 17959, 17954, 17955, 17956, 17957, 17958,
+        18130, 18131, 18132, 18133, 18134, 18096, 18073, 17788, 17789, 17790, 17791, 17792,
+        17793, 17796, 17801, 17802, 17803, 17778, 17779, 17780, 17781, 17782,
+        18119, 18120, 18121, 18122, 18123, 17917, 17918, 18135, 18136 },
+}
+local function SignatureCount(tab)
+    local count = 0
+    for _, spellID in ipairs(TREE_SIGNATURES[tab] or {}) do
+        if KnownSpellID(spellID) == true then count = count + 1 end
+    end
+    return count
+end
+
 -- With dual spec, read the active talent group; without the group
 -- argument the client can report the primary spec's ranks. If the client
 -- reports nothing at all for the group, fall back to the plain call.
@@ -994,7 +1027,8 @@ local function TalentPoints(tab)
     if group and TreePoints(1, group) + TreePoints(2, group) + TreePoints(3, group) > 0 then
         return TreePoints(tab, group)
     end
-    return TreePoints(tab)
+    if TreePoints(1) + TreePoints(2) + TreePoints(3) > 0 then return TreePoints(tab) end
+    return SignatureCount(tab)
 end
 
 -- Destruction uses Firestone (Fire damage and crit). Affliction uses
@@ -1033,6 +1067,18 @@ function WarlockHudStoneDebug()
         local g = group ~= "none" and group or nil
         Say(string.format("group %s: Affliction %d, Demonology %d, Destruction %d",
             tostring(group), TreePoints(1, g), TreePoints(2, g), TreePoints(3, g)))
+    end
+    Say(string.format("tab headers: Affliction %d, Demonology %d, Destruction %d",
+        TabInfoPoints(1, ActiveTalentGroup()), TabInfoPoints(2, ActiveTalentGroup()),
+        TabInfoPoints(3, ActiveTalentGroup())))
+    Say(string.format("talent spells known: Affliction %d, Demonology %d, Destruction %d",
+        SignatureCount(1), SignatureCount(2), SignatureCount(3)))
+    if GetNumTalents then
+        local ok, count = pcall(GetNumTalents, 3)
+        local info = { pcall(GetTalentInfo or function() end, 3, 1, false, false, ActiveTalentGroup()) }
+        local shown = {}
+        for index = 2, math.min(#info, 9) do shown[#shown + 1] = tostring(info[index]) end
+        Say("GetNumTalents(3)=" .. tostring(ok and count) .. ", GetTalentInfo(3,1)=" .. table.concat(shown, ", "))
     end
     Say(string.format("used: Affliction %d, Destruction %d",
         TalentPoints(1), TalentPoints(3)))

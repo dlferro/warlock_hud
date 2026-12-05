@@ -998,6 +998,65 @@ local function TreePoints(tab, group)
     return total
 end
 
+-- Forever keeps talents in a C_Traits tree (the warlock tree is 1116);
+-- the classic tab APIs report 0. These are the tree's node IDs per tab
+-- (Affliction, Demonology, Destruction), as Talents Forever lists them.
+local TRAIT_TREE = 1116
+local TRAIT_NODES = {
+    { 105921, 105925, 105924, 105923, 105922, 105920, 105919, 105918, 105916, 105917,
+      110876, 105914, 105913, 105912, 105911, 105910, 105909 },
+    { 105905, 105908, 105907, 105906, 105902, 105904, 105903, 105899, 105901, 105900,
+      105898, 105897, 105895, 105896, 105894, 105892, 105893, 105891, 105890 },
+    { 105881, 105889, 105888, 105885, 105887, 105886, 105883, 105884, 105882, 105879,
+      105880, 105878, 105876, 105877, 105875, 105874 },
+}
+local traitCache = { at = -1 }
+
+local function TraitConfig()
+    if not C_Traits or not C_Traits.GetNodeInfo then return nil end
+    local function Holds(cfg)
+        if type(cfg) ~= "number" or cfg <= 0 or not C_Traits.GetConfigInfo then return false end
+        local ok, info = pcall(C_Traits.GetConfigInfo, cfg)
+        if not ok or type(info) ~= "table" then return false end
+        for _, tree in ipairs(info.treeIDs or {}) do
+            if tree == TRAIT_TREE then return true end
+        end
+        return false
+    end
+    if C_ClassTalents and C_ClassTalents.GetActiveConfigID then
+        local ok, cfg = pcall(C_ClassTalents.GetActiveConfigID)
+        if ok and Holds(cfg) then return cfg end
+    end
+    if C_Traits.GetConfigIDByTreeID then
+        local ok, cfg = pcall(C_Traits.GetConfigIDByTreeID, TRAIT_TREE)
+        if ok and Holds(cfg) then return cfg end
+    end
+end
+
+-- Ranks bought per tab from the trait tree, or nil when unavailable.
+local function TraitPoints()
+    if GetTime() - traitCache.at < 0.25 then return traitCache.points end
+    traitCache.at = GetTime()
+    traitCache.points = nil
+    local cfg = TraitConfig()
+    if not cfg then return nil end
+    local points, total = { 0, 0, 0 }, 0
+    for tab, nodes in ipairs(TRAIT_NODES) do
+        for _, nodeID in ipairs(nodes) do
+            local ok, node = pcall(C_Traits.GetNodeInfo, cfg, nodeID)
+            if ok and type(node) == "table" then
+                local rank = node.activeRank or node.ranksPurchased or node.currentRank or 0
+                if type(rank) == "number" and not (issecretvalue and issecretvalue(rank)) then
+                    points[tab] = points[tab] + rank
+                    total = total + rank
+                end
+            end
+        end
+    end
+    if total > 0 then traitCache.points = points end
+    return traitCache.points
+end
+
 -- When the client reports no talent points at all, count learned spells
 -- that only come from each tree's talents (every rank listed).
 local TREE_SIGNATURES = {
@@ -1023,6 +1082,8 @@ end
 -- argument the client can report the primary spec's ranks. If the client
 -- reports nothing at all for the group, fall back to the plain call.
 local function TalentPoints(tab)
+    local traits = TraitPoints()
+    if traits then return traits[tab] end
     local group = ActiveTalentGroup()
     if group and TreePoints(1, group) + TreePoints(2, group) + TreePoints(3, group) > 0 then
         return TreePoints(tab, group)
@@ -1071,6 +1132,10 @@ function WarlockHudStoneDebug()
     Say(string.format("tab headers: Affliction %d, Demonology %d, Destruction %d",
         TabInfoPoints(1, ActiveTalentGroup()), TabInfoPoints(2, ActiveTalentGroup()),
         TabInfoPoints(3, ActiveTalentGroup())))
+    local traits = TraitPoints()
+    Say("trait tree (config " .. tostring(TraitConfig()) .. "): " .. (traits
+        and string.format("Affliction %d, Demonology %d, Destruction %d", traits[1], traits[2], traits[3])
+        or "unavailable"))
     Say(string.format("talent spells known: Affliction %d, Demonology %d, Destruction %d",
         SignatureCount(1), SignatureCount(2), SignatureCount(3)))
     if GetNumTalents then

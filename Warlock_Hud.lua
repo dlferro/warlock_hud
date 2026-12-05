@@ -974,19 +974,27 @@ local function HighestKnownSpell(names)
 end
 
 -- Talent points by tree (1 Affliction, 2 Demonology, 3 Destruction).
-local function TalentPoints(tab)
+local function TreePoints(tab, group)
     if not GetNumTalents or not GetTalentInfo then return 0 end
     local ok, count = pcall(GetNumTalents, tab)
     if not ok or type(count) ~= "number" then return 0 end
     local total = 0
-    -- With dual spec, read the active talent group; without the group
-    -- argument the client can report the primary spec's ranks.
-    local group = ActiveTalentGroup()
     for index = 1, count do
         local found, _, _, _, _, rank = pcall(GetTalentInfo, tab, index, false, false, group)
         if found and type(rank) == "number" then total = total + rank end
     end
     return total
+end
+
+-- With dual spec, read the active talent group; without the group
+-- argument the client can report the primary spec's ranks. If the client
+-- reports nothing at all for the group, fall back to the plain call.
+local function TalentPoints(tab)
+    local group = ActiveTalentGroup()
+    if group and TreePoints(1, group) + TreePoints(2, group) + TreePoints(3, group) > 0 then
+        return TreePoints(tab, group)
+    end
+    return TreePoints(tab)
 end
 
 -- Destruction uses Firestone (Fire damage and crit). Affliction uses
@@ -1002,6 +1010,35 @@ local function PreferredStone()
         return other
     end
     return preferred
+end
+
+-- /whud stone: why the bar picks the stone it does.
+function WarlockHudStoneDebug()
+    local function Say(text) print("|cff9482c9Warlock HUD stone:|r " .. text) end
+    local parts = {}
+    if C_SpecializationInfo and C_SpecializationInfo.GetActiveSpecGroup then
+        local ok, value = pcall(C_SpecializationInfo.GetActiveSpecGroup)
+        parts[#parts + 1] = "C_SpecializationInfo=" .. tostring(ok and value)
+    end
+    if GetActiveTalentGroup then
+        local ok, value = pcall(GetActiveTalentGroup)
+        parts[#parts + 1] = "GetActiveTalentGroup=" .. tostring(ok and value)
+    end
+    if GetNumTalentGroups then
+        local ok, value = pcall(GetNumTalentGroups)
+        parts[#parts + 1] = "groups=" .. tostring(ok and value)
+    end
+    Say("active group " .. tostring(ActiveTalentGroup()) .. " (" .. table.concat(parts, ", ") .. ")")
+    for _, group in ipairs({ "none", 1, 2 }) do
+        local g = group ~= "none" and group or nil
+        Say(string.format("group %s: Affliction %d, Demonology %d, Destruction %d",
+            tostring(group), TreePoints(1, g), TreePoints(2, g), TreePoints(3, g)))
+    end
+    Say(string.format("used: Affliction %d, Destruction %d",
+        TalentPoints(1), TalentPoints(3)))
+    Say("known: Firestone " .. tostring(HighestKnownSpell(STONE_CREATE_SPELLS.firestone))
+        .. ", Spellstone " .. tostring(HighestKnownSpell(STONE_CREATE_SPELLS.spellstone)))
+    Say("picks: " .. tostring(PreferredStone()))
 end
 
 local function FindBagItem(pattern)
@@ -3901,6 +3938,10 @@ SlashCmdList.WARLOCKHUD = function(message)
     end
     if message:match("^glowdebug") and WarlockHudExpiryGlow then
         WarlockHudExpiryGlow.Debug(message:match("^glowdebug%s+(%S+)"))
+        return
+    end
+    if message == "stone" then
+        WarlockHudStoneDebug()
         return
     end
     if message == "procgate" and WarlockHudProcGate then

@@ -2031,6 +2031,19 @@ local function ReadSoulLink()
     return false
 end
 
+-- The current pet's demon type, or nil when it cannot be read. Succubus
+-- and Incubus are the same demon (Sayaad) for Demonic Sacrifice.
+local function PetDemonName()
+    if not UnitCreatureFamily then return nil end
+    local ok, family = pcall(UnitCreatureFamily, "pet")
+    if not ok or type(family) ~= "string" or (issecretvalue and issecretvalue(family)) then
+        return nil
+    end
+    if family == "Incubus" or family == "Sayaad" then return "Succubus" end
+    return family
+end
+missingBar.PetDemonName = PetDemonName
+
 local function UpdateDemonology()
     if not profile then return end
     local pet = DemonPresence()
@@ -2065,7 +2078,17 @@ local function UpdateDemonology()
         local stage
         if sacrificeKnown then
             if allSacrificesInactive and pet == false then stage = "summon_sacrifice"
-            elseif allSacrificesInactive and pet == true then stage = "sacrifice"
+            elseif allSacrificesInactive and pet == true then
+                -- The demon out may be the follow-up demon, not the one
+                -- to sacrifice: summon the sacrifice demon first then.
+                local current = PetDemonName()
+                local wanted = ChosenDemon(true, true)
+                if wanted == "Incubus" then wanted = "Succubus" end
+                if current and wanted and current ~= wanted then
+                    stage = "summon_sacrifice"
+                else
+                    stage = "sacrifice"
+                end
             elseif sacrificeUp and pet == false then stage = "summon" end
         elseif allSacrificesInactive and pet == false then
             stage = "summon"

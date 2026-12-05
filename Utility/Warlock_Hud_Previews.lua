@@ -156,6 +156,7 @@ local function ProcOverlays(profile, onlyKey)
         frame:SetScript("OnUpdate", function()
             local elapsed = GetTime() - started
             if piece.timer then piece.timer:SetText(string.format("%.1f", 10 - (elapsed % 10))) end
+            if piece.drainBar then piece.drainBar:SetValue((elapsed % 10) / 10) end
             if elapsed > HOLD_SECONDS then Stop() end
         end)
         active = frame
@@ -167,6 +168,7 @@ local function ProcOverlays(profile, onlyKey)
         for position, piece in ipairs(pieces) do
             piece:SetShown(position == index)
             if piece.timer then piece.timer:SetText(string.format("%.1f", left)) end
+            if piece.drainBar then piece.drainBar:SetValue(1 - left / 3) end
         end
         if index > #pieces then Stop() end
     end)

@@ -289,13 +289,17 @@ function WarlockHudOptionsRows.BuildProcs(context)
         function() return context.Profile().procStyle ~= "icons" end,
         function(value) context.Profile().procStyle = value and "overlay" or "icons" end,
         "WeakAuras-style designs around your character, using ForeverAuras' Power Auras art. Choose each proc's graphic and colour below. Off: the icon row.")
+    context.Check(procLayout, 20, -406, "Graphic drains from the top as the proc runs out",
+        function() return context.Profile().procArtTimer ~= false end,
+        function(value) context.Profile().procArtTimer = value and true or false end,
+        "Uses each overlay graphic as a timer: full when the proc starts, gone when it ends.")
 
     -- Graphic picker: per proc, a Power Auras graphic number and a colour.
     local overlay = WarlockHudProcOverlay
     if overlay then
-        context.Text(procLayout, "Overlay graphics", 20, -412, "GameFontNormal")
+        context.Text(procLayout, "Overlay graphics", 20, -440, "GameFontNormal")
         context.Text(procLayout, "Arrows change the graphic (shift: 10); sliders move it; Show toggles a live preview.",
-            140, -416, "GameFontHighlightSmall")
+            140, -444, "GameFontHighlightSmall")
         local names = { nightfall = "Shadow Trance", decimation = "Decimation",
             powerinfusion = "Power Infusion", soulharvest = "Soul Harvest" }
         local order = { "nightfall", "decimation", "powerinfusion", "soulharvest" }
@@ -319,7 +323,7 @@ function WarlockHudOptionsRows.BuildProcs(context)
         end
         for index, key in ipairs(order) do
             local x = 20 + ((index - 1) % 2) * 345
-            local y = -440 - math.floor((index - 1) / 2) * 84
+            local y = -468 - math.floor((index - 1) / 2) * 84
             context.Text(procLayout, names[key], x, y - 7, "GameFontHighlight")
             local swatch = procLayout:CreateTexture(nil, "ARTWORK")
             swatch:SetSize(30, 30)

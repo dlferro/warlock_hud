@@ -94,6 +94,37 @@ local function ProcIcon(key)
     end
 end
 
+-- Visual timer: the art drains away from the top as the proc runs out. A
+-- vertical status bar, filling downward, covers the design; a mask shows
+-- the art only below the fill. On a native proc button the engine drives
+-- the bar (SetDurationBar works in combat, like the DoT refresh pulse);
+-- previews set its value themselves.
+local function AddDrain(frame, layers, scale, textures)
+    if #textures == 0 or not frame.CreateMaskTexture then return end
+    local first = layers[1]
+    local box = 0
+    for _, layer in ipairs(layers) do box = math.max(box, layer.w, layer.h) end
+    box = box * scale
+    local bar = CreateFrame("StatusBar", nil, frame)
+    bar:SetSize(box, box)
+    bar:SetPoint("CENTER", frame, "CENTER", first.x * scale, first.y * scale)
+    bar:SetOrientation("VERTICAL")
+    bar:SetReverseFill(true)
+    bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+    bar:SetStatusBarColor(1, 1, 1, 0)
+    bar:SetMinMaxValues(0, 1)
+    bar:SetValue(0)
+    local fill = bar:GetStatusBarTexture()
+    if not fill then bar:Hide() return end
+    local mask = frame:CreateMaskTexture()
+    mask:SetTexture("Interface\\AddOns\\Warlock_Hud\\Textures\\MaskWhite",
+        "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    mask:SetPoint("TOPLEFT", fill, "BOTTOMLEFT", -box, 0)
+    mask:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", box, -box)
+    for _, texture in ipairs(textures) do texture:AddMaskTexture(mask) end
+    frame.drainBar = bar
+end
+
 -- Builds the design on `frame` (a native aura button or a preview frame),
 -- centred on the character. Returns false for an unknown proc.
 function overlay.Decorate(frame, key)
@@ -104,6 +135,7 @@ function overlay.Decorate(frame, key)
     frame:SetSize(1, 1)
     frame:SetPoint("CENTER", UIParent, "CENTER", 0, -20 * scale)
     local loadedAny = false
+    local textures = {}
     for _, layer in ipairs(layers) do
         local texture = frame:CreateTexture(nil, "ARTWORK")
         local ok = texture:SetTexture(PA .. layer.art)
@@ -115,6 +147,7 @@ function overlay.Decorate(frame, key)
             texture:SetVertexColor(c[1], c[2], c[3], c[4] or 1)
             texture:SetSize(layer.w * scale, layer.h * scale)
             texture:SetPoint("CENTER", frame, "CENTER", layer.x * scale, layer.y * scale)
+            textures[#textures + 1] = texture
         else
             texture:Hide()
         end
@@ -128,6 +161,10 @@ function overlay.Decorate(frame, key)
         fade:SetToAlpha(1)
         fade:SetDuration(0.7)
         group:Play()
+    end
+    local profile = WarlockHudAPI and WarlockHudAPI.GetProfile and WarlockHudAPI.GetProfile()
+    if loadedAny and not (profile and profile.procArtTimer == false) then
+        AddDrain(frame, layers, scale, textures)
     end
     if not loadedAny then
         -- ForeverAuras missing: show the proc's icon where the design would be.
@@ -151,6 +188,10 @@ function overlay.Init(button, key)
     icon:SetAlpha(0)
     if button.SetIcon then button:SetIcon(icon) end
     overlay.Decorate(button, key)
+    if button.drainBar and button.SetDurationBar
+        and not pcall(button.SetDurationBar, button, button.drainBar) then
+        button.drainBar:SetValue(0)
+    end
     -- Time left, written by the engine (works in combat), at the top centre
     -- of the design.
     local layers = overlay.Layers(key)

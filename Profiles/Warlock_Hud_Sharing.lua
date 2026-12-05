@@ -17,7 +17,7 @@ local sections = {
         consumesEnabled="boolean", combinedMissingBar="boolean",
         missingBarDemon="string", missingBarSacrificeDemon="string", missingBarFollowDemon="string", missingBarScope="stringmap",
         utilityBarEnabled="boolean", utilityBarOrder="list", utilityBarSize="number",
-        procStyle="string", procOverlayScale="number", procArtColor="stringmap",
+        procStyle="string", procOverlayScale="number", procArtColor="stringmap", procArtTimer="boolean",
         restockEnabled="boolean", restockGoldCap="number",
         fontFace="string", multiTargetFontFace="string",
         fontIconSize="number", fontTimerSize="number",

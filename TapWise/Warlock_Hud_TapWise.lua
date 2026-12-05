@@ -650,6 +650,19 @@ function tapwise.Debug()
         Probe("tPct", UnitHealthPercent, "target", true,
             CurveConstants and CurveConstants.ScaleTo100),
     }, " ")
+    -- Pet mana: can a low-mana demon be detected in combat?
+    local petCurve
+    if CurvesAvailable() then petCurve = Curve(0.3, 1, 0) end
+    out[#out + 1] = table.concat({
+        Probe("pet", UnitExists, "pet"),
+        Probe("petMana", UnitPower, "pet", 0), Probe("petManaMax", UnitPowerMax, "pet", 0),
+        Probe("petPctRaw", UnitPowerPercent, "pet", 0, false,
+            CurveConstants and CurveConstants.ScaleTo100),
+        petCurve and Probe("petBelow30Curve", UnitPowerPercent, "pet", 0, false, petCurve)
+            or "petBelow30Curve=missing",
+        Probe("threat", UnitThreatSituation, "player"),
+        Probe("speed", GetUnitSpeed, "player"),
+    }, " ")
     out[#out + 1] = "tapHealth=" .. tostring(lifeTapHealth) .. " tapMana=" .. tostring(lifeTapMana)
         .. " moving=" .. tostring(Moving())
     return out

@@ -137,7 +137,7 @@ function WarlockHudShards.StyleCount(fontString, owner, profile)
     local path = WarlockHudFonts and WarlockHudFonts.Path(profile) or STANDARD_TEXT_FONT
     local ok, applied = pcall(fontString.SetFont, fontString, path, size, "OUTLINE")
     if not ok or applied == false then
-        fontString:SetFont(STANDARD_TEXT_FONT or "Fonts\FRIZQT__.TTF", size, "OUTLINE")
+        fontString:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", size, "OUTLINE")
     end
     fontString:ClearAllPoints()
     fontString:SetPoint("BOTTOM", owner, "BOTTOM", 0, 2)

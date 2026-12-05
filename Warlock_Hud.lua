@@ -4,6 +4,7 @@ local SPELLS = WarlockHudEffects.Spells
 local ICON_SIZE = 48
 local ICON_HEIGHT = 30
 local COOLDOWN_ICON_SIZE = 24
+local COOLDOWN_ICON_HEIGHT = 24
 local BUFF_ICON_SIZE = 24
 local consumeState = { size = 24, keys = {
     "wellfed", "flask", "spelldamage", "shadow", "fire", "wizardoil", "weaponoil",
@@ -267,6 +268,7 @@ local function InitializeProfiles()
     ICON_SIZE = profile.mainSize
     ICON_HEIGHT = math.min(ICON_SIZE, profile.mainHeight or ICON_SIZE)
     COOLDOWN_ICON_SIZE = profile.cooldownSize
+    COOLDOWN_ICON_HEIGHT = math.min(COOLDOWN_ICON_SIZE, profile.cooldownHeight or COOLDOWN_ICON_SIZE)
     BUFF_ICON_SIZE = profile.buffSize
     consumeState.size = profile.consumeSize
     PROC_ICON_SIZE = profile.procSize
@@ -443,7 +445,7 @@ local function RowPlacement(key, mainOrder, utilityOrder)
     if x then return rowFrames.hudAnchor, x, ICON_SIZE, true, ICON_HEIGHT end
     x = Position(utilityOrder, key, COOLDOWN_ICON_SIZE)
     if x then
-        return rowFrames.cooldownAnchor, x, COOLDOWN_ICON_SIZE, false, COOLDOWN_ICON_SIZE
+        return rowFrames.cooldownAnchor, x, COOLDOWN_ICON_SIZE, false, COOLDOWN_ICON_HEIGHT
     end
 end
 
@@ -2600,15 +2602,23 @@ end
 local function BuildCooldownAnchor(saved, cooldownOrder)
     -- Size the Edit Mode mover to the saved layout, even if no Utility spells
     -- are currently available to render.
+    -- Width of the Utility icons actually shown, for the cast bar.
+    rowFrames.visibleUtilityWidth = #cooldownOrder * COOLDOWN_ICON_SIZE
+        + math.max(0, #cooldownOrder - 1) * ICON_SPACING
     cooldownOrder = type(saved.cooldownOrder) == "table"
         and saved.cooldownOrder or cooldownOrder
     local cooldownWidth = math.max(1, #cooldownOrder * COOLDOWN_ICON_SIZE
         + math.max(0, #cooldownOrder - 1) * ICON_SPACING)
     rowFrames.cooldownAnchor = CreateFrame("Frame", nil, WarlockHudRowVisibility.masks.utility)
-    rowFrames.cooldownAnchor:SetSize(cooldownWidth, COOLDOWN_ICON_SIZE)
+    rowFrames.cooldownAnchor:SetSize(cooldownWidth, COOLDOWN_ICON_HEIGHT)
     rowFrames.cooldownAnchor:SetMovable(true)
     rowFrames.cooldownAnchor:SetClampedToScreen(true)
-    if type(saved) == "table" and type(saved.cooldownX) == "number"
+    -- One HUD block: the Utility row hangs right under Target DoTs and moves
+    -- with it. The saved Utility position is kept for when it is unlinked.
+    local linked = type(saved) ~= "table" or saved.hudBlockLinked ~= false
+    if linked then
+        rowFrames.cooldownAnchor:SetPoint("TOP", rowFrames.hudAnchor, "BOTTOM", 0, -1)
+    elseif type(saved) == "table" and type(saved.cooldownX) == "number"
         and type(saved.cooldownY) == "number" then
         rowFrames.cooldownAnchor:SetPoint("CENTER", UIParent, "BOTTOMLEFT",
             saved.cooldownX * UIParent:GetWidth(), saved.cooldownY * UIParent:GetHeight())
@@ -2625,13 +2635,24 @@ local function BuildCooldownAnchor(saved, cooldownOrder)
     cooldownShade:SetColorTexture(0, 0.65, 0.85, 0.25)
     local cooldownLabel = rowFrames.cooldownMover:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     cooldownLabel:SetPoint("BOTTOM", rowFrames.cooldownMover, "TOP", 0, 5)
-    cooldownLabel:SetText("Warlock HUD Cooldowns")
+    cooldownLabel:SetText(linked and "" or "Warlock HUD Cooldowns")
     rowFrames.cooldownMover:SetScript("OnDragStart", function()
+        if linked then
+            -- Dragging any part of the block moves the whole block.
+            local start = rowFrames.editMover and rowFrames.editMover:GetScript("OnDragStart")
+            if start then start(rowFrames.editMover) end
+            return
+        end
         if not InCombatLockdown() then
             rowFrames.cooldownAnchor:StartMoving()
         end
     end)
     rowFrames.cooldownMover:SetScript("OnDragStop", function()
+        if linked then
+            local stop = rowFrames.editMover and rowFrames.editMover:GetScript("OnDragStop")
+            if stop then stop(rowFrames.editMover) end
+            return
+        end
         rowFrames.cooldownAnchor:StopMovingOrSizing()
         local centerX, centerY = rowFrames.cooldownAnchor:GetCenter()
         if centerX and centerY then
@@ -3542,7 +3563,7 @@ local function Build()
     consumeAuras:SetPoint("LEFT", consumeState.anchor, "LEFT")
     petAuras:SetSize(math.max(1, #buffOrder * BUFF_ICON_SIZE), BUFF_ICON_SIZE)
     petAuras:SetPoint("CENTER", rowFrames.buffAnchor, "CENTER")
-    utilityAuras:SetSize(cooldownWidth, COOLDOWN_ICON_SIZE)
+    utilityAuras:SetSize(cooldownWidth, rowFrames.cooldownAnchor:GetHeight())
     utilityAuras:SetPoint("CENTER", rowFrames.cooldownAnchor, "CENTER")
     -- Native aura groups resize this container to the active proc count.
     -- Its center stays on the user's saved proc anchor.
@@ -4236,6 +4257,7 @@ WarlockHudAPI = {
             root = hudRoot,
             main = rowFrames.hudAnchor,
             mainWidth = rowFrames.visibleMainWidth,
+            utilityWidth = rowFrames.visibleUtilityWidth,
             utility = rowFrames.cooldownAnchor,
             buffs = rowFrames.buffAnchor,
             consumes = consumeState.anchor,

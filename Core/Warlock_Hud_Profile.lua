@@ -271,14 +271,34 @@ function WarlockHudProfile.CreateNormalizer(keys)
         -- Target DoTs icons are wide and short to save room: mainSize is the
         -- width and mainHeight the height (never taller than wide).
         p.mainHeight = math.max(12, math.min(p.mainSize,
-            tonumber(p.mainHeight) or math.floor(p.mainSize * 0.625 + 0.5)))
+            tonumber(p.mainHeight) or math.floor(p.mainSize * 0.75 + 0.5)))
         -- Mana and cast bars that sit on the Target DoTs row.
         p.manaBarEnabled = p.manaBarEnabled ~= false
         p.manaBarText = p.manaBarText ~= false
-        p.manaBarHeight = math.max(6, math.min(30, tonumber(p.manaBarHeight) or 12))
+        p.manaBarHeight = math.max(6, math.min(30, tonumber(p.manaBarHeight) or 9))
         p.castBarEnabled = p.castBarEnabled ~= false
         p.castBarLatency = p.castBarLatency ~= false
-        p.castBarHeight = math.max(10, math.min(40, tonumber(p.castBarHeight) or 20))
+        p.castBarHeight = math.max(10, math.min(40, tonumber(p.castBarHeight) or 21))
+        -- Utility icons get a height too, so the block's rows share one shape.
+        p.cooldownHeight = math.max(12, math.min(p.cooldownSize,
+            tonumber(p.cooldownHeight) or math.floor(p.cooldownSize * 0.9 + 0.5)))
+        -- Utility row attached under Target DoTs as one block (default on).
+        p.hudBlockLinked = p.hudBlockLinked ~= false
+        for _, key in ipairs({ "manaBarTexture", "castBarTexture" }) do
+            if type(p[key]) ~= "string" or #p[key] > 120 then p[key] = nil end
+        end
+        for _, key in ipairs({ "manaBarColor", "castBarColor" }) do
+            if type(p[key]) ~= "string" or not p[key]:match("^%x%x%x%x%x%x$") then
+                p[key] = nil
+            end
+        end
+        -- Once: switch to the reference block layout (Daniel's screenshot).
+        if (tonumber(p.hudBlockVersion) or 0) < 1 then
+            if WarlockHudBars and WarlockHudBars.ApplyReferenceLayout then
+                WarlockHudBars.ApplyReferenceLayout(p)
+            end
+            p.hudBlockVersion = 1
+        end
         -- Which spec's DoT defaults apply: nil follows talents, or a forced tree.
         if p.dotSpec ~= "affliction" and p.dotSpec ~= "demonology"
             and p.dotSpec ~= "destruction" then

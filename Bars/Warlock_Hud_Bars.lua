@@ -1,7 +1,7 @@
--- Mana bar and cast bar that sit on the Target DoTs row: a thin blue mana
--- bar with its value above the row, and a cast bar (icon, spell name,
--- elapsed / total, latency) under it. Both are parented to the row, so they
--- move, scale and hide with the HUD.
+-- Mana bar and cast bar of the HUD block: a thin mana bar with its value on
+-- the top edge above Target DoTs, and a cast bar (icon, spell name,
+-- elapsed / total, latency) under the Utility row. Both are parented to the
+-- Target DoTs row, so they move, scale and hide with the HUD.
 --
 -- Forever hides the player's health and mana in combat (secret values).
 -- StatusBar:SetValue, SetMinMaxValues and FontString:SetText accept secret
@@ -9,12 +9,12 @@
 WarlockHudBars = {}
 local bars = WarlockHudBars
 
-local TEXTURE = "Interface\\TargetingFrame\\UI-StatusBar"
-local MANA_COLOR = { 0.16, 0.42, 0.92 }
-local CAST_COLOR = { 0.58, 0.51, 0.79 }
-local CHANNEL_COLOR = { 0.35, 0.65, 0.35 }
 local FAIL_COLOR = { 0.85, 0.15, 0.1 }
-local GAP = 3
+local MANA_GAP = 2   -- mana bar to Target DoTs
+local CAST_GAP = 8   -- lowest row to cast bar
+
+bars.DefaultManaColor = "2a6fd6"
+bars.DefaultCastColor = "a3a3ad"
 
 local mana, cast
 
@@ -30,6 +30,117 @@ local function Plain(value)
     return type(value) == "number" and not IsSecret(value)
 end
 
+---------------------------------------------------------------------------
+-- Textures and colours
+---------------------------------------------------------------------------
+
+-- Bar textures, like EllesmereUI's picker: a few Blizzard textures, then
+-- EllesmereUI's own set when that addon is loaded, then every statusbar
+-- texture registered with LibSharedMedia by other addons. Saved keys:
+-- "blizz:<name>", "eui:<name>", "sm:<name>".
+local BLIZZARD_TEXTURES = {
+    { key = "blizz:flat", label = "Flat", path = "Interface\\Buttons\\WHITE8X8" },
+    { key = "blizz:default", label = "Blizzard", path = "Interface\\TargetingFrame\\UI-StatusBar" },
+    { key = "blizz:raid", label = "Blizzard Raid", path = "Interface\\RaidFrame\\Raid-Bar-Hp-Fill" },
+    { key = "blizz:skills", label = "Blizzard Skills",
+        path = "Interface\\PaperDollInfoFrame\\UI-Character-Skills-Bar" },
+}
+local EUI_MEDIA = "Interface\\AddOns\\EllesmereUI\\media\\textures\\"
+
+local function AddonLoaded(name)
+    if C_AddOns and C_AddOns.IsAddOnLoaded then
+        local ok, loaded = pcall(C_AddOns.IsAddOnLoaded, name)
+        return ok and loaded and true or false
+    end
+    return IsAddOnLoaded and IsAddOnLoaded(name) and true or false
+end
+
+local function SharedMedia()
+    return LibStub and LibStub("LibSharedMedia-3.0", true)
+end
+
+-- Ordered list of { key, label, path } for the settings menus.
+function bars.Textures()
+    local list = {}
+    for _, entry in ipairs(BLIZZARD_TEXTURES) do list[#list + 1] = entry end
+    local eui = EllesmereUI
+    if type(eui) == "table" and AddonLoaded("EllesmereUI")
+        and type(eui.BAR_TEXTURE_ORDER) == "table"
+        and type(eui.BAR_TEXTURE_FILES) == "table" then
+        for _, name in ipairs(eui.BAR_TEXTURE_ORDER) do
+            local file = eui.BAR_TEXTURE_FILES[name]
+            if type(file) == "string" then
+                local label = type(eui.BAR_TEXTURE_NAMES) == "table"
+                    and eui.BAR_TEXTURE_NAMES[name] or name
+                list[#list + 1] = { key = "eui:" .. name, label = "Ellesmere: " .. tostring(label),
+                    path = EUI_MEDIA .. file }
+            end
+        end
+    end
+    local lsm = SharedMedia()
+    if lsm then
+        local ok, names = pcall(lsm.List, lsm, "statusbar")
+        if ok and type(names) == "table" then
+            for _, name in ipairs(names) do
+                local fetched, path = pcall(lsm.Fetch, lsm, "statusbar", name, true)
+                if fetched and path then
+                    list[#list + 1] = { key = "sm:" .. name, label = name, path = path }
+                end
+            end
+        end
+    end
+    return list
+end
+
+-- The default texture: EllesmereUI's "Melli" when that addon is loaded
+-- (the look of Daniel's reference screenshot), otherwise Flat.
+local function DefaultTextureKey()
+    if AddonLoaded("EllesmereUI") then return "eui:melli" end
+    return "blizz:flat"
+end
+
+function bars.TexturePath(key)
+    key = key or DefaultTextureKey()
+    for _, entry in ipairs(BLIZZARD_TEXTURES) do
+        if entry.key == key then return entry.path end
+    end
+    local euiName = type(key) == "string" and key:match("^eui:(.+)")
+    if euiName then
+        local files = type(EllesmereUI) == "table" and EllesmereUI.BAR_TEXTURE_FILES
+        local file = type(files) == "table" and files[euiName]
+        if file and AddonLoaded("EllesmereUI") then return EUI_MEDIA .. file end
+    end
+    local smName = type(key) == "string" and key:match("^sm:(.+)")
+    local lsm = smName and SharedMedia()
+    if lsm then
+        local ok, path = pcall(lsm.Fetch, lsm, "statusbar", smName, true)
+        if ok and path then return path end
+    end
+    return BLIZZARD_TEXTURES[1].path
+end
+
+function bars.TextureLabel(key)
+    key = key or DefaultTextureKey()
+    for _, entry in ipairs(bars.Textures()) do
+        if entry.key == key then return entry.label end
+    end
+    return "Flat"
+end
+
+-- "rrggbb" -> r, g, b (0-1); bad input gives the fallback colour.
+function bars.ParseColor(hex, fallback)
+    if type(hex) ~= "string" or not hex:match("^%x%x%x%x%x%x$") then hex = fallback end
+    return tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255,
+        tonumber(hex:sub(5, 6), 16) / 255
+end
+
+function bars.FormatColor(r, g, b)
+    local function Byte(value)
+        return math.max(0, math.min(255, math.floor((value or 0) * 255 + 0.5)))
+    end
+    return string.format("%02x%02x%02x", Byte(r), Byte(g), Byte(b))
+end
+
 local function SetFontSize(fontString, size)
     local profile = Profile()
     local path = WarlockHudFonts and WarlockHudFonts.Path(profile)
@@ -41,8 +152,8 @@ local function SetFontSize(fontString, size)
 end
 
 -- A 1 px black frame with a dark background and a status bar inside it.
-local function MakeBar(color)
-    local frame = CreateFrame("Frame", nil, UIParent)
+local function MakeBar(parentFrame)
+    local frame = parentFrame or CreateFrame("Frame", nil, UIParent)
     frame:Hide()
     local edge = frame:CreateTexture(nil, "BACKGROUND")
     edge:SetAllPoints(frame)
@@ -50,18 +161,24 @@ local function MakeBar(color)
     local bar = CreateFrame("StatusBar", nil, frame)
     bar:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
     bar:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -1, 1)
-    bar:SetStatusBarTexture(TEXTURE)
-    bar:SetStatusBarColor(color[1], color[2], color[3], 1)
+    bar:SetStatusBarTexture(BLIZZARD_TEXTURES[1].path)
     bar:SetMinMaxValues(0, 1)
     bar:SetValue(0)
     local back = bar:CreateTexture(nil, "BACKGROUND")
     back:SetAllPoints(bar)
-    back:SetColorTexture(0.04, 0.04, 0.07, 0.85)
+    back:SetColorTexture(0.05, 0.05, 0.07, 0.85)
     local overlay = CreateFrame("Frame", nil, frame)
     overlay:SetAllPoints(frame)
     overlay:SetFrameLevel(bar:GetFrameLevel() + 2)
-    frame.bar, frame.overlay = bar, overlay
+    frame.bar, frame.overlay, frame.back = bar, overlay, back
     return frame
+end
+
+local function StyleBar(frame, textureKey, hex, fallback)
+    frame.bar:SetStatusBarTexture(bars.TexturePath(textureKey))
+    local r, g, b = bars.ParseColor(hex, fallback)
+    frame.bar:SetStatusBarColor(r, g, b, 1)
+    frame.color = { r, g, b }
 end
 
 ---------------------------------------------------------------------------
@@ -94,9 +211,10 @@ end
 
 local function BuildMana()
     if mana then return mana end
-    mana = MakeBar(MANA_COLOR)
+    mana = MakeBar()
     mana.text = mana.overlay:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    mana.text:SetPoint("CENTER", mana, "CENTER", 0, 0)
+    -- The value sits on the bar's top edge, as in the reference layout.
+    mana.text:SetPoint("CENTER", mana, "TOP", 0, -1)
     mana.text:SetJustifyH("CENTER")
     mana:RegisterUnitEvent("UNIT_POWER_FREQUENT", "player")
     mana:RegisterUnitEvent("UNIT_MAXPOWER", "player")
@@ -114,8 +232,7 @@ local function Latency()
     if not GetNetStats then return nil end
     local ok, _, _, home, world = pcall(GetNetStats)
     if not ok then return nil end
-    local value = Plain(world) and world > 0 and world or (Plain(home) and home or nil)
-    return value
+    return Plain(world) and world > 0 and world or (Plain(home) and home or nil)
 end
 
 local function ShowLatency(total)
@@ -190,6 +307,11 @@ local function SetIcon(texture)
     end
 end
 
+local function RestoreCastColor()
+    local color = cast.color or { 0.64, 0.64, 0.68 }
+    cast.bar:SetStatusBarColor(color[1], color[2], color[3], 1)
+end
+
 local function StartCast()
     local profile = Profile()
     if not cast or not cast.attached or (profile and profile.castBarEnabled == false) then
@@ -202,8 +324,7 @@ local function StartCast()
         return
     end
     cast.channel = channel
-    local color = channel and CHANNEL_COLOR or CAST_COLOR
-    cast.bar:SetStatusBarColor(color[1], color[2], color[3], 1)
+    RestoreCastColor()
     cast.bar:SetMinMaxValues(0, 1)
     SetName(name)
     SetIcon(texture)
@@ -270,33 +391,43 @@ local function CastOnEvent(_, event)
     StartCast()
 end
 
+-- The cast frame spans the block's full width: the square spell icon on the
+-- left, then the bar.
 local function BuildCast()
     if cast then return cast end
-    cast = MakeBar(CAST_COLOR)
+    cast = CreateFrame("Frame", nil, UIParent)
+    cast:Hide()
     local iconFrame = CreateFrame("Frame", nil, cast)
-    iconFrame:SetPoint("TOPRIGHT", cast, "TOPLEFT", -1, 0)
-    iconFrame:SetPoint("BOTTOMRIGHT", cast, "BOTTOMLEFT", -1, 0)
+    iconFrame:SetPoint("TOPLEFT", cast, "TOPLEFT")
+    iconFrame:SetPoint("BOTTOMLEFT", cast, "BOTTOMLEFT")
     local iconEdge = iconFrame:CreateTexture(nil, "BACKGROUND")
     iconEdge:SetAllPoints(iconFrame)
     iconEdge:SetColorTexture(0, 0, 0, 1)
-    cast.icon = iconFrame:CreateTexture(nil, "ARTWORK")
-    cast.icon:SetPoint("TOPLEFT", iconFrame, "TOPLEFT", 1, -1)
-    cast.icon:SetPoint("BOTTOMRIGHT", iconFrame, "BOTTOMRIGHT", -1, 1)
-    cast.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    cast.iconFrame = iconFrame
+    local icon = iconFrame:CreateTexture(nil, "ARTWORK")
+    icon:SetPoint("TOPLEFT", iconFrame, "TOPLEFT", 1, -1)
+    icon:SetPoint("BOTTOMRIGHT", iconFrame, "BOTTOMRIGHT", -1, 1)
+    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    local body = CreateFrame("Frame", nil, cast)
+    body:SetPoint("TOPLEFT", iconFrame, "TOPRIGHT", 0, 0)
+    body:SetPoint("BOTTOMRIGHT", cast, "BOTTOMRIGHT", 0, 0)
+    MakeBar(body)
+    body:Show()
+    body.back:SetColorTexture(0.18, 0.18, 0.2, 0.9)
+    cast.iconFrame, cast.icon, cast.body = iconFrame, icon, body
+    cast.bar, cast.overlay = body.bar, body.overlay
     cast.lag = cast.bar:CreateTexture(nil, "OVERLAY")
     cast.lag:SetColorTexture(0.9, 0.12, 0.1, 0.65)
     cast.lag:Hide()
     cast.name = cast.overlay:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    cast.name:SetPoint("LEFT", cast, "LEFT", 5, 0)
+    cast.name:SetPoint("LEFT", body, "LEFT", 5, 0)
     cast.name:SetJustifyH("LEFT")
     cast.name:SetWordWrap(false)
     cast.time = cast.overlay:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    cast.time:SetPoint("RIGHT", cast, "RIGHT", -5, 0)
+    cast.time:SetPoint("RIGHT", body, "RIGHT", -5, 0)
     cast.time:SetJustifyH("RIGHT")
     cast.name:SetPoint("RIGHT", cast.time, "LEFT", -6, 0)
     cast.lagText = cast.overlay:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    cast.lagText:SetPoint("TOPRIGHT", cast, "BOTTOMRIGHT", -2, -1)
+    cast.lagText:SetPoint("TOPRIGHT", body, "BOTTOMRIGHT", -2, -1)
     cast.lagText:SetTextColor(1, 0.25, 0.2)
     -- The bar is hidden between casts; a separate frame keeps listening.
     local listener = CreateFrame("Frame")
@@ -316,6 +447,11 @@ end
 -- Placement
 ---------------------------------------------------------------------------
 
+-- Is the Utility row attached under Target DoTs as one block?
+function bars.Linked(profile)
+    return type(profile) ~= "table" or profile.hudBlockLinked ~= false
+end
+
 -- Called at the end of every HUD build, with the new row anchors.
 function bars.Attach()
     local profile = Profile()
@@ -330,12 +466,13 @@ function bars.Attach()
 
     if profile.manaBarEnabled ~= false then
         BuildMana()
+        StyleBar(mana, profile.manaBarTexture, profile.manaBarColor, bars.DefaultManaColor)
         mana:SetParent(row)
         mana:SetFrameLevel(row:GetFrameLevel() + 2)
         mana:ClearAllPoints()
-        mana:SetPoint("BOTTOM", row, "TOP", 0, GAP)
-        mana:SetSize(width, profile.manaBarHeight or 12)
-        SetFontSize(mana.text, math.max(8, math.min(16, (profile.manaBarHeight or 12) - 1)))
+        mana:SetPoint("BOTTOM", row, "TOP", 0, MANA_GAP)
+        mana:SetSize(width, profile.manaBarHeight or 9)
+        SetFontSize(mana.text, math.max(9, math.min(16, (profile.manaBarHeight or 9) + 3)))
         mana:Show()
         UpdateMana()
     elseif mana then
@@ -344,27 +481,21 @@ function bars.Attach()
 
     BuildCast()
     if profile.castBarEnabled ~= false then
-        local height = profile.castBarHeight or 20
-        -- Under the Utility row when it sits just below Target DoTs (the
-        -- default layout), otherwise under Target DoTs.
+        local height = profile.castBarHeight or 21
+        -- Under the Utility row when it is part of the block and has icons,
+        -- otherwise under Target DoTs.
         local below = row
         local utility = anchors.utility
-        if utility and utility:IsShown() and (utility:GetWidth() or 0) > 1 then
-            local _, rowY = row:GetCenter()
-            local _, utilityY = utility:GetCenter()
-            local rowX = row:GetCenter()
-            local utilityX = utility:GetCenter()
-            if rowY and utilityY and rowX and utilityX and utilityY < rowY
-                and rowY - utilityY < 120 and math.abs(rowX - utilityX) < 60 then
-                below = utility
-            end
+        if bars.Linked(profile) and utility and (anchors.utilityWidth or 0) > 0 then
+            below = utility
         end
+        StyleBar(cast.body, profile.castBarTexture, profile.castBarColor, bars.DefaultCastColor)
+        cast.color = cast.body.color
         cast:SetParent(row)
         cast:SetFrameLevel(row:GetFrameLevel() + 2)
         cast:ClearAllPoints()
-        -- Icon plus bar span the row's width; the square icon sits on the left.
-        cast:SetPoint("TOP", below, "BOTTOM", (height + 1) / 2, -GAP - 1)
-        cast:SetSize(math.max(40, width - height - 1), height)
+        cast:SetPoint("TOP", below, "BOTTOM", 0, -CAST_GAP)
+        cast:SetSize(width, height)
         cast.iconFrame:SetWidth(height)
         local fontSize = math.max(8, math.min(16, height - 6))
         SetFontSize(cast.name, fontSize)
@@ -389,18 +520,31 @@ end
 -- Space the mana bar takes above the row, for anchoring things above it.
 function bars.TopInset(profile)
     if type(profile) ~= "table" or profile.manaBarEnabled == false then return 0 end
-    return (profile.manaBarHeight or 12) + GAP
+    return (profile.manaBarHeight or 9) + MANA_GAP
 end
 
--- Test Bars: a sample cast so the cast bar can be seen out of combat.
+-- The reference layout's proportions, from the Target DoT icon width:
+-- DoT icons 3:4 tall, Utility icons the same short shape, a thin mana bar
+-- and a cast bar about two-thirds of an icon tall.
+function bars.ApplyReferenceLayout(profile)
+    local width = profile.mainSize or 48
+    profile.mainHeight = math.floor(width * 0.75 + 0.5)
+    profile.cooldownSize = math.max(16, math.min(64, math.floor(width * 0.75 + 0.5)))
+    profile.cooldownHeight = math.floor(profile.cooldownSize * 0.9 + 0.5)
+    profile.manaBarHeight = math.max(6, math.min(30, math.floor(width * 0.28 + 0.5)))
+    profile.castBarHeight = math.max(10, math.min(40, math.floor(width * 0.66 + 0.5)))
+    profile.hudBlockLinked = true
+end
+
+-- Test cast bar: a sample cast so the cast bar can be seen out of combat.
 function bars.TestCast(seconds)
     if not cast or not cast.attached then return false end
     seconds = seconds or 2.5
     cast.channel = nil
-    cast.bar:SetStatusBarColor(CAST_COLOR[1], CAST_COLOR[2], CAST_COLOR[3], 1)
+    RestoreCastColor()
     cast.bar:SetMinMaxValues(0, 1)
-    cast.name:SetText("Shadow Bolt (test)")
-    SetIcon(136197) -- Spell_Shadow_ShadowBolt
+    cast.name:SetText("Corruption (test)")
+    SetIcon(136118) -- Spell_Shadow_AbominationExplosion (Corruption)
     cast.start, cast.finish = GetTime(), GetTime() + seconds
     cast.active = true
     cast:Show()

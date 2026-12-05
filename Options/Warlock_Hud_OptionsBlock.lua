@@ -144,6 +144,15 @@ function WarlockHudOptionsBlock.Build(context)
         Cast(SizeSlider("Duration text size", "castBarTimeFontSize", AutoCastSize,
             "Size of the cast time. Until you change it, it follows the bar height.")))
 
+    b:Section("Channel ticks")
+    b:Row(
+        Cast({ type = "toggle", text = "Show channel ticks", key = "castBarTicks", default = true,
+               tooltip = "While you channel Drain Life, Drain Soul, Drain Mana, Health Funnel, Hellfire or Rain of Fire, a mark shows at each damage tick.",
+               swatch = { key = "castBarTickColor", fallback = "ffffff", title = "Tick colour", onChange = Restyle } }),
+        Cast({ type = "toggle", text = "Gold last tick", key = "castBarLastTick", default = true,
+               tooltip = "The mark of the last tick before the channel ends is wider and gold: once the bar passes it, you can recast or move on without losing a tick.",
+               disabled = function() return CastOff() or Profile().castBarTicks == false end }))
+
     b:Section("Latency")
     b:Row(
         Cast({ type = "toggle", text = "Latency overlay", key = "castBarLatency", default = true,
@@ -158,6 +167,11 @@ function WarlockHudOptionsBlock.Build(context)
                 print("|cffff7a7aWarlock HUD:|r The HUD must be built and the cast bar on to test it.")
             end
         end },
+        { text = "Test channel", width = 120, onClick = function()
+            if not (bars and bars.TestChannel and bars.TestChannel(5)) then
+                print("|cffff7a7aWarlock HUD:|r The HUD must be built and the cast bar on to test it.")
+            end
+        end },
         UI.ResetButton("HUD Block", function()
             local p = Profile()
             p.hudBlockLinked = true
@@ -165,6 +179,7 @@ function WarlockHudOptionsBlock.Build(context)
             p.castBarEnabled, p.castBarLatency, p.castBarLatencyText = true, true, true
             p.castBarMatchWidth, p.castBarWidth, p.castBarIcon, p.castBarTotalTime = true, 240, true, true
             p.castBarSpellText, p.castBarTimeText = nil, nil
+            p.castBarTicks, p.castBarLastTick, p.castBarTickColor = true, true, nil
             p.manaBarTexture, p.castBarTexture, p.manaBarColor, p.castBarColor = nil, nil, nil, nil
             p.manaBarFontFace, p.castBarFontFace = nil, nil
             for _, key in ipairs({ "manaBarFontSize", "castBarFontSize", "castBarTimeFontSize",

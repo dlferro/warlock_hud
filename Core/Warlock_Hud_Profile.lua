@@ -346,7 +346,9 @@ function WarlockHudProfile.CreateNormalizer(keys)
         for _, key in ipairs({ "manaBarTexture", "castBarTexture" }) do
             if type(p[key]) ~= "string" or #p[key] > 120 then p[key] = nil end
         end
-        for _, key in ipairs({ "manaBarColor", "castBarColor" }) do
+        p.castBarTicks = p.castBarTicks ~= false
+        p.castBarLastTick = p.castBarLastTick ~= false
+        for _, key in ipairs({ "manaBarColor", "castBarColor", "castBarTickColor" }) do
             if type(p[key]) ~= "string" or not p[key]:match("^%x%x%x%x%x%x$") then
                 p[key] = nil
             end

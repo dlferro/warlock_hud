@@ -166,6 +166,10 @@ local function BuildHud(frame)
     hud.castTime = hud.castBody.overlay:CreateFontString(nil, "OVERLAY")
     hud.lagText = hud.castBody.overlay:CreateFontString(nil, "OVERLAY")
     hud.lagText:SetTextColor(1, 0.25, 0.2)
+    hud.ticks = {}
+    for index = 1, 4 do
+        hud.ticks[index] = hud.castBody.overlay:CreateTexture(nil, "OVERLAY", nil, 1)
+    end
     hud.badge = NewIcon(hud.canvas)
     hud.badge:SetFrameLevel(hud.canvas:GetFrameLevel() + 10)
     frame.hud = hud
@@ -291,8 +295,33 @@ local function UpdateHud(frame)
         local timeSide = p.castBarTimeText or "right"
         hud.castName:SetShown(spellSide ~= "none")
         hud.castTime:SetShown(timeSide ~= "none")
-        hud.castName:SetText("Shadow Bolt")
-        hud.castTime:SetText(p.castBarTotalTime ~= false and "1.8 / 3.0" or "1.2")
+        -- With ticks on, the sample is a Drain Life channel so they show.
+        local channel = p.castBarTicks ~= false
+        hud.castName:SetText(channel and "Drain Life" or "Shadow Bolt")
+        if channel then
+            hud.castTime:SetText(p.castBarTotalTime ~= false and "2.4 / 5.0" or "2.4")
+            hud.castBody.bar:SetValue(0.48)
+            if iconOn then hud.castIcon.art:SetTexture(SpellTexture("Drain Life", 136169)) end
+        else
+            hud.castTime:SetText(p.castBarTotalTime ~= false and "1.8 / 3.0" or "1.2")
+        end
+        local tr, tg, tb = 1, 1, 1
+        if WarlockHudBars and WarlockHudBars.ParseColor then
+            tr, tg, tb = WarlockHudBars.ParseColor(p.castBarTickColor, "ffffff")
+        end
+        local barW = castW - (iconOn and castH or 0) - 2
+        for index, tick in ipairs(hud.ticks) do
+            tick:SetShown(channel)
+            if channel then
+                local last = index == 4 and p.castBarLastTick ~= false
+                tick:SetWidth(last and 3 or 2)
+                if last then tick:SetColorTexture(1, 0.82, 0.2, 1) else tick:SetColorTexture(tr, tg, tb, 0.85) end
+                local x = barW * (1 - index / 5)
+                tick:ClearAllPoints()
+                tick:SetPoint("TOP", hud.castBody.bar, "TOPLEFT", x, 0)
+                tick:SetPoint("BOTTOM", hud.castBody.bar, "BOTTOMLEFT", x, 0)
+            end
+        end
         local bodyW = castW - (iconOn and castH or 0)
         hud.castName:SetWidth(math.max(20, bodyW - (timeSide ~= "none" and 70 or 12)))
         PlaceText(hud.castName, hud.castBody, spellSide, p.castBarSpellTextX, p.castBarSpellTextY)

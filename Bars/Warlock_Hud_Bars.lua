@@ -259,22 +259,79 @@ local function ShowLatency(total)
     cast.lagText:SetText(string.format("%d ms", latency))
 end
 
+---------------------------------------------------------------------------
+-- Channel ticks, as on EllesmereUI's cast bar: a thin mark at each damage
+-- tick and a wider gold mark at the last tick before the end, the last
+-- point where you can recast without losing a tick. Tick counts are per
+-- cast, so haste only shortens the spacing.
+---------------------------------------------------------------------------
+local CHANNEL_TICKS = {}
+for _, entry in ipairs({
+    { "Drain Life", 5, { 689, 699, 709, 7651, 11699, 11700 } },
+    { "Drain Mana", 5, { 5138, 6226, 11703, 11704 } },
+    { "Drain Soul", 5, { 1120, 8288, 8289, 11675 } },
+    { "Health Funnel", 10, { 755, 3698, 3699, 3700, 11693, 11694, 11695 } },
+    { "Hellfire", 15, { 1949, 11683, 11684 } },
+    { "Rain of Fire", 4, { 5740, 6219, 11677, 11678, 27212 } },
+    { "Wrack", 5, { 1316697 } },
+}) do
+    CHANNEL_TICKS[entry[1]] = entry[2]
+    for _, id in ipairs(entry[3]) do CHANNEL_TICKS[id] = entry[2] end
+end
+bars.ChannelTicks = CHANNEL_TICKS
+local MAX_TICKS = 15
+
+local function TickCount(spellID, name)
+    if Plain(spellID) and CHANNEL_TICKS[spellID] then return CHANNEL_TICKS[spellID] end
+    if Plain(name) and type(name) == "string" then return CHANNEL_TICKS[name] end
+end
+
+local function HideTicks()
+    if not cast or not cast.ticks then return end
+    for _, tick in ipairs(cast.ticks) do tick:Hide() end
+end
+
+-- Marks on a channel bar that empties from right to left: the tick after
+-- a share f of the channel sits at (1 - f) of the bar's width.
+local function ShowTicks(count)
+    HideTicks()
+    local profile = Profile()
+    if not count or count < 2 or (profile and profile.castBarTicks == false) then return end
+    local width = cast.bar:GetWidth()
+    if not Plain(width) or type(width) ~= "number" or width < 10 then return end
+    local r, g, b = bars.ParseColor(profile and profile.castBarTickColor, "ffffff")
+    local lastGold = not profile or profile.castBarLastTick ~= false
+    for index = 1, math.min(count - 1, MAX_TICKS) do
+        local tick = cast.ticks[index]
+        local last = index == count - 1 and lastGold
+        tick:SetWidth(last and 3 or 2)
+        if last then tick:SetColorTexture(1, 0.82, 0.2, 1) else tick:SetColorTexture(r, g, b, 0.85) end
+        tick:ClearAllPoints()
+        local x = width * (1 - index / count)
+        tick:SetPoint("TOP", cast.bar, "TOPLEFT", x, 0)
+        tick:SetPoint("BOTTOM", cast.bar, "BOTTOMLEFT", x, 0)
+        tick:Show()
+    end
+end
+
 local function CastInfo()
     local name, texture, startMS, endMS, channel
     if UnitCastingInfo then
         local ok, n, _, t, s, e = pcall(UnitCastingInfo, "player")
         if ok and n ~= nil then name, texture, startMS, endMS = n, t, s, e end
     end
+    local spellID
     if name == nil and UnitChannelInfo then
-        local ok, n, _, t, s, e = pcall(UnitChannelInfo, "player")
+        local ok, n, _, t, s, e, _, _, id = pcall(UnitChannelInfo, "player")
         if ok and n ~= nil then
-            name, texture, startMS, endMS, channel = n, t, s, e, true
+            name, texture, startMS, endMS, channel, spellID = n, t, s, e, true, id
         end
     end
-    return name, texture, startMS, endMS, channel
+    return name, texture, startMS, endMS, channel, spellID
 end
 
 local function StopCast()
+    HideTicks()
     cast.active = nil
     cast:SetScript("OnUpdate", nil)
     cast:Hide()
@@ -318,7 +375,7 @@ local function StartCast()
         if cast then StopCast() end
         return
     end
-    local name, texture, startMS, endMS, channel = CastInfo()
+    local name, texture, startMS, endMS, channel, spellID = CastInfo()
     if name == nil then
         StopCast()
         return
@@ -329,6 +386,11 @@ local function StartCast()
     SetName(name)
     SetIcon(texture)
     cast:Show()
+    if channel then
+        ShowTicks(TickCount(spellID, name) or TickCount(cast.eventSpell))
+    else
+        HideTicks()
+    end
     if Plain(startMS) and Plain(endMS) and endMS > startMS then
         cast.start, cast.finish = startMS / 1000, endMS / 1000
         cast.active = true
@@ -364,6 +426,7 @@ local function FailCast(text)
     cast.time:SetText("")
     cast.lag:Hide()
     cast.lagText:SetText("")
+    HideTicks()
     local token = {}
     cast.failToken = token
     C_Timer.After(0.6, function()
@@ -374,7 +437,8 @@ local function FailCast(text)
     end)
 end
 
-local function CastOnEvent(_, event)
+local function CastOnEvent(_, event, _, _, spellID)
+    if event == "UNIT_SPELLCAST_CHANNEL_START" then cast.eventSpell = spellID end
     if event == "UNIT_SPELLCAST_FAILED" or event == "UNIT_SPELLCAST_INTERRUPTED" then
         -- FAILED also fires for a key press during another cast; only show it
         -- when nothing is being cast any more.
@@ -429,6 +493,12 @@ local function BuildCast()
     cast.lagText = cast.overlay:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     cast.lagText:SetPoint("TOPRIGHT", body, "BOTTOMRIGHT", -2, -1)
     cast.lagText:SetTextColor(1, 0.25, 0.2)
+    cast.ticks = {}
+    for index = 1, MAX_TICKS do
+        local tick = cast.overlay:CreateTexture(nil, "OVERLAY", nil, 1)
+        tick:Hide()
+        cast.ticks[index] = tick
+    end
     -- The bar is hidden between casts; a separate frame keeps listening.
     local listener = CreateFrame("Frame")
     listener:SetScript("OnEvent", CastOnEvent)
@@ -585,11 +655,30 @@ function bars.ApplyReferenceLayout(profile)
     profile.hudBlockLinked = true
 end
 
+-- Test channel: a sample Drain Life so the channel ticks can be seen.
+function bars.TestChannel(seconds)
+    if not cast or not cast.attached then return false end
+    seconds = seconds or 5
+    cast.channel = true
+    RestoreCastColor()
+    cast.bar:SetMinMaxValues(0, 1)
+    cast.name:SetText("Drain Life (test)")
+    SetIcon(136169) -- Spell_Shadow_LifeDrain02
+    cast.start, cast.finish = GetTime(), GetTime() + seconds
+    cast.active = true
+    cast:Show()
+    ShowLatency(seconds)
+    ShowTicks(5)
+    cast:SetScript("OnUpdate", CastOnUpdate)
+    return true
+end
+
 -- Test cast bar: a sample cast so the cast bar can be seen out of combat.
 function bars.TestCast(seconds)
     if not cast or not cast.attached then return false end
     seconds = seconds or 2.5
     cast.channel = nil
+    HideTicks()
     RestoreCastColor()
     cast.bar:SetMinMaxValues(0, 1)
     cast.name:SetText("Corruption (test)")

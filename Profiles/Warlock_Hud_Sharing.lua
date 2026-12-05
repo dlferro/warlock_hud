@@ -25,6 +25,7 @@ local sections = {
         castBarHeight="number", dotSpec="string", cooldownHeight="number",
         hudBlockLinked="boolean", manaBarTexture="string", castBarTexture="string",
         manaBarColor="string", castBarColor="string",
+        castBarTicks="boolean", castBarLastTick="boolean", castBarTickColor="string",
         castBarMatchWidth="boolean", castBarWidth="number", castBarIcon="boolean",
         castBarTotalTime="boolean", castBarLatencyText="boolean",
         castBarSpellText="string", castBarTimeText="string", manaBarTextPos="string",

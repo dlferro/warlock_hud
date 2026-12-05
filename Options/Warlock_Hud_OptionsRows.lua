@@ -294,7 +294,7 @@ function WarlockHudOptionsRows.BuildProcs(context)
     local overlay = WarlockHudProcOverlay
     if overlay then
         context.Text(procLayout, "Overlay graphics", 20, -412, "GameFontNormal")
-        context.Text(procLayout, "Arrows change the graphic or move it (shift: 10 / 25 at a time); Show previews it.",
+        context.Text(procLayout, "Arrows change the graphic (shift: 10 at a time); sliders move it; Show previews it.",
             140, -416, "GameFontHighlightSmall")
         local names = { nightfall = "Shadow Trance", decimation = "Decimation",
             powerinfusion = "Power Infusion", soulharvest = "Soul Harvest" }
@@ -315,7 +315,7 @@ function WarlockHudOptionsRows.BuildProcs(context)
         end
         for index, key in ipairs(order) do
             local x = 20 + ((index - 1) % 2) * 345
-            local y = -440 - math.floor((index - 1) / 2) * 70
+            local y = -440 - math.floor((index - 1) / 2) * 84
             context.Text(procLayout, names[key], x, y - 7, "GameFontHighlight")
             local swatch = procLayout:CreateTexture(nil, "ARTWORK")
             swatch:SetSize(30, 30)
@@ -348,37 +348,51 @@ function WarlockHudOptionsRows.BuildProcs(context)
                     WarlockHudPreview.ProcOverlay(key)
                 end
             end)
-            -- Position offsets: move this proc's art left/right and up/down.
-            local offsetLabels = {}
+            -- Position offsets: a slider each for left/right and up/down.
+            -- The value shows while dragging; it saves on release.
+            local offsetLabels, offsetSliders = {}, {}
             for axisIndex, axis in ipairs({ "X", "Y" }) do
                 local field = axis == "X" and "procArtX" or "procArtY"
-                local ax = x + 70 + (axisIndex - 1) * 100
-                context.Text(procLayout, axis, ax, y - 39, "GameFontHighlight")
-                offsetLabels[axis] = context.Text(procLayout, "", ax + 40, y - 39, "GameFontHighlight")
-                local function Move(delta)
-                    local p = context.Profile()
-                    local value = (tonumber(p[field][key]) or 0) + delta
-                    value = math.max(-400, math.min(400, value))
-                    p[field][key] = value ~= 0 and value or nil
-                    Changed()
+                local ax = x + (axisIndex - 1) * 140
+                offsetLabels[axis] = context.Text(procLayout, "", ax, y - 38, "GameFontHighlightSmall")
+                local slider = CreateFrame("Slider", nil, procLayout, "OptionsSliderTemplate")
+                slider:SetSize(130, 17)
+                slider:SetPoint("TOPLEFT", procLayout, "TOPLEFT", ax, y - 52)
+                slider:SetMinMaxValues(-300, 300)
+                slider:SetValueStep(1)
+                slider:SetObeyStepOnDrag(true)
+                for _, part in ipairs({ "Low", "High", "Text" }) do
+                    local label = slider[part]
+                    if label then label:SetText("") end
                 end
-                context.Button(procLayout, "<", ax + 14, y - 34, 22, function()
-                    Move(IsShiftKeyDown() and -25 or -5)
+                local function Label(value)
+                    offsetLabels[axis]:SetText(string.format("%s offset: %d", axis, value))
+                end
+                local function Commit(value)
+                    value = math.max(-300, math.min(300, math.floor(value + 0.5)))
+                    local p = context.Profile()
+                    if (tonumber(p[field][key]) or 0) ~= value then
+                        p[field][key] = value ~= 0 and value or nil
+                        Changed()
+                    end
+                end
+                slider:SetScript("OnValueChanged", function(_, value)
+                    Label(math.floor(value + 0.5))
                 end)
-                context.Button(procLayout, ">", ax + 72, y - 34, 22, function()
-                    Move(IsShiftKeyDown() and 25 or 5)
-                end)
+                slider:SetScript("OnMouseUp", function(self) Commit(self:GetValue()) end)
+                slider:EnableMouseWheel(false)
+                offsetSliders[axis] = slider
+                Label(0)
             end
-            context.Button(procLayout, "Reset", x + 290, y - 34, 46, function()
+            context.Button(procLayout, "Reset", x + 284, y - 48, 52, function()
                 local p = context.Profile()
                 p.procArtX[key], p.procArtY[key] = nil, nil
                 Changed()
             end)
-            context.Text(procLayout, "Position", x, y - 39, "GameFontDisableSmall")
             context.refreshers[#context.refreshers + 1] = function()
                 local p = context.Profile()
-                offsetLabels.X:SetText(tostring(tonumber(p.procArtX[key]) or 0))
-                offsetLabels.Y:SetText(tostring(tonumber(p.procArtY[key]) or 0))
+                offsetSliders.X:SetValue(tonumber(p.procArtX[key]) or 0)
+                offsetSliders.Y:SetValue(tonumber(p.procArtY[key]) or 0)
             end
             context.refreshers[#context.refreshers + 1] = function()
                 local layer = overlay.Layers(key)[1]

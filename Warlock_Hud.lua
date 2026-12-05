@@ -3636,7 +3636,7 @@ events:SetScript("OnUpdate", function(_, elapsed)
                     rowFrames.cooldownMover:Show()
                     rowFrames.buffMover:Show()
                     consumeState.mover:SetShown(not missingBar.built)
-                    rowFrames.procMover:Show()
+                    rowFrames.procMover:SetShown(not (WarlockHudProcOverlay and WarlockHudProcOverlay.Active()))
                     if shardState.mover then shardState.mover:Show() end
                 else
                     rowFrames.editMover:Hide()

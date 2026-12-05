@@ -506,7 +506,9 @@ local function ShowIconDemo()
             DemoRow("Consumes", api.ConsumeKeys, "consumeOrder", "consumeSize", anchors.consumes)
             DemoRow("Buffs", api.BuffKeys, "buffOrder", "buffSize", anchors.buffs)
         end
-        DemoRow("Procs", api.ProcKeys, "procOrder", "procSize", anchors.procs)
+        if Profile().procStyle == "icons" then
+            DemoRow("Procs", api.ProcKeys, "procOrder", "procSize", anchors.procs)
+        end
         local shardAnchor = anchors.shards
         if not shardAnchor then
             shardAnchor = CreateFrame("Frame", nil, demo)

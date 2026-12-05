@@ -223,6 +223,7 @@ function WarlockHudProfile.CreateNormalizer(keys)
         -- Per-proc position offsets for the overlay art, in pixels at full size.
         if type(p.procArtX) ~= "table" then p.procArtX = {} end
         if type(p.procArtY) ~= "table" then p.procArtY = {} end
+        if type(p.procArtScale) ~= "table" then p.procArtScale = {} end
         -- Overlay art drains from the top as the proc runs out, unless off.
         if p.procArtTimer ~= false then p.procArtTimer = true end
         p.procOverlayScale = math.max(0.5, math.min(2, tonumber(p.procOverlayScale) or 1))

@@ -128,7 +128,7 @@ local function ProcOverlays(profile, onlyKey)
             WarlockHudProcOverlay.Decorate(piece, key)
             -- Sample countdown where the real time-left text goes.
             local layer = WarlockHudProcOverlay.Layers(key)[1]
-            local scale = (tonumber(profile.procSize) or 32) / 32
+            local scale = WarlockHudProcOverlay.Scale(key)
             piece.timer = piece:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
             local font = piece.timer:GetFont()
             if font then piece.timer:SetFont(font, math.max(14, math.floor(18 * scale)), "OUTLINE") end
@@ -141,7 +141,8 @@ local function ProcOverlays(profile, onlyKey)
             piece.baseX = tonumber(profile.procArtX and profile.procArtX[key]) or 0
             piece.baseY = tonumber(profile.procArtY and profile.procArtY[key]) or 0
             piece.liveX, piece.liveY = piece.baseX, piece.baseY
-            piece.scale = scale * (tonumber(profile.procOverlayScale) or 1)
+            piece.scale = scale
+            piece.liveScale = scale
             pieces[#pieces + 1] = piece
         end
     end
@@ -192,11 +193,17 @@ end
 function preview.MoveProc(key, axis, value)
     local piece = preview.heldKey == key and preview.heldPiece
     if not piece then return end
-    if axis == "X" then piece.liveX = value else piece.liveY = value end
+    if axis == "X" then piece.liveX = value
+    elseif axis == "Y" then piece.liveY = value
+    else piece.liveScale = math.max(0.5, math.min(2, value)) end
+    -- The art was built at piece.scale; frame scale stretches it to the
+    -- live scale, and the anchor offset (in the piece's own units) moves it.
+    local factor = piece.liveScale / piece.scale
+    piece:SetScale(factor)
     piece:ClearAllPoints()
     piece:SetPoint("CENTER", UIParent, "CENTER",
         (piece.liveX - piece.baseX) * piece.scale,
-        (piece.liveY - piece.baseY - 20) * piece.scale)
+        (piece.liveY - piece.baseY) * piece.scale)
 end
 
 -- Procs: each enabled proc with its pulsing border and countdown.

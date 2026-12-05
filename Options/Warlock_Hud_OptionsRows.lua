@@ -249,15 +249,16 @@ function WarlockHudOptionsRows.BuildProcs(context)
     local SizeSlider, OrderSection = context.SizeSlider, context.OrderSection
     local ResetRowValues, DefaultProfile = context.ResetRowValues, context.DefaultProfile
     local MarkChanged = context.MarkChanged
+    local function OverlayMode() return context.Profile().procStyle ~= "icons" end
 
     local procLayout = Panel("Warlock HUD - Procs")
-    Text(procLayout, "Top-right checks enable or disable each proc. Procs show only while active; drag grips to reorder.",
+    Text(procLayout, "Procs show only while active. Top-right checks turn each one on or off; drag grips to reorder.",
         20, -50, "GameFontHighlightSmall")
-    Text(procLayout, "Icon size", 20, -85, "GameFontNormal")
-    SizeSlider(procLayout, "Proc size (icons and overlays)", "procSize", 20, 64, 20, -110)
+
+    -- Active procs.
     local trackedFrame = CreateFrame("Frame", nil, procLayout)
     trackedFrame:SetSize(504, 68)
-    trackedFrame:SetPoint("TOPLEFT", procLayout, "TOPLEFT", 50, -201)
+    trackedFrame:SetPoint("TOPLEFT", procLayout, "TOPLEFT", 50, -126)
     local trackedBackground = trackedFrame:CreateTexture(nil, "BACKGROUND")
     trackedBackground:SetAllPoints(trackedFrame)
     trackedBackground:SetColorTexture(0.025, 0.035, 0.05, 0.55)
@@ -272,147 +273,170 @@ function WarlockHudOptionsRows.BuildProcs(context)
         edge:SetPoint(edgeInfo[1], trackedFrame, edgeInfo[1])
         edge:SetColorTexture(0.7, 0.54, 0.2, 0.75)
     end
-    OrderSection(procLayout, "Active procs", "procOrder", api.ProcKeys, -165, 7, function()
+    OrderSection(procLayout, "Active procs", "procOrder", api.ProcKeys, -90, 7, function()
         ResetRowValues("procSize", "procOrder", api.ProcKeys, DefaultProfile())
         MarkChanged()
     end, 127, 68, true, true, 50, 50)
-    Text(procLayout, "Power Infusion and Nightfall (Shadow Trance) pulse with a countdown.",
-        20, -310, "GameFontHighlightSmall")
-    context.Button(procLayout, "Test procs", 20, -340, 120, function()
+
+    -- Display.
+    Text(procLayout, "Display", 20, -230, "GameFontNormal")
+    context.Check(procLayout, 20, -258, "Show procs as overlays around your character",
+        function() return OverlayMode() end,
+        function(value) context.Profile().procStyle = value and "overlay" or "icons" end,
+        "WeakAuras-style designs around your character, using ForeverAuras' Power Auras art. Choose each proc's graphic, colour, position and scale below. Off: a row of proc icons, placed in Edit Mode.")
+    context.Check(procLayout, 20, -290, "Graphic drains from the top as the proc runs out",
+        function() return context.Profile().procArtTimer ~= false end,
+        function(value) context.Profile().procArtTimer = value and true or false end,
+        "Uses each overlay graphic as a timer: full when the proc starts, gone when it ends.")
+    context.Button(procLayout, "Test procs", 20, -330, 120, function()
         if not (WarlockHudPreview and WarlockHudPreview.Procs()) then
             print("|cffff7a7aWarlock HUD:|r The HUD must be built and a proc enabled to preview.")
         end
     end)
-    Text(procLayout, "Shows each enabled proc as it will appear, overlay or icon.",
-        150, -345, "GameFontHighlightSmall")
-    context.Check(procLayout, 20, -380, "Show procs as overlays around your character",
-        function() return context.Profile().procStyle ~= "icons" end,
-        function(value) context.Profile().procStyle = value and "overlay" or "icons" end,
-        "WeakAuras-style designs around your character, using ForeverAuras' Power Auras art. Choose each proc's graphic and colour below. Off: the icon row.")
-    context.Check(procLayout, 20, -406, "Graphic drains from the top as the proc runs out",
-        function() return context.Profile().procArtTimer ~= false end,
-        function(value) context.Profile().procArtTimer = value and true or false end,
-        "Uses each overlay graphic as a timer: full when the proc starts, gone when it ends.")
+    Text(procLayout, "Plays each enabled proc in turn, as it will appear.",
+        154, -336, "GameFontHighlightSmall")
 
-    -- Graphic picker: per proc, a Power Auras graphic number and a colour.
+    -- Icon mode only: the icon size (the row is placed in Edit Mode).
+    local iconLayer = WarlockHudOptionsShowWhen(procLayout, function() return not OverlayMode() end)
+    Text(iconLayer, "Proc icons", 20, -385, "GameFontNormal")
+    SizeSlider(iconLayer, "Icon size", "procSize", 20, 64, 20, -412)
+    Text(iconLayer, "Move the icon row in Edit Mode.", 20, -450, "GameFontHighlightSmall")
+
+    -- Overlay mode only: each proc's graphic, colour, position and scale.
+    -- Positions start at the centre of the screen (0, 0).
     local overlay = WarlockHudProcOverlay
-    if overlay then
-        context.Text(procLayout, "Overlay graphics", 20, -440, "GameFontNormal")
-        context.Text(procLayout, "Arrows change the graphic (shift: 10); sliders move it; Show toggles a live preview.",
-            140, -444, "GameFontHighlightSmall")
-        local names = { nightfall = "Shadow Trance", decimation = "Decimation",
-            powerinfusion = "Power Infusion", soulharvest = "Soul Harvest" }
-        local order = { "nightfall", "decimation", "powerinfusion", "soulharvest" }
-        local function Art(key)
+    if not overlay then return procLayout end
+    local layer = WarlockHudOptionsShowWhen(procLayout, OverlayMode)
+    Text(layer, "Overlay graphics", 20, -385, "GameFontNormal")
+    Text(layer, "Arrows change the graphic (Shift: 10 at a time). X and Y are offsets from the screen centre. Show toggles a live preview.",
+        20, -405, "GameFontHighlightSmall")
+    local names = { nightfall = "Shadow Trance", decimation = "Decimation",
+        powerinfusion = "Power Infusion", soulharvest = "Soul Harvest" }
+    local order = { "nightfall", "decimation", "powerinfusion", "soulharvest" }
+    local function Art(key)
+        return tonumber(context.Profile().procArt[key]) or overlay.Designs[key][1].art
+    end
+    local function ColorIndex(key)
+        local p = context.Profile()
+        for index, color in ipairs(overlay.Colors) do
+            if color.key == p.procArtColor[key] then return index end
+        end
+    end
+    -- A held preview is rebuilt so it shows the new pick.
+    local function Changed()
+        MarkChanged()
+        local held = WarlockHudPreview and WarlockHudPreview.heldKey
+        if held and WarlockHudPreview.ProcOverlay then
+            WarlockHudPreview.ProcOverlay(held, true)
+        end
+    end
+    local ROW = 112
+    for index, key in ipairs(order) do
+        local y = -440 - (index - 1) * ROW
+        -- Card behind each proc.
+        local card = layer:CreateTexture(nil, "BACKGROUND")
+        card:SetPoint("TOPLEFT", layer, "TOPLEFT", 14, y + 8)
+        card:SetSize(680, ROW - 14)
+        card:SetColorTexture(0.025, 0.035, 0.05, 0.55)
+        Text(layer, names[key], 28, y - 8, "GameFontNormal")
+
+        -- Line 1: graphic, colour, preview, reset.
+        local swatch = layer:CreateTexture(nil, "ARTWORK")
+        swatch:SetSize(36, 36)
+        swatch:SetPoint("TOPLEFT", layer, "TOPLEFT", 170, y)
+        local back = layer:CreateTexture(nil, "BORDER")
+        back:SetAllPoints(swatch)
+        back:SetColorTexture(0, 0, 0, 0.8)
+        local function Step(delta)
+            local value = (Art(key) + delta - 1) % overlay.ArtCount + 1
+            context.Profile().procArt[key] = value
+            Changed()
+        end
+        context.Button(layer, "<", 220, y - 6, 24, function() Step(IsShiftKeyDown() and -10 or -1) end)
+        local number = Text(layer, "", 252, y - 12, "GameFontHighlight")
+        context.Button(layer, ">", 296, y - 6, 24, function() Step(IsShiftKeyDown() and 10 or 1) end)
+        local colorButton = context.Button(layer, "", 340, y - 6, 96, function()
             local p = context.Profile()
-            return tonumber(p.procArt[key]) or overlay.Designs[key][1].art
-        end
-        local function ColorIndex(key)
+            local nextIndex = (ColorIndex(key) or 0) % #overlay.Colors + 1
+            p.procArtColor[key] = overlay.Colors[nextIndex].key
+            Changed()
+        end)
+        context.Button(layer, "Show", 452, y - 6, 80, function()
+            if WarlockHudPreview and WarlockHudPreview.ProcOverlay then
+                WarlockHudPreview.ProcOverlay(key)
+            end
+        end)
+        context.Button(layer, "Reset", 548, y - 6, 80, function()
             local p = context.Profile()
-            for index, color in ipairs(overlay.Colors) do
-                if color.key == p.procArtColor[key] then return index end
+            p.procArtX[key], p.procArtY[key], p.procArtScale[key] = nil, nil, nil
+            Changed()
+        end)
+
+        -- Line 2: X, Y and scale sliders. Values show while dragging and
+        -- save on release; the open preview follows the drag.
+        local sliders = {}
+        local specs = {
+            { id = "X", field = "procArtX", label = "X offset", min = -400, max = 400, step = 1,
+              x = 170, fallback = 0, fmt = "%d px" },
+            { id = "Y", field = "procArtY", label = "Y offset", min = -400, max = 400, step = 1,
+              x = 350, fallback = 0, fmt = "%d px" },
+            { id = "S", field = "procArtScale", label = "Scale", min = 50, max = 200, step = 5,
+              x = 530, fallback = 100, fmt = "%d%%" },
+        }
+        for _, spec in ipairs(specs) do
+            local label = Text(layer, "", spec.x, y - 52, "GameFontHighlightSmall")
+            local slider = CreateFrame("Slider", nil, layer, "OptionsSliderTemplate")
+            slider:SetSize(150, 17)
+            slider:SetPoint("TOPLEFT", layer, "TOPLEFT", spec.x, y - 68)
+            slider:SetMinMaxValues(spec.min, spec.max)
+            slider:SetValueStep(spec.step)
+            slider:SetObeyStepOnDrag(true)
+            for _, part in ipairs({ "Low", "High", "Text" }) do
+                if slider[part] then slider[part]:SetText("") end
             end
+            local function Round(value)
+                return math.floor(value / spec.step + 0.5) * spec.step
+            end
+            local function Stored(value)
+                -- Scale is stored as a multiplier (1 = 100%).
+                if spec.id == "S" then return value / 100 end
+                return value
+            end
+            slider:SetScript("OnValueChanged", function(_, value)
+                value = Round(value)
+                label:SetText(spec.label .. ": " .. string.format(spec.fmt, value))
+                if WarlockHudPreview and WarlockHudPreview.MoveProc then
+                    WarlockHudPreview.MoveProc(key, spec.id, Stored(value))
+                end
+            end)
+            slider:SetScript("OnMouseUp", function(self)
+                local value = Round(self:GetValue())
+                local p = context.Profile()
+                local current = tonumber(p[spec.field][key])
+                local new = value ~= spec.fallback and Stored(value) or nil
+                if current ~= new then
+                    p[spec.field][key] = new
+                    Changed()
+                end
+            end)
+            slider:EnableMouseWheel(false)
+            label:SetText(spec.label .. ": " .. string.format(spec.fmt, spec.fallback))
+            sliders[spec.id] = { slider = slider, spec = spec }
         end
-        -- A held preview is rebuilt so it shows the new pick.
-        local function Changed()
-            MarkChanged()
-            local held = WarlockHudPreview and WarlockHudPreview.heldKey
-            if held and WarlockHudPreview.ProcOverlay then
-                WarlockHudPreview.ProcOverlay(held, true)
+        context.refreshers[#context.refreshers + 1] = function()
+            local p = context.Profile()
+            for _, entry in pairs(sliders) do
+                local stored = tonumber(p[entry.spec.field][key])
+                local value = stored and (entry.spec.id == "S" and stored * 100 or stored)
+                    or entry.spec.fallback
+                entry.slider:SetValue(value)
             end
-        end
-        for index, key in ipairs(order) do
-            local x = 20 + ((index - 1) % 2) * 345
-            local y = -468 - math.floor((index - 1) / 2) * 84
-            context.Text(procLayout, names[key], x, y - 7, "GameFontHighlight")
-            local swatch = procLayout:CreateTexture(nil, "ARTWORK")
-            swatch:SetSize(30, 30)
-            swatch:SetPoint("TOPLEFT", procLayout, "TOPLEFT", x + 100, y)
-            local back = procLayout:CreateTexture(nil, "BACKGROUND")
-            back:SetAllPoints(swatch)
-            back:SetColorTexture(0, 0, 0, 0.8)
-            local number = context.Text(procLayout, "", x + 158, y - 7, "GameFontHighlight")
-            local function Step(delta)
-                local p = context.Profile()
-                local value = Art(key) + delta
-                value = (value - 1) % overlay.ArtCount + 1
-                p.procArt[key] = value
-                Changed()
-            end
-            context.Button(procLayout, "<", x + 134, y - 2, 22, function()
-                Step(IsShiftKeyDown() and -10 or -1)
-            end)
-            context.Button(procLayout, ">", x + 186, y - 2, 22, function()
-                Step(IsShiftKeyDown() and 10 or 1)
-            end)
-            local colorButton = context.Button(procLayout, "", x + 212, y - 2, 74, function()
-                local p = context.Profile()
-                local nextIndex = (ColorIndex(key) or 0) % #overlay.Colors + 1
-                p.procArtColor[key] = overlay.Colors[nextIndex].key
-                Changed()
-            end)
-            context.Button(procLayout, "Show", x + 290, y - 2, 46, function()
-                if WarlockHudPreview and WarlockHudPreview.ProcOverlay then
-                    WarlockHudPreview.ProcOverlay(key)
-                end
-            end)
-            -- Position offsets: a slider each for left/right and up/down.
-            -- The value shows while dragging; it saves on release.
-            local offsetLabels, offsetSliders = {}, {}
-            for axisIndex, axis in ipairs({ "X", "Y" }) do
-                local field = axis == "X" and "procArtX" or "procArtY"
-                local ax = x + (axisIndex - 1) * 140
-                offsetLabels[axis] = context.Text(procLayout, "", ax, y - 38, "GameFontHighlightSmall")
-                local slider = CreateFrame("Slider", nil, procLayout, "OptionsSliderTemplate")
-                slider:SetSize(130, 17)
-                slider:SetPoint("TOPLEFT", procLayout, "TOPLEFT", ax, y - 52)
-                slider:SetMinMaxValues(-300, 300)
-                slider:SetValueStep(1)
-                slider:SetObeyStepOnDrag(true)
-                for _, part in ipairs({ "Low", "High", "Text" }) do
-                    local label = slider[part]
-                    if label then label:SetText("") end
-                end
-                local function Label(value)
-                    offsetLabels[axis]:SetText(string.format("%s offset: %d", axis, value))
-                end
-                local function Commit(value)
-                    value = math.max(-300, math.min(300, math.floor(value + 0.5)))
-                    local p = context.Profile()
-                    if (tonumber(p[field][key]) or 0) ~= value then
-                        p[field][key] = value ~= 0 and value or nil
-                        Changed()
-                    end
-                end
-                slider:SetScript("OnValueChanged", function(_, value)
-                    Label(math.floor(value + 0.5))
-                    if WarlockHudPreview and WarlockHudPreview.MoveProc then
-                        WarlockHudPreview.MoveProc(key, axis, math.floor(value + 0.5))
-                    end
-                end)
-                slider:SetScript("OnMouseUp", function(self) Commit(self:GetValue()) end)
-                slider:EnableMouseWheel(false)
-                offsetSliders[axis] = slider
-                Label(0)
-            end
-            context.Button(procLayout, "Reset", x + 284, y - 48, 52, function()
-                local p = context.Profile()
-                p.procArtX[key], p.procArtY[key] = nil, nil
-                Changed()
-            end)
-            context.refreshers[#context.refreshers + 1] = function()
-                local p = context.Profile()
-                offsetSliders.X:SetValue(tonumber(p.procArtX[key]) or 0)
-                offsetSliders.Y:SetValue(tonumber(p.procArtY[key]) or 0)
-            end
-            context.refreshers[#context.refreshers + 1] = function()
-                local layer = overlay.Layers(key)[1]
-                swatch:SetTexture(overlay.ArtPath .. layer.art)
-                swatch:SetVertexColor(layer.color[1], layer.color[2], layer.color[3], 1)
-                number:SetText("#" .. layer.art)
-                local colorIndex = ColorIndex(key)
-                colorButton:SetText(colorIndex and overlay.Colors[colorIndex].label or "Default")
-            end
+            local art = overlay.Layers(key)[1]
+            swatch:SetTexture(overlay.ArtPath .. art.art)
+            swatch:SetVertexColor(art.color[1], art.color[2], art.color[3], 1)
+            number:SetText("#" .. art.art)
+            local colorIndex = ColorIndex(key)
+            colorButton:SetText(colorIndex and overlay.Colors[colorIndex].label or "Default")
         end
     end
     return procLayout

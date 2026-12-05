@@ -17,23 +17,30 @@ local PA = "Interface\\AddOns\\ForeverAuras\\PowerAurasMedia\\Auras\\Aura"
 -- pulsing made the earlier designs look muddy.
 overlay.Designs = {
     -- Shadow Trance: runic arcs either side of the character, glowing purple.
-    nightfall = { { art = 1, w = 300, h = 300, x = 0, y = 20, color = { 0.7, 0.3, 1, 1 },
+    nightfall = { { art = 1, w = 300, h = 300, x = 0, y = 0, color = { 0.7, 0.3, 1, 1 },
         blend = "ADD", pulse = true } },
     -- Power Infusion: claw marks either side, gold, outside the other designs.
-    powerinfusion = { { art = 7, w = 380, h = 380, x = 0, y = 20, color = { 1, 0.85, 0.35, 1 } } },
+    powerinfusion = { { art = 7, w = 380, h = 380, x = 0, y = 0, color = { 1, 0.85, 0.35, 1 } } },
     -- Decimation: clean arcs either side of the character, red-orange; sized
     -- between the others so several procs can show at once.
-    decimation = { { art = 6, w = 340, h = 340, x = 0, y = 20, color = { 1, 0.35, 0.1, 1 } } },
+    decimation = { { art = 6, w = 340, h = 340, x = 0, y = 0, color = { 1, 0.35, 0.1, 1 } } },
     -- Soul Harvest: vine arcs either side, green, inside the other designs.
-    soulharvest = { { art = 5, w = 250, h = 250, x = 0, y = 20, color = { 0.45, 1, 0.35, 1 } } },
+    soulharvest = { { art = 5, w = 250, h = 250, x = 0, y = 0, color = { 0.45, 1, 0.35, 1 } } },
 }
 
--- The Procs page size slider scales the designs too: 32 px (the default)
--- is full size, so 20-64 px gives roughly 0.6x to 2x.
-local function Scale()
+-- Each proc has its own scale on the Procs page (1 = the design's size).
+local function Scale(key)
     local profile = WarlockHudAPI and WarlockHudAPI.GetProfile and WarlockHudAPI.GetProfile()
-    local size = profile and tonumber(profile.procSize) or 32
-    return size / 32 * (profile and tonumber(profile.procOverlayScale) or 1)
+    local value = profile and profile.procArtScale and tonumber(profile.procArtScale[key])
+    return math.max(0.5, math.min(2, value or 1))
+end
+overlay.Scale = Scale
+
+-- Overlays sit at fixed offsets from the screen centre, so the Edit Mode
+-- proc mover is only for the icon row.
+function overlay.Active()
+    local profile = WarlockHudAPI and WarlockHudAPI.GetProfile and WarlockHudAPI.GetProfile()
+    return profile ~= nil and profile.procStyle ~= "icons"
 end
 
 -- Colour choices offered on the Procs page.
@@ -130,10 +137,10 @@ end
 function overlay.Decorate(frame, key)
     local layers = overlay.Layers(key)
     if not layers then return false end
-    local scale = Scale()
+    local scale = Scale(key)
     frame:ClearAllPoints()
     frame:SetSize(1, 1)
-    frame:SetPoint("CENTER", UIParent, "CENTER", 0, -20 * scale)
+    frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
     local loadedAny = false
     local textures = {}
     for _, layer in ipairs(layers) do
@@ -197,7 +204,7 @@ function overlay.Init(button, key)
     local layers = overlay.Layers(key)
     local layer = layers and layers[1]
     if layer and button.SetDurationText then
-        local scale = Scale()
+        local scale = Scale(key)
         local text = button:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
         local font, size = text:GetFont()
         if font then text:SetFont(font, math.max(14, math.floor(18 * scale)), "OUTLINE") end

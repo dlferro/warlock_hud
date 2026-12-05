@@ -30,13 +30,16 @@ function WarlockHudOptionsTrackedAuras.Build(context)
     end
     UIDropDownMenu_Initialize(specMenu, function(_, level)
         if (level or 1) ~= 1 then return end
+        -- Blizzard runs this once while the page is built, before the
+        -- profile exists; a nil profile there must not stop the settings file.
+        local profile = Profile()
         local options = { false }
         for _, tree in ipairs(specAuras.Trees) do options[#options + 1] = tree end
         for _, option in ipairs(options) do
             local value = option or nil
             local info = UIDropDownMenu_CreateInfo()
             info.text = SpecChoiceLabel(value)
-            info.checked = Profile().dotSpec == value
+            info.checked = profile ~= nil and profile.dotSpec == value
             info.func = function()
                 Profile().dotSpec = value
                 MarkChanged()

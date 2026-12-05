@@ -54,7 +54,9 @@ function WarlockHudOptionsBlock.Build(context)
         UIDropDownMenu_Initialize(menu, function(_, level, menuList)
             level = level or 1
             local list = bars.Textures()
-            local current = Profile()[key]
+            -- Runs once while the page is built, before the profile exists.
+            local profile = Profile()
+            local current = profile and profile[key]
             if level == 1 then
                 for _, group in ipairs(groups) do
                     local count = 0

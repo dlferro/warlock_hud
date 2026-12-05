@@ -394,7 +394,7 @@ local function ApplyAppearance()
     local p = Profile()
     if not root or not p then return end
     for _, line in ipairs(lines) do
-        WarlockHudFonts.Apply(line, p, "tapwiseFontSize", 11)
+        WarlockHudFonts.Apply(line, p, "tapwiseFontSize", 10)
     end
     root:EnableMouse(not p.tapwiseLocked)
     Place()
@@ -420,7 +420,7 @@ local function Update()
     if tapText ~= "" then texts[#texts + 1] = tapText end
     if p.tapwiseShowWaste then texts[#texts + 1] = WasteText() end
     if #texts == 0 then root:Hide(); return end
-    local size = p.tapwiseFontSize or 11
+    local size = p.tapwiseFontSize or 10
     local width, previous = 160, nil
     for index, line in ipairs(lines) do
         local text = texts[index]
@@ -429,9 +429,9 @@ local function Update()
             line:SetText(text)
             line:ClearAllPoints()
             if previous then
-                line:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, -4)
+                line:SetPoint("TOP", previous, "BOTTOM", 0, -4)
             else
-                line:SetPoint("TOPLEFT", root, "TOPLEFT", 9, -8)
+                line:SetPoint("TOP", root, "TOP", 0, -8)
             end
             previous = line
             width = math.max(width, line:GetStringWidth() + 18)
@@ -457,7 +457,7 @@ local function Build()
     lines = {}
     for index = 1, 3 do
         local line = root:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        line:SetJustifyH("LEFT")
+        line:SetJustifyH("CENTER")
         line:SetShadowColor(0, 0, 0, 1)
         line:SetShadowOffset(1, -1)
         lines[index] = line

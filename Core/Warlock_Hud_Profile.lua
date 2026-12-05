@@ -218,13 +218,18 @@ function WarlockHudProfile.CreateNormalizer(keys)
             tapwiseLocked = false, tapwiseHideWhenIdle = false }) do
             if type(p[key]) ~= "boolean" then p[key] = default end
         end
+        -- TapWise text went from 11 to 10 px by default; move the old default.
+        if not p.tapwiseFontV2 then
+            if tonumber(p.tapwiseFontSize) == 11 then p.tapwiseFontSize = 10 end
+            p.tapwiseFontV2 = true
+        end
         for key, limits in pairs({
             tapwiseCombatManaBelow = { 50, 10, 100 },
             tapwiseCombatHealthFloor = { 60, 10, 95 },
             tapwiseRestManaBelow = { 95, 10, 100 },
             tapwiseRestHealthFloor = { 35, 5, 95 },
             tapwiseTapMargin = { 10, 1, 40 },
-            tapwiseFontSize = { 11, 8, 20 },
+            tapwiseFontSize = { 10, 8, 20 },
         }) do
             p[key] = math.max(limits[2], math.min(limits[3],
                 math.floor((tonumber(p[key]) or limits[1]) + 0.5)))

@@ -1152,6 +1152,13 @@ function WarlockHudStoneDebug()
     Say("picks: " .. tostring(PreferredStone()))
 end
 
+-- The missing-stone icon shows the stone your spec uses.
+function missingBar.PreferredStoneTexture()
+    local stone = PreferredStone()
+    return stone == "firestone" and consumeState.firestoneTexture
+        or stone == "spellstone" and consumeState.spellstoneTexture or nil
+end
+
 local function FindBagItem(pattern)
     if not C_Container or not C_Container.GetContainerNumSlots then return nil end
     for bag = 0, WarlockHudShards.LastBag() do
@@ -1930,7 +1937,7 @@ local function UpdateConsumableGlows()
             consumeState.coating = coating
             local texture = coating == "firestone" and consumeState.firestoneTexture
                 or coating == "spellstone" and consumeState.spellstoneTexture
-                or consumeState.oilTexture
+                or missingBar.PreferredStoneTexture() or consumeState.oilTexture
             consumeState.oilIcon:SetTexture(texture)
             if coating == "firestone" and type(remainingMs) == "number"
                 and remainingMs > 0 and consumeState.coatingCooldown then
@@ -3290,6 +3297,8 @@ local function Build()
         consumeState.firestoneTexture = 134085
         consumeState.spellstoneTexture = C_Item and C_Item.GetItemIconByID
             and C_Item.GetItemIconByID(5522) or 136121
+        local specStone = missingBar.PreferredStoneTexture()
+        if specStone then oilIcon:SetTexture(specStone) end
         oilIcon:SetTexCoord(ICON_CROP, 1 - ICON_CROP, ICON_CROP, 1 - ICON_CROP)
         oilIcon:SetDesaturated(missingBar.ReminderDesaturated(profile.colorActiveConsumes))
         local coatingCooldown = CreateFrame("Cooldown", nil, oilHolder,

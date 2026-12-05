@@ -1219,9 +1219,12 @@ end
 -- (Succubus or Incubus) +15% Fire damage. Shadow builds sacrifice the Imp
 -- and keep a Sayaad out; Fire builds do the reverse. Destruction-leaning
 -- talents mean a Fire build.
+local function FireBuild()
+    return TalentPoints(3) > TalentPoints(1)
+end
+
 local function SpecDemon(forSacrifice)
-    local fire = TalentPoints(3) > TalentPoints(1)
-    local wantImp = forSacrifice ~= fire
+    local wantImp = forSacrifice ~= FireBuild()
     local known = {}
     for _, name in ipairs(KnownDemons()) do known[name] = true end
     if wantImp then return known.Imp and "Imp" or nil end
@@ -1231,13 +1234,19 @@ end
 -- The demon to summon. With Demonic Sacrifice learned, the demon to
 -- sacrifice and the follow-up demon come from the spec unless picked from
 -- the popup for that step. forSacrifice: the demon summoned to sacrifice.
+-- Popup picks are kept per build (Fire or Shadow), so switching spec never
+-- carries the other build's demons over.
+function missingBar.DemonPickKey(forSacrifice)
+    return (FireBuild() and "fire" or "shadow") .. (forSacrifice and "Sacrifice" or "Follow")
+end
+
 local function ChosenDemon(forSacrifice, sacrificeBuild)
     local known = KnownDemons()
     local pick
     if sacrificeBuild then
-        pick = profile and (forSacrifice and profile.missingBarSacrificeDemon
-            or profile.missingBarFollowDemon) or SpecDemon(forSacrifice)
-        pick = pick or SpecDemon(forSacrifice)
+        local picks = profile and profile.missingBarDemonPicks
+        pick = type(picks) == "table" and picks[missingBar.DemonPickKey(forSacrifice)]
+            or SpecDemon(forSacrifice)
     else
         pick = profile and profile.missingBarDemon
     end
@@ -1573,10 +1582,12 @@ function missingBar.MakeDemonPopup(owner)
             if profile then
                 -- The pick applies to the step the icon is on.
                 local stage = groupBuffIcons.demonStage
-                if stage == "summon_sacrifice" then
-                    profile.missingBarSacrificeDemon = name
-                elseif KnownSpellID(18788) == true then
-                    profile.missingBarFollowDemon = name
+                if KnownSpellID(18788) == true then
+                    if type(profile.missingBarDemonPicks) ~= "table" then
+                        profile.missingBarDemonPicks = {}
+                    end
+                    profile.missingBarDemonPicks[missingBar.DemonPickKey(
+                        stage == "summon_sacrifice")] = name
                 else
                     profile.missingBarDemon = name
                 end

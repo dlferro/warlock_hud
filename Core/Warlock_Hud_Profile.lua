@@ -364,8 +364,17 @@ function WarlockHudProfile.CreateNormalizer(keys)
         end
         -- Last demon picked from the combined bar's demon popup.
         if type(p.missingBarDemon) ~= "string" then p.missingBarDemon = nil end
-        if type(p.missingBarSacrificeDemon) ~= "string" then p.missingBarSacrificeDemon = nil end
-        if type(p.missingBarFollowDemon) ~= "string" then p.missingBarFollowDemon = nil end
+        -- Sacrifice and follow-up picks per build: fireSacrifice, fireFollow,
+        -- shadowSacrifice, shadowFollow. The old single picks did not record
+        -- the build they were made for, so they are dropped.
+        p.missingBarSacrificeDemon, p.missingBarFollowDemon = nil, nil
+        if type(p.missingBarDemonPicks) ~= "table" then p.missingBarDemonPicks = {} end
+        for key, value in pairs(p.missingBarDemonPicks) do
+            if type(value) ~= "string" or not (key == "fireSacrifice" or key == "fireFollow"
+                or key == "shadowSacrifice" or key == "shadowFollow") then
+                p.missingBarDemonPicks[key] = nil
+            end
+        end
         if type(p.showOutOfCombat) ~= "table" then p.showOutOfCombat = {} end
         -- Unending Breath is optional and its native button is anchored after
         -- the packed buffs, so keep its settings tile at that same right edge.

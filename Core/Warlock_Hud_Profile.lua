@@ -183,6 +183,20 @@ function WarlockHudProfile.CreateNormalizer(keys)
                 p.specAuraOverrides[key] = nil
             end
         end
+        -- Raid Tools: curse warnings and Banish/Fear timers.
+        for key, default in pairs({ raidCurseWarn = true, raidCurseOther = true,
+            raidCurseCombatOnly = true, raidCurseGroupOnly = true,
+            ccEnabled = true, ccLocked = false, ccSound = true, ccScreenWarning = true }) do
+            if type(p[key]) ~= "boolean" then p[key] = default end
+        end
+        for key, limits in pairs({ ccWarnSeconds = { 5, 1, 15 }, ccScale = { 100, 50, 200 } }) do
+            p[key] = math.max(limits[2], math.min(limits[3],
+                math.floor((tonumber(p[key]) or limits[1]) + 0.5)))
+        end
+        for _, key in ipairs({ "ccX", "ccY" }) do
+            local value = tonumber(p[key])
+            p[key] = value and math.max(0, math.min(1, value)) or nil
+        end
         p.petHealthAlertEnabled = p.petHealthAlertEnabled ~= false
         local alertFrequency = tonumber(p.petHealthAlertFrequency) or 0.3
         p.petHealthAlertFrequency = math.max(0.15, math.min(1,

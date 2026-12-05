@@ -2799,6 +2799,13 @@ local function BuildTargetAuraSlots(auraContainer, utilityAuras, mainOrder, util
             })
         end
     end
+    -- Raid Tools: missing-curse warning and another Warlock's curse.
+    if WarlockHudRaidTools and WarlockHudRaidTools.AddCurseSlots then
+        local anchor, x, iconSize, inMain = RowPlacement("curse", mainOrder, utilityOrder)
+        local ok, err = pcall(WarlockHudRaidTools.AddCurseSlots,
+            inMain and auraContainer or utilityAuras, anchor, x, iconSize)
+        if not ok then Report("Raid Tools curse slot failed: " .. tostring(err)) end
+    end
 end
 
 local function Build()
@@ -4026,6 +4033,13 @@ SlashCmdList.WARLOCKHUD = function(message)
     end
     if message == "stones" and WarlockHudShowStones then
         WarlockHudShowStones()
+        return
+    end
+    if (message == "cctest" or message == "ccstatus") and WarlockHudRaidTools then
+        if message == "cctest" then WarlockHudRaidTools.Test() end
+        Report("Banish/Fear timers: " .. WarlockHudRaidTools.Status())
+        local curseStatus = WarlockHudRaidTools.CurseStatus()
+        Report("Curse warning: " .. (curseStatus or "armed."))
         return
     end
     if message == "trace" and WarlockHudOpenDebugTrace then

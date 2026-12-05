@@ -316,6 +316,14 @@ function WarlockHudAssignmentSpell(category)
     return AssignedSpell(category, key)
 end
 
+-- Your own assignment key for a category, such as "ELEMENTS", or "NONE".
+function WarlockHudAssignmentKey(category)
+    if not Enabled() then return "NONE" end
+    local own = OwnRow()
+    local state = own and assignments[own.guid]
+    return state and state[category] or "NONE"
+end
+
 function WarlockHudSoulstoneAssignmentTarget()
     if not Enabled() then return nil end
     local own = OwnRow()

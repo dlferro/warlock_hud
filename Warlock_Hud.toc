@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Warlock HUD
 ## Notes: Configurable Warlock aura and cooldown HUD with profiles
-## Version: 1.2.0-review104
+## Version: 1.2.0-raid1
 ## SavedVariables: WarlockHudDB
 ## IconTexture: 626007
 
@@ -29,6 +29,7 @@ SpellFeedback/Warlock_Hud_Downranks.lua
 Pets/Warlock_Hud_Grimoires.lua
 Assignments/Warlock_Hud_AssignmentProbe.lua
 Assignments/Warlock_Hud_Assignments.lua
+Raid/Warlock_Hud_RaidTools.lua
 Profiles/Warlock_Hud_Sharing.lua
 Utility/Warlock_Hud_UtilityBar.lua
 Utility/Warlock_Hud_Previews.lua
@@ -45,6 +46,7 @@ Options/Warlock_Hud_OptionsProfiles.lua
 Options/Warlock_Hud_OptionsSharing.lua
 Options/Warlock_Hud_OptionsNotifications.lua
 Options/Warlock_Hud_OptionsSummons.lua
+Options/Warlock_Hud_OptionsRaidTools.lua
 Options/Warlock_Hud_OptionsStones.lua
 Options/Warlock_Hud_OptionsShards.lua
 Options/Warlock_Hud_OptionsAbout.lua

@@ -314,6 +314,24 @@ target changes, or the assignment changes.
 </details>
 
 <details>
+<summary>Raid Tools</summary>
+
+The **Raid Tools** settings page (Group section) picks your raid curse. It is
+the same choice as the Curse column in Group Assignments. While your assigned
+curse is missing on an enemy target, the HUD's Curse slot turns red and pulses.
+Your own curse covers the warning. When another Warlock already has the same
+curse on the target, the slot shows it with a teal border and **OTHER**. By
+default the warning shows only in combat and in a group.
+
+Banish and Fear timers show a bar for your current Banish and Fear target with
+its raid marker. The bar turns red, pulses, and plays a local warning before it
+ends. Timers use your spell rank's duration. When the client lets addons read
+the combat log, resists and early breaks are shown too. Otherwise the bar shows
+when the effect should end. **Test timers** or `/whud cctest` shows sample bars;
+`/whud ccstatus` reports what the tools can see.
+</details>
+
+<details>
 <summary>Multi-Target DoTs</summary>
 
 Enable the view-only tracker, set its out-of-combat visibility, choose threat,

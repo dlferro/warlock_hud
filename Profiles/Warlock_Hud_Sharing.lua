@@ -6,6 +6,9 @@ local alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789
 local sections = {
     bars = { mainSize="number", cooldownSize="number", dotTimerMilliseconds="boolean",
         multiDotEnabled="boolean", multiDotThreatIndicator="boolean",
+        raidCurseWarn="boolean", raidCurseOther="boolean", raidCurseCombatOnly="boolean",
+        raidCurseGroupOnly="boolean", ccEnabled="boolean", ccLocked="boolean", ccSound="boolean",
+        ccScreenWarning="boolean", ccWarnSeconds="number", ccScale="number",
         multiDotDamageEnabled="boolean",
         multiDotHideOutOfCombat="boolean",
         multiDotAlpha="number", multiDotBackgroundAlpha="number",
@@ -31,7 +34,7 @@ local sections = {
         assignmentsEnabled="boolean", assignmentWarnings="boolean", assignmentWindowCompact="boolean",
         assignmentWindowWidth="number", assignmentWindowHeight="number" },
     positions = { x="number", y="number", cooldownX="number", cooldownY="number",
-        multiDotX="number", multiDotY="number",
+        multiDotX="number", multiDotY="number", ccX="number", ccY="number",
         consumeX="number", consumeY="number", consumeLeftAligned="boolean",
         buffX="number", buffY="number",
         buffLeftAligned="boolean", procX="number", procY="number",

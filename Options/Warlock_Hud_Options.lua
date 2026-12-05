@@ -1421,6 +1421,10 @@ ReagentSlider("Gold cap per vendor visit", capY - 30, 1, 100,
 SettingsWindow.AddPage("reagents", "Reagents", "Warlock", reagentsPanel)
 SettingsWindow.AddPage("summons", "Summons", "Group", summons)
 SettingsWindow.AddPage("assignments", "Assignments", "Group", assignmentsPanel)
+SettingsWindow.AddPage("raidtools", "Raid Tools", "Group", WarlockHudOptionsRaidTools.Build({
+    Panel = Panel, Text = Text, Check = Check, Button = Button,
+    Profile = Profile, MarkChanged = MarkChanged, refreshers = refreshers,
+}))
 SettingsWindow.AddPage("notifications", "Notifications", "Group", notifications)
 SettingsWindow.AddPage("profiles", "Profiles", "Profiles", profiles)
 SettingsWindow.AddPage("sharing", "Share Settings", "Profiles", sharingPanel)

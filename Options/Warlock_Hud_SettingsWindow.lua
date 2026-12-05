@@ -345,6 +345,9 @@ local function CreateWindow()
             PlaySound(SOUNDKIT.IG_MAINMENU_CLOSE)
         end
         GameTooltip:Hide()
+        if WarlockHudPreview and WarlockHudPreview.heldKey and WarlockHudPreview.Stop then
+            WarlockHudPreview.Stop()
+        end
     end)
 
     -- Escape closes the window like other UI panels.

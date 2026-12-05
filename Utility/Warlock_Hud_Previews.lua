@@ -19,6 +19,7 @@ local function Profile() return api and api.GetProfile and api.GetProfile() end
 local function Stop()
     if active then active:Hide() end
     active = nil
+    preview.heldKey, preview.heldPiece = nil, nil
 end
 preview.Stop = Stop
 
@@ -112,6 +113,8 @@ end
 
 -- Proc overlays: each enabled proc's art around the character, one after
 -- another.
+local HOLD_SECONDS = 120
+
 local function ProcOverlays(profile, onlyKey)
     Stop()
     local frame = CreateFrame("Frame", nil, UIParent)
@@ -133,11 +136,31 @@ local function ProcOverlays(profile, onlyKey)
             piece.timer:SetPoint("TOP", piece, "CENTER", layer.x * scale,
                 (layer.y + layer.h / 2 - layer.h * 0.12) * scale)
             piece:Hide()
+            -- The offsets the art was built with, so a live slider drag
+            -- can move it by the difference.
+            piece.baseX = tonumber(profile.procArtX and profile.procArtX[key]) or 0
+            piece.baseY = tonumber(profile.procArtY and profile.procArtY[key]) or 0
+            piece.liveX, piece.liveY = piece.baseX, piece.baseY
+            piece.scale = scale * (tonumber(profile.procOverlayScale) or 1)
             pieces[#pieces + 1] = piece
         end
     end
     if #pieces == 0 then frame:Hide() return false end
     local started = GetTime()
+    if onlyKey then
+        -- One proc held on screen until Show is pressed again (or two
+        -- minutes pass), with a looping sample countdown.
+        local piece = pieces[1]
+        piece:Show()
+        preview.heldKey, preview.heldPiece = onlyKey, piece
+        frame:SetScript("OnUpdate", function()
+            local elapsed = GetTime() - started
+            if piece.timer then piece.timer:SetText(string.format("%.1f", 10 - (elapsed % 10))) end
+            if elapsed > HOLD_SECONDS then Stop() end
+        end)
+        active = frame
+        return true
+    end
     frame:SetScript("OnUpdate", function()
         local index = math.floor((GetTime() - started) / 3) + 1
         local left = 3 - ((GetTime() - started) % 3)
@@ -151,11 +174,27 @@ local function ProcOverlays(profile, onlyKey)
     return true
 end
 
--- One proc's overlay, for the graphic picker.
-function preview.ProcOverlay(key)
+-- One proc's overlay, for the graphic picker. It stays up; pressing Show
+-- for the same proc again hides it.
+function preview.ProcOverlay(key, restart)
     local profile = Profile()
     if not profile or not WarlockHudProcOverlay then return false end
+    if not restart and preview.heldKey == key then
+        Stop()
+        return false
+    end
     return ProcOverlays(profile, key)
+end
+
+-- Moves the held preview while an offset slider is dragged.
+function preview.MoveProc(key, axis, value)
+    local piece = preview.heldKey == key and preview.heldPiece
+    if not piece then return end
+    if axis == "X" then piece.liveX = value else piece.liveY = value end
+    piece:ClearAllPoints()
+    piece:SetPoint("CENTER", UIParent, "CENTER",
+        (piece.liveX - piece.baseX) * piece.scale,
+        (piece.liveY - piece.baseY - 20) * piece.scale)
 end
 
 -- Procs: each enabled proc with its pulsing border and countdown.

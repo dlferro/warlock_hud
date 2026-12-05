@@ -294,7 +294,7 @@ function WarlockHudOptionsRows.BuildProcs(context)
     local overlay = WarlockHudProcOverlay
     if overlay then
         context.Text(procLayout, "Overlay graphics", 20, -412, "GameFontNormal")
-        context.Text(procLayout, "Arrows change the graphic (shift: 10 at a time); sliders move it; Show previews it.",
+        context.Text(procLayout, "Arrows change the graphic (shift: 10); sliders move it; Show toggles a live preview.",
             140, -416, "GameFontHighlightSmall")
         local names = { nightfall = "Shadow Trance", decimation = "Decimation",
             powerinfusion = "Power Infusion", soulharvest = "Soul Harvest" }
@@ -309,9 +309,13 @@ function WarlockHudOptionsRows.BuildProcs(context)
                 if color.key == p.procArtColor[key] then return index end
             end
         end
+        -- A held preview is rebuilt so it shows the new pick.
         local function Changed()
             MarkChanged()
-            if WarlockHudPreview and WarlockHudPreview.Stop then WarlockHudPreview.Stop() end
+            local held = WarlockHudPreview and WarlockHudPreview.heldKey
+            if held and WarlockHudPreview.ProcOverlay then
+                WarlockHudPreview.ProcOverlay(held, true)
+            end
         end
         for index, key in ipairs(order) do
             local x = 20 + ((index - 1) % 2) * 345
@@ -378,6 +382,9 @@ function WarlockHudOptionsRows.BuildProcs(context)
                 end
                 slider:SetScript("OnValueChanged", function(_, value)
                     Label(math.floor(value + 0.5))
+                    if WarlockHudPreview and WarlockHudPreview.MoveProc then
+                        WarlockHudPreview.MoveProc(key, axis, math.floor(value + 0.5))
+                    end
                 end)
                 slider:SetScript("OnMouseUp", function(self) Commit(self:GetValue()) end)
                 slider:EnableMouseWheel(false)

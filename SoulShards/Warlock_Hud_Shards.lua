@@ -123,10 +123,32 @@ function WarlockHudShards.CountText(count, profile)
     return count .. "/" .. keep
 end
 
+-- Small outlined count, centered along the icon's bottom edge, sized to
+-- the icon so "12/28" fits inside it.
+function WarlockHudShards.StyleCount(fontString, owner, profile)
+    if not fontString or not owner then return end
+    local width = owner:GetWidth()
+    if type(width) ~= "number" or (issecretvalue and issecretvalue(width)) or width <= 0 then
+        width = 36
+    end
+    local size = math.max(7, math.min(12, math.floor(width * 0.24 + 0.5)))
+    if fontString.whudCountSize == size then return end
+    fontString.whudCountSize = size
+    local path = WarlockHudFonts and WarlockHudFonts.Path(profile) or STANDARD_TEXT_FONT
+    local ok, applied = pcall(fontString.SetFont, fontString, path, size, "OUTLINE")
+    if not ok or applied == false then
+        fontString:SetFont(STANDARD_TEXT_FONT or "Fonts\FRIZQT__.TTF", size, "OUTLINE")
+    end
+    fontString:ClearAllPoints()
+    fontString:SetPoint("BOTTOM", owner, "BOTTOM", 0, 2)
+    fontString:SetJustifyH("CENTER")
+end
+
 function WarlockHudShards.UpdateDisplay(shardState, profile)
     if not shardState.countText then return end
     local count = WarlockHudShards.GetCount()
     if not count then return end
+    WarlockHudShards.StyleCount(shardState.countText, shardState.button, profile)
     shardState.countText:SetText(WarlockHudShards.CountText(count, profile))
     UpdateWarningVisual(shardState, WarlockHudShards.WarningState(count, profile), count)
 end

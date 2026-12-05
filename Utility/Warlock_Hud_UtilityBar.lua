@@ -284,7 +284,7 @@ local function UpdateShardCount()
     local button = buttons.shards
     if not button then return end
     local count = api.GetSoulShardCount and api.GetSoulShardCount()
-    button.count:SetText(count and tostring(count) or "")
+    button.count:SetText(WarlockHudShards.CountText(count, Profile()))
     -- Same red/yellow warning as the old standalone shard icon.
     local state = count and WarlockHudShards.WarningState(count, Profile()) or "NORMAL"
     button.icon:SetVertexColor(1, state == "LOW" and 0.25 or state == "HIGH" and 0.85 or 1,

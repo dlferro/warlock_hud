@@ -213,15 +213,22 @@ function WarlockHudProfile.CreateNormalizer(keys)
                     or key == "petHealthAlertColorG" and 0.015 or 0.015)
         end
         -- TapWise: Life Tap and DoT advice window.
-        for key, default in pairs({ tapwiseEnabled = true, tapwiseShowDots = true,
+        for key, default in pairs({ tapwiseEnabled = true, tapwiseShowDots = false,
             tapwiseShowTap = true, tapwiseShowWaste = true, tapwiseFightSummary = true,
-            tapwiseLocked = false, tapwiseHideWhenIdle = false }) do
+            tapwiseLocked = false, tapwiseHideWhenIdle = false,
+            tapwiseMoveTap = true, tapwiseRestAdvice = true }) do
             if type(p[key]) ~= "boolean" then p[key] = default end
         end
         -- TapWise text went from 11 to 10 px by default; move the old default.
         if not p.tapwiseFontV2 then
             if tonumber(p.tapwiseFontSize) == 11 then p.tapwiseFontSize = 10 end
             p.tapwiseFontV2 = true
+        end
+        -- TapWise became a single Life Tap signal; the DoT line is now an
+        -- extra that starts off.
+        if not p.tapwiseSignalV3 then
+            p.tapwiseShowDots = false
+            p.tapwiseSignalV3 = true
         end
         for key, limits in pairs({
             tapwiseCombatManaBelow = { 50, 10, 100 },
@@ -230,6 +237,7 @@ function WarlockHudProfile.CreateNormalizer(keys)
             tapwiseRestHealthFloor = { 35, 5, 95 },
             tapwiseTapMargin = { 10, 1, 40 },
             tapwiseFontSize = { 10, 8, 20 },
+            tapwiseIconSize = { 36, 20, 64 },
         }) do
             p[key] = math.max(limits[2], math.min(limits[3],
                 math.floor((tonumber(p[key]) or limits[1]) + 0.5)))

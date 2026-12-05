@@ -8,7 +8,7 @@
 WarlockHudTapWise = {}
 local tapwise = WarlockHudTapWise
 
-local root, lines, built
+local root, built
 
 local function Profile()
     return WarlockHudAPI and WarlockHudAPI.GetProfile and WarlockHudAPI.GetProfile()
@@ -44,7 +44,7 @@ for _, spell in ipairs(WarlockHudEffects.Spells) do
     end
 end
 local LIFE_TAP_IDS = { 1454, 1455, 1456, 11687, 11688, 11689 }
-local lifeTapID, lifeTapHealth
+local lifeTapID, lifeTapHealth, lifeTapMana
 
 local function CurrentID(name)
     if not C_Spell or not C_Spell.GetSpellIDForSpellIdentifier then return nil end
@@ -100,6 +100,7 @@ local function LearnSpells()
     end
     local text = Description(lifeTapID)
     lifeTapHealth = text and Number(text:match("([%d,]+)%s+health")) or nil
+    lifeTapMana = text and Number(text:match("([%d,]+)%s+mana")) or nil
 end
 
 local function Tracked(dot)
@@ -295,22 +296,11 @@ end
 local GREEN, RED, YELLOW, GREY = "|cff40ff40", "|cffff5050", "|cffffd040", "|cffa0a0a0"
 
 local function DotAdvice()
-    if not HostileTarget() then return GREY .. "No hostile target|r" end
-    if healthHidden then
-        local percent
-        if UnitHealthPercent and CurveConstants and CurveConstants.ScaleTo100 then
-            local ok, value = pcall(UnitHealthPercent, "target", false, CurveConstants.ScaleTo100)
-            if ok and value ~= nil then
-                local formatted, text = pcall(string.format, "Target %.0f%%", value)
-                if formatted then percent = text end
-            end
-        end
-        -- The formatted text stays hidden from Lua; only the game draws it.
-        if percent then return "Target 100%", percent end
-        return GREY .. "Target health hidden: TTD paused|r"
-    end
+    -- Shows only when it has an answer: no target, hidden target health or
+    -- too few samples leave the line out.
+    if not HostileTarget() or healthHidden then return nil end
     local ttd = TimeToDie()
-    if not ttd then return YELLOW .. "TTD measuring...|r  DoT the mob that dies last" end
+    if not ttd then return nil end
     local parts, any = {}, false
     -- Banes share one slot: recommend Doom only when the target outlives it.
     local agony, doom = DOT_BY_NAME["Bane of Agony"], DOT_BY_NAME["Bane of Doom"]
@@ -339,6 +329,7 @@ local function DotAdvice()
     return GREEN .. ttdText .. "|r  " .. table.concat(parts, " ")
 end
 
+-- Health % one Life Tap costs.
 local function TapMargin(p)
     local maximum = Read(UnitHealthMax, "player")
     if lifeTapHealth and type(maximum) == "number" and maximum > 0 then
@@ -347,14 +338,32 @@ local function TapMargin(p)
     return p.tapwiseTapMargin
 end
 
+-- Mana % one Life Tap gives back, or nil when it can't be read.
+local function TapGain()
+    local maximum = Read(UnitPowerMax, "player", 0)
+    local gain = lifeTapMana or lifeTapHealth
+    if gain and type(maximum) == "number" and maximum > 0 then
+        return gain / maximum * 100
+    end
+end
+
 ---------------------------------------------------------------------------
--- In-combat Life Tap advice with hidden values. Forever hides your health
--- and mana from addons in combat, but the game can still compare them to a
--- threshold for us: a step curve turns the hidden percent into 0 or 1, and
--- that hidden 0/1 drives the alpha of three overlapping messages so exactly
--- one shows. Lua never learns the numbers.
+-- The Life Tap signal. One icon, one word:
+--   Life Tap (green)   mana is low enough that the tap is not wasted, and
+--                      your health stays above your floor after paying it
+--   Low health (red)   you need mana but tapping would drop you too low
+--   nothing            mana is fine, or a tap would overfill it
+-- While you move you can't cast, so the tap is free: the signal then shows
+-- as soon as a whole tap fits in your mana bar.
+--
+-- Forever hides your health and mana from addons in combat (and sometimes
+-- outside it). The game can still compare them to a threshold for us: a
+-- step curve turns the hidden percent into 0 or 1, and that hidden 0/1
+-- drives the alpha of the two states, so exactly the right one shows.
+-- Lua never learns the numbers.
 ---------------------------------------------------------------------------
-local curveTap = { key = nil }
+local signal
+local curves = {}
 
 local function CurvesAvailable()
     return C_CurveUtil and C_CurveUtil.CreateCurve and UnitPowerPercent
@@ -371,89 +380,71 @@ local function StepCurve(threshold, low, high)
     return curve
 end
 
-local function UpdateCurveCurves(p, margin)
-    local healthNeeded = math.min(100, p.tapwiseCombatHealthFloor + margin) / 100
-    local manaBelow = p.tapwiseCombatManaBelow / 100
-    local key = string.format("%.3f:%.3f", healthNeeded, manaBelow)
-    if curveTap.key == key then return true end
-    local ok = pcall(function()
-        curveTap.manaLow = StepCurve(manaBelow, 1, 0)
-        curveTap.manaFine = StepCurve(manaBelow, 0, 1)
-        curveTap.hpOK = StepCurve(healthNeeded, 0, 1)
-        curveTap.hpLow = StepCurve(healthNeeded, 1, 0)
-    end)
-    curveTap.key = ok and key or nil
-    return ok
+local function Curve(threshold, low, high)
+    local key = string.format("%.3f:%d:%d", threshold, low, high)
+    if curves[key] == nil then
+        local ok, curve = pcall(StepCurve, threshold, low, high)
+        curves[key] = ok and curve or false
+    end
+    return curves[key] or nil
 end
 
--- Returns true when the overlay is showing the advice.
-local function CurveTapAdvice(p, margin, anchor)
-    local overlay = curveTap.overlay
-    if not overlay or not CurvesAvailable() or not UpdateCurveCurves(p, margin) then
-        return false
+local function Moving()
+    local speed = Read(GetUnitSpeed, "player")
+    return type(speed) == "number" and speed > 0
+end
+
+-- Mana % to tap below and health % needed to tap, for this moment.
+local function Thresholds(p, inCombat, moving)
+    local gain = TapGain()
+    local room = gain and math.max(1, 100 - gain) or 100
+    local manaBelow
+    if not inCombat then
+        manaBelow = p.tapwiseRestManaBelow
+    elseif moving and p.tapwiseMoveTap ~= false then
+        manaBelow = room
+    else
+        manaBelow = p.tapwiseCombatManaBelow
     end
+    manaBelow = math.min(manaBelow, room)
+    local floor = inCombat and p.tapwiseCombatHealthFloor or p.tapwiseRestHealthFloor
+    return manaBelow, math.min(100, floor + TapMargin(p))
+end
+
+-- Sets the two states' alphas. Returns false when nothing could be read.
+local function ApplySignal(p, inCombat)
+    local manaBelow, healthNeeded = Thresholds(p, inCombat, Moving())
+    local tap, low = signal.tap, signal.low
+    local hp, mp = HealthPercent("player"), ManaPercent("player")
+    if hp and mp then
+        local manaLow = mp < manaBelow and 1 or 0
+        local healthOK = hp >= healthNeeded and 1 or 0
+        tap:SetAlpha(healthOK)
+        tap.inner:SetAlpha(manaLow)
+        low:SetAlpha(1 - healthOK)
+        low.inner:SetAlpha(manaLow)
+        return true
+    end
+    if not CurvesAvailable() then return false end
+    local manaPower = Enum.PowerType and Enum.PowerType.Mana or 0
+    local manaCurve = Curve(manaBelow / 100, 1, 0)
+    local okCurve = Curve(healthNeeded / 100, 0, 1)
+    local lowCurve = Curve(healthNeeded / 100, 1, 0)
+    if not manaCurve or not okCurve or not lowCurve then return false end
     local function Value(func, ...)
         local ok, value = pcall(func, ...)
         if ok and value ~= nil then return value end
     end
-    local manaPower = Enum.PowerType and Enum.PowerType.Mana or 0
-    local manaLow = Value(UnitPowerPercent, "player", manaPower, false, curveTap.manaLow)
-    local manaFine = Value(UnitPowerPercent, "player", manaPower, false, curveTap.manaFine)
-    local hpOK = Value(UnitHealthPercent, "player", false, curveTap.hpOK)
-    local hpLow = Value(UnitHealthPercent, "player", false, curveTap.hpLow)
-    if manaLow == nil or manaFine == nil or hpOK == nil or hpLow == nil then return false end
-    local ok = pcall(function()
-        overlay.tapGate:SetAlpha(hpOK)
-        overlay.tap:SetAlpha(manaLow)
-        overlay.wandGate:SetAlpha(hpLow)
-        overlay.wand:SetAlpha(manaLow)
-        overlay.fine:SetAlpha(manaFine)
-    end)
-    if not ok then return false end
-    overlay:ClearAllPoints()
-    overlay:SetAllPoints(anchor)
-    overlay:Show()
-    return true
-end
-
-local function TapAdvice(p)
-    if Flag(UnitIsDeadOrGhost, "player") then return "" end
-    local hp, mp = HealthPercent("player"), ManaPercent("player")
-    if not hp or not mp then
-        if Flag(UnitAffectingCombat, "player") ~= false and CurvesAvailable() then
-            return "CURVE"
-        end
-        return GREY .. "Health or mana hidden: tap advice paused|r"
-    end
-    local margin = TapMargin(p)
-    if Flag(UnitAffectingCombat, "player") then
-        local threat = UnitThreatSituation and Read(UnitThreatSituation, "player")
-        if type(threat) == "number" and threat >= 2 then
-            return RED .. "No tap: you have aggro|r"
-        end
-        if mp < p.tapwiseCombatManaBelow then
-            if hp - margin >= p.tapwiseCombatHealthFloor then
-                return GREEN .. "Life Tap now|r"
-            end
-            return YELLOW .. "Low mana, HP too low to tap: wand|r"
-        end
-        return GREY .. "Mana fine|r"
-    end
-    local canTap = hp - margin >= p.tapwiseRestHealthFloor
-    if mp < p.tapwiseRestManaBelow and canTap then return GREEN .. "Tap to full, then eat|r" end
-    if mp < p.tapwiseRestManaBelow then return YELLOW .. "Eat + drink (HP too low to tap)|r" end
-    if hp < 90 then return YELLOW .. "Eat (or bandage)|r" end
-    return GREEN .. "Ready to pull|r", true
-end
-
-local function WasteText()
-    local current = fight.dots > 0 and fight or nil
-    local shown = current or lastFight
-    if not shown then return GREY .. "Wasted DoT mana: none yet|r" end
-    local label = current and "This fight" or "Last fight"
-    local color = shown.wasted >= 1 and YELLOW or GREEN
-    return string.format("%s%s: ~%d mana wasted|r %s(%d cut, %d clipped)|r", color, label,
-        math.floor(shown.wasted + 0.5), GREY, shown.cut, shown.clipped)
+    local manaLow = Value(UnitPowerPercent, "player", manaPower, false, manaCurve)
+    local healthOK = Value(UnitHealthPercent, "player", false, okCurve)
+    local healthLow = Value(UnitHealthPercent, "player", false, lowCurve)
+    if manaLow == nil or healthOK == nil or healthLow == nil then return false end
+    return pcall(function()
+        tap:SetAlpha(healthOK)
+        tap.inner:SetAlpha(manaLow)
+        low:SetAlpha(healthLow)
+        low.inner:SetAlpha(manaLow)
+    end) and true or false
 end
 
 ---------------------------------------------------------------------------
@@ -476,18 +467,24 @@ local function Place()
         x * UIParent:GetWidth(), y * UIParent:GetHeight())
 end
 
+local function LifeTapIcon()
+    local texture = lifeTapID and C_Spell and C_Spell.GetSpellTexture
+        and Read(C_Spell.GetSpellTexture, lifeTapID)
+    return texture or 136126 -- Spell_Shadow_BurningSpirit
+end
+
 local function ApplyAppearance()
     local p = Profile()
     if not root or not p then return end
-    for _, line in ipairs(lines) do
-        WarlockHudFonts.Apply(line, p, "tapwiseFontSize", 10, "tapwiseFontFace")
+    local size = p.tapwiseIconSize or 36
+    for _, state in ipairs({ signal.tap, signal.low }) do
+        state.icon:SetSize(size, size)
+        state.icon:SetTexture(LifeTapIcon())
+        WarlockHudFonts.Apply(state.text, p, "tapwiseFontSize", 10, "tapwiseFontFace")
     end
-    local overlay = curveTap.overlay
-    if overlay then
-        for _, message in ipairs({ overlay.tap, overlay.wand, overlay.fine }) do
-            WarlockHudFonts.Apply(message, p, "tapwiseFontSize", 10, "tapwiseFontFace")
-        end
-    end
+    WarlockHudFonts.Apply(signal.dots, p, "tapwiseFontSize", 10, "tapwiseFontFace")
+    WarlockHudFonts.Apply(signal.hint, p, "tapwiseFontSize", 10, "tapwiseFontFace")
+    root:SetSize(math.max(120, size + 80), size + (p.tapwiseFontSize or 10) + 14)
     root:EnableMouse(not p.tapwiseLocked)
     Place()
 end
@@ -495,65 +492,55 @@ end
 local function Update()
     local p = Profile()
     if not root or not p then return end
-    if not p.tapwiseEnabled then root:Hide(); return end
-    local now = GetTime()
-    SampleTarget(now)
-    ScanDeaths(now)
-    local texts = {}
-    local tapText, ready = "", false
-    if p.tapwiseShowTap and lifeTapID then tapText, ready = TapAdvice(p) end
-    local inCombat = Flag(UnitAffectingCombat, "player")
-    if p.tapwiseHideWhenIdle and not inCombat and not HostileTarget()
-        and (ready or not p.tapwiseShowTap) then
+    if not p.tapwiseEnabled or not lifeTapID or Flag(UnitIsDeadOrGhost, "player") then
         root:Hide()
         return
     end
-    local hiddenText, tapLine = {}, nil
-    if p.tapwiseShowDots then
-        local text, hidden = DotAdvice()
-        texts[#texts + 1] = text
-        if hidden ~= nil then hiddenText[#texts] = hidden end
+    SampleTarget(GetTime())
+    ScanDeaths(GetTime())
+    local inCombat = Flag(UnitAffectingCombat, "player") and true or false
+    -- Unlocked, out of combat: show a frame to drag.
+    local unlocked = not p.tapwiseLocked and not inCombat
+    signal.back:SetShown(unlocked)
+    signal.hint:SetShown(unlocked)
+    local shown = ApplySignal(p, inCombat)
+    if not inCombat and p.tapwiseRestAdvice == false then shown = false end
+    signal.states:SetShown(shown)
+    signal.low.text:SetText(inCombat and "Low health" or "Eat first")
+    -- In combat a threat warning beats the signal: never tap with aggro.
+    local threat = inCombat and UnitThreatSituation and Read(UnitThreatSituation, "player")
+    if shown and type(threat) == "number" and threat >= 2 then
+        signal.tap:SetAlpha(0)
     end
-    if tapText == "CURVE" then
-        -- Reserve the widest message's width; the overlay draws over it.
-        texts[#texts + 1] = "Low mana, HP too low: wand"
-        tapLine = #texts
-    elseif tapText ~= "" then
-        texts[#texts + 1] = tapText
-    end
-    if p.tapwiseShowWaste then texts[#texts + 1] = WasteText() end
-    if #texts == 0 then root:Hide(); return end
-    local size = p.tapwiseFontSize or 10
-    local width, previous = 160, nil
-    for index, line in ipairs(lines) do
-        local text = texts[index]
-        line:SetShown(text ~= nil)
-        if text then
-            line:SetText(text)
-            line:ClearAllPoints()
-            if previous then
-                line:SetPoint("TOP", previous, "BOTTOM", 0, -4)
-            else
-                line:SetPoint("TOP", root, "TOP", 0, -8)
-            end
-            previous = line
-            line:SetAlpha(index == tapLine and 0 or 1)
-            local ok, measured = pcall(function() return line:GetStringWidth() + 18 end)
-            width = ok and type(measured) == "number" and math.max(width, measured) or width
-            if hiddenText[index] ~= nil then pcall(line.SetText, line, hiddenText[index]) end
-        end
-    end
-    root:SetSize(math.ceil(width), #texts * (size + 4) + 12)
-    local overlayShown = false
-    if tapLine and lines[tapLine] then
-        overlayShown = CurveTapAdvice(p, TapMargin(p), lines[tapLine])
-        if not overlayShown then
-            lines[tapLine]:SetAlpha(1)
-            lines[tapLine]:SetText(GREY .. "Health or mana hidden: tap advice paused|r")
-        end
-    end
-    if curveTap.overlay and not overlayShown then curveTap.overlay:Hide() end
+    local dotText
+    if p.tapwiseShowDots then dotText = DotAdvice() end
+    signal.dots:SetShown(dotText ~= nil)
+    if dotText then signal.dots:SetText(dotText) end
     root:Show()
+end
+
+local function State(parent, label, r, g, b, desaturate)
+    local state = CreateFrame("Frame", nil, parent)
+    state:SetAllPoints(parent)
+    local inner = CreateFrame("Frame", nil, state)
+    inner:SetAllPoints(state)
+    state.inner = inner
+    local icon = inner:CreateTexture(nil, "ARTWORK")
+    icon:SetPoint("TOP", inner, "TOP", 0, -4)
+    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    if desaturate then icon:SetDesaturated(true) end
+    local edge = inner:CreateTexture(nil, "BACKGROUND")
+    edge:SetPoint("TOPLEFT", icon, "TOPLEFT", -2, 2)
+    edge:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 2, -2)
+    edge:SetColorTexture(r, g, b, 1)
+    local text = inner:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    text:SetPoint("TOP", icon, "BOTTOM", 0, -4)
+    text:SetTextColor(r, g, b)
+    text:SetShadowColor(0, 0, 0, 1)
+    text:SetShadowOffset(1, -1)
+    text:SetText(label)
+    state.icon, state.text = icon, text
+    return state
 end
 
 local function Build()
@@ -562,42 +549,26 @@ local function Build()
     if class ~= "WARLOCK" then return end
     built = true
     root = CreateFrame("Frame", "WarlockHudTapWiseFrame", UIParent)
-    root:SetSize(220, 44)
+    root:SetSize(120, 60)
     root:SetFrameStrata("MEDIUM")
     root:SetMovable(true)
     root:SetClampedToScreen(true)
     root:RegisterForDrag("LeftButton")
-    WarlockHudWindowChrome.SetBackground(root)
-    WarlockHudWindowChrome.AddBorder(root)
-    lines = {}
-    for index = 1, 3 do
-        local line = root:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        line:SetJustifyH("CENTER")
-        line:SetShadowColor(0, 0, 0, 1)
-        line:SetShadowOffset(1, -1)
-        lines[index] = line
-    end
-    do
-        local overlay = CreateFrame("Frame", nil, root)
-        overlay:Hide()
-        local function Message(parent, text)
-            local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-            fs:SetPoint("CENTER", overlay, "CENTER")
-            fs:SetJustifyH("CENTER")
-            fs:SetShadowColor(0, 0, 0, 1)
-            fs:SetShadowOffset(1, -1)
-            fs:SetText(text)
-            return fs
-        end
-        overlay.tapGate = CreateFrame("Frame", nil, overlay)
-        overlay.tapGate:SetAllPoints(overlay)
-        overlay.wandGate = CreateFrame("Frame", nil, overlay)
-        overlay.wandGate:SetAllPoints(overlay)
-        overlay.tap = Message(overlay.tapGate, GREEN .. "Life Tap now|r")
-        overlay.wand = Message(overlay.wandGate, YELLOW .. "Low mana, HP too low: wand|r")
-        overlay.fine = Message(overlay, GREY .. "Mana fine|r")
-        curveTap.overlay = overlay
-    end
+    signal = {}
+    signal.back = root:CreateTexture(nil, "BACKGROUND")
+    signal.back:SetAllPoints(root)
+    signal.back:SetColorTexture(0, 0.65, 0.85, 0.25)
+    signal.hint = root:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    signal.hint:SetPoint("BOTTOM", root, "TOP", 0, 3)
+    signal.hint:SetText("TapWise (drag)")
+    signal.states = CreateFrame("Frame", nil, root)
+    signal.states:SetAllPoints(root)
+    signal.tap = State(signal.states, "Life Tap", 0.25, 1, 0.25)
+    signal.low = State(signal.states, "Low health", 1, 0.3, 0.3, true)
+    signal.dots = root:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    signal.dots:SetPoint("TOP", root, "BOTTOM", 0, -2)
+    signal.dots:SetShadowColor(0, 0, 0, 1)
+    signal.dots:SetShadowOffset(1, -1)
     root:SetScript("OnDragStart", function(self)
         local p = Profile()
         if p and not p.tapwiseLocked and not InCombatLockdown() then self:StartMoving() end
@@ -620,7 +591,7 @@ local function Build()
     local driver, elapsed = CreateFrame("Frame"), 0
     driver:SetScript("OnUpdate", function(_, dt)
         elapsed = elapsed + dt
-        if elapsed < 0.25 then return end
+        if elapsed < 0.2 then return end
         elapsed = 0
         Update()
     end)
@@ -679,11 +650,8 @@ function tapwise.Debug()
         Probe("tPct", UnitHealthPercent, "target", true,
             CurveConstants and CurveConstants.ScaleTo100),
     }, " ")
-    if root and lines then
-        for index, line in ipairs(lines) do
-            if line:IsShown() then out[#out + 1] = "line" .. index .. ": " .. (line:GetText() or "") end
-        end
-    end
+    out[#out + 1] = "tapHealth=" .. tostring(lifeTapHealth) .. " tapMana=" .. tostring(lifeTapMana)
+        .. " moving=" .. tostring(Moving())
     return out
 end
 

@@ -36,6 +36,53 @@ function WarlockHudOptionsBlock.Build(context)
     end)
     preset:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
+    -- A strip of each texture on the right of its menu entry. The menu's
+    -- buttons are shared with every other dropdown, so the strips hide
+    -- again whenever that menu level closes.
+    local hookedLevels = {}
+    local function HidePreviews(level)
+        local index = 1
+        while true do
+            local button = _G["DropDownList" .. level .. "Button" .. index]
+            if not button then break end
+            if button.whudPreview then
+                button.whudPreview:Hide()
+                button.whudPreviewEdge:Hide()
+            end
+            index = index + 1
+        end
+    end
+    local function PreviewLastButton(level, path, r, g, b)
+        local list = _G["DropDownList" .. level]
+        local button = list and _G["DropDownList" .. level .. "Button" .. (list.numButtons or 0)]
+        if not button then return end
+        if not hookedLevels[level] then
+            hookedLevels[level] = true
+            list:HookScript("OnHide", function() HidePreviews(level) end)
+        end
+        if not path then
+            if button.whudPreview then
+                button.whudPreview:Hide()
+                button.whudPreviewEdge:Hide()
+            end
+            return
+        end
+        if not button.whudPreview then
+            local edge = button:CreateTexture(nil, "BACKGROUND")
+            edge:SetSize(92, 12)
+            edge:SetPoint("RIGHT", button, "RIGHT", -4, 0)
+            edge:SetColorTexture(0, 0, 0, 1)
+            local strip = button:CreateTexture(nil, "ARTWORK")
+            strip:SetPoint("TOPLEFT", edge, "TOPLEFT", 1, -1)
+            strip:SetPoint("BOTTOMRIGHT", edge, "BOTTOMRIGHT", -1, 1)
+            button.whudPreview, button.whudPreviewEdge = strip, edge
+        end
+        button.whudPreview:SetTexture(path)
+        button.whudPreview:SetVertexColor(r, g, b, 1)
+        button.whudPreview:Show()
+        button.whudPreviewEdge:Show()
+    end
+
     -- Texture menu with a preview strip of the chosen texture.
     local function TextureMenu(key, x, y, fallbackColor, colorKey)
         Text(panel, "Texture", x, y - 5, "GameFontHighlight")
@@ -69,6 +116,7 @@ function WarlockHudOptionsBlock.Build(context)
                         info.hasArrow, info.notCheckable = true, true
                         info.menuList = group.prefix
                         UIDropDownMenu_AddButton(info, level)
+                        PreviewLastButton(level, nil)
                     end
                 end
             else
@@ -77,11 +125,14 @@ function WarlockHudOptionsBlock.Build(context)
                         local info = UIDropDownMenu_CreateInfo()
                         info.text = entry.label:gsub("^Ellesmere: ", "")
                         info.checked = current == entry.key
+                        info.minWidth = 240
                         info.func = function()
                             Choose(entry.key)
                             CloseDropDownMenus()
                         end
                         UIDropDownMenu_AddButton(info, level)
+                        local r, g, b = bars.ParseColor(profile and profile[colorKey], fallbackColor)
+                        PreviewLastButton(level, entry.path, r, g, b)
                     end
                 end
             end

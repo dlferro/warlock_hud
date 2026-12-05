@@ -269,6 +269,10 @@ end
 local function Dropdown(region, cfg)
     local menu = MenuFrame(region, cfg.menuWidth)
     UIDropDownMenu_Initialize(menu, function(_, level)
+        -- UIDropDownMenu_Initialize runs this at once, while the settings
+        -- file loads and before the profile exists: an error here stops
+        -- every later page from being added.
+        if not Profile() then return end
         local current = Get(cfg)
         for _, item in ipairs(Values(cfg)) do
             local info = UIDropDownMenu_CreateInfo()
@@ -314,6 +318,7 @@ local function FontDropdown(region, cfg)
     end
     UIDropDownMenu_Initialize(menu, function(_, level)
         local p = Profile()
+        if not p then return end
         local current = Current()
         local function Add(text, value, checked)
             local info = UIDropDownMenu_CreateInfo()
@@ -662,8 +667,11 @@ function Builder:Row(left, right)
         divider:SetPoint("BOTTOM", frame, "BOTTOM", 0, 8)
         divider:SetColorTexture(1, 1, 1, 0.06)
     end
-    BuildHalf(leftRegion, left)
-    BuildHalf(rightRegion, right)
+    -- A broken setting must not stop the rest of the settings from loading.
+    for _, half in ipairs({ { leftRegion, left }, { rightRegion, right } }) do
+        local ok, err = pcall(BuildHalf, half[1], half[2])
+        if not ok then geterrorhandler()(err) end
+    end
     self.y = self.y - ROW_H - 2
     return { frame = frame, left = leftRegion, right = rightRegion }
 end

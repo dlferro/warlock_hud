@@ -20,6 +20,47 @@ function WarlockHudOptionsTrackedAuras.Build(context)
             .. "Turn this off to ignore spec defaults and use one manual list.",
         nil, 22, 5)
     local specStatus = Text(spells, "", 20, -71, "GameFontHighlightSmall")
+    -- Override for the detected spec: pick a tree's DoT defaults by hand.
+    Text(spells, "DoTs for", 400, -49, "GameFontHighlight")
+    local specMenu = CreateFrame("Frame", nil, spells, "UIDropDownMenuTemplate")
+    specMenu:SetPoint("TOPLEFT", spells, "TOPLEFT", 450, -40)
+    UIDropDownMenu_SetWidth(specMenu, 150)
+    local function SpecChoiceLabel(value)
+        return value and specAuras.Labels[value] or "My talents (auto)"
+    end
+    UIDropDownMenu_Initialize(specMenu, function(_, level)
+        if (level or 1) ~= 1 then return end
+        local options = { false }
+        for _, tree in ipairs(specAuras.Trees) do options[#options + 1] = tree end
+        for _, option in ipairs(options) do
+            local value = option or nil
+            local info = UIDropDownMenu_CreateInfo()
+            info.text = SpecChoiceLabel(value)
+            info.checked = Profile().dotSpec == value
+            info.func = function()
+                Profile().dotSpec = value
+                MarkChanged()
+            end
+            UIDropDownMenu_AddButton(info, level)
+        end
+    end)
+    specMenu:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("DoTs for")
+        GameTooltip:AddLine("My talents (auto) uses the tree with the most talent points. "
+            .. "Pick a tree to use its DoT defaults whatever your talents say, for "
+            .. "example a Demonology/Destruction hybrid that plays like Destruction.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    specMenu:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    refreshers[#refreshers + 1] = function()
+        UIDropDownMenu_SetText(specMenu, SpecChoiceLabel(Profile().dotSpec))
+        if specAuras.IsAuto(Profile()) then
+            UIDropDownMenu_EnableDropDown(specMenu)
+        else
+            UIDropDownMenu_DisableDropDown(specMenu)
+        end
+    end
     local function GovernedBySpec(spell)
         return specAuras.PresetValue(Profile(), spell.name) ~= nil
     end
@@ -31,6 +72,9 @@ function WarlockHudOptionsTrackedAuras.Build(context)
         if not specAuras.IsAuto(Profile()) then
             specStatus:SetText("Manual: check effects to track. Banes, Curses, and "
                 .. "Drains share one HUD slot.")
+        elseif specAuras.IsForced(Profile()) then
+            specStatus:SetText("Using " .. specAuras.Labels[Profile().dotSpec]
+                .. " defaults (talents " .. split .. "). Your changes stay with that spec.")
         elseif spec then
             specStatus:SetText("Spec: " .. specAuras.Labels[spec] .. " (" .. split
                 .. "). Boxes start from its defaults; your changes stay with this spec.")
@@ -141,7 +185,7 @@ function WarlockHudOptionsTrackedAuras.Build(context)
                     GameTooltip:SetText(spell.name)
                     GameTooltip:AddLine(help, 1, 1, 1, true)
                     if GovernedBySpec(spell) then
-                        local label = specAuras.Labels[specAuras.Spec()] or "Spec"
+                        local label = specAuras.Labels[specAuras.ActiveSpec(Profile())] or "Spec"
                         local default = specAuras.PresetValue(Profile(), spell.name)
                         local line = label .. " default: " .. (default and "tracked" or "not tracked") .. "."
                         if specAuras.Override(Profile(), spell.name) ~= nil then
@@ -173,6 +217,7 @@ function WarlockHudOptionsTrackedAuras.Build(context)
     ResetPageButton(spells, "Tracked Auras", function()
         for _, spell in ipairs(api.Spells) do Profile().enabled[spell.name] = nil end
         Profile().autoTrackedAuras = true
+        Profile().dotSpec = nil
         specAuras.ClearOverrides(Profile())
         Profile().defaultDotIcons = {}
         Profile().colorActiveDoTs = nil

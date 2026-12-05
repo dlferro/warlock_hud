@@ -5,6 +5,7 @@ local dirty = false
 local NUMERIC_DEFAULTS = {
     mainSize = 48, cooldownSize = 24, buffSize = 24,
     procSize = 32, consumeSize = 24, shardSize = 32, utilityBarSize = 32,
+    mainHeight = 30, manaBarHeight = 12, castBarHeight = 20,
 }
 
 local LABELS = {
@@ -784,7 +785,7 @@ local function LinkedTargetUtilityRows(parent)
     local allKeys = #api.MainKeys + #api.CooldownKeys
     local columns, boxColumns, cellWidth, cellHeight = 11, 12, 50, 38
     local gridRows = math.max(1, math.ceil(allKeys / columns))
-    local firstTitleY = -155
+    local firstTitleY = -185
     local gridHeight = gridRows * cellHeight + 18
     local secondTitleY = firstTitleY - 20 - gridHeight - 15
     local nameplatesY = secondTitleY - 20 - gridHeight - 10
@@ -793,6 +794,7 @@ local function LinkedTargetUtilityRows(parent)
     local function ResetBoth()
         local defaults = DefaultProfile()
         ResetRowValues("mainSize", "mainOrder", api.MainKeys, defaults)
+        Profile().mainHeight = math.floor(Profile().mainSize * 0.625 + 0.5)
         ResetRowValues("cooldownSize", "cooldownOrder", api.CooldownKeys, defaults)
         WarlockHudSpecAuras.ResetOrder(Profile())
         MarkChanged()
@@ -1344,6 +1346,42 @@ SettingsWindow.AddPage("buffs", "Buffs", "HUD", buffLayout, {
 })
 refreshers[#refreshers + 1] = function() SettingsWindow.Refresh() end
 SettingsWindow.AddPage("procs", "Procs", "HUD", procLayout)
+
+-- Mana & Cast Bars page: the bars attached to the Target DoTs row.
+local barsPanel = Panel("Warlock HUD - Mana & Cast Bars")
+Text(barsPanel, "Both bars are attached to the Target DoTs row: they move with it in Edit Mode and match its width.",
+    20, -50, "GameFontHighlightSmall")
+Text(barsPanel, "Mana bar", 20, -80, "GameFontNormal")
+Check(barsPanel, 20, -105, "Show the mana bar above Target DoTs",
+    function() return Profile().manaBarEnabled ~= false end,
+    function(value) Profile().manaBarEnabled = value end,
+    "A thin blue bar with your current mana. Forever hides your mana numbers in combat; the bar still fills from the hidden value.")
+Check(barsPanel, 20, -135, "Show the mana value on the bar",
+    function() return Profile().manaBarText ~= false end,
+    function(value) Profile().manaBarText = value end)
+SizeSlider(barsPanel, "Mana bar height", "manaBarHeight", 6, 30, 20, -170)
+Text(barsPanel, "Cast bar", 20, -215, "GameFontNormal")
+Check(barsPanel, 20, -240, "Show the cast bar under the HUD",
+    function() return Profile().castBarEnabled ~= false end,
+    function(value) Profile().castBarEnabled = value end,
+    "Spell icon, name, elapsed / total time. It sits under the Utility row when that row is just below Target DoTs, otherwise under Target DoTs. Blizzard's own cast bar is not changed.")
+Check(barsPanel, 20, -270, "Show latency",
+    function() return Profile().castBarLatency ~= false end,
+    function(value) Profile().castBarLatency = value end,
+    "Red end of the bar: your world latency. Casting the next spell once the bar reaches the red part queues it without a gap.")
+SizeSlider(barsPanel, "Cast bar height", "castBarHeight", 10, 40, 20, -305)
+Button(barsPanel, "Test cast bar", 20, -350, 140, function()
+    if not (WarlockHudBars and WarlockHudBars.TestCast(2.5)) then
+        print("|cffff7a7aWarlock HUD:|r The HUD must be built and the cast bar on to test it.")
+    end
+end)
+ResetPageButton(barsPanel, "Mana & Cast Bars", function()
+    local p = Profile()
+    p.manaBarEnabled, p.manaBarText, p.manaBarHeight = true, true, 12
+    p.castBarEnabled, p.castBarLatency, p.castBarHeight = true, true, 20
+    MarkChanged()
+end, 470, -350)
+SettingsWindow.AddPage("bars", "Mana & Cast Bars", "HUD", barsPanel)
 
 -- Utility Bar page: show it, and order or hide its buttons.
 local utilityPanel = Panel("Warlock HUD - Utility Bar")

@@ -11,13 +11,20 @@ specAuras.Labels = {
 
 -- Spells missing from every preset (Curses, Fear, Banish) always follow the
 -- manual checkboxes. Talent-only effects still appear only when learned.
--- A spec tracks an effect only when its PvE rotation uses it. Affliction
--- keeps Drain Soul for its execute phase; other drains are utility casts.
+-- A spec tracks an effect only when its PvE rotation uses it (Warcraft
+-- Tavern's Forever guides, November 2026):
+--   Affliction (Wrack or SM/Ruin): Bane of Agony, Corruption, Siphon Life;
+--     Bane of Doom on long fights in the SM/Ruin build. Drains are utility.
+--   Demonology (Fire or Shadow): Demonic Brand from Searing Pain, Bane of
+--     Doom (Agony on short fights), Immolate, Corruption.
+--   Destruction (Sayaad or Demonic Sacrifice): Bane of Doom (Agony on short
+--     fights), Immolate, Corruption, Bane of Havoc on a second target.
+-- Hybrid builds (Demo/Destro, SM/Ruin) follow the tree with the most points.
 specAuras.Presets = {
     affliction = {
         ["Corruption"] = true, ["Immolate"] = false, ["Siphon Life"] = true,
         ["Bane of Agony"] = true, ["Bane of Doom"] = true, ["Bane of Havoc"] = false,
-        ["Drain Soul"] = true, ["Drain Life"] = false, ["Drain Mana"] = false,
+        ["Drain Soul"] = false, ["Drain Life"] = false, ["Drain Mana"] = false,
         ["Demonic Brand"] = false,
     },
     demonology = {
@@ -75,6 +82,34 @@ local function TreePoints(tab, group)
     return total
 end
 
+-- Points per tree. Forever keeps talents in a C_Traits tree and reports 0
+-- through the classic talent APIs, so the HUD's reader (Warlock_Hud.lua,
+-- WarlockHudTalentPoints) goes first; the classic APIs are the fallback.
+local function ReadPoints(group)
+    local reader = WarlockHudTalentPoints
+    if type(reader) == "function" then
+        local points, total = {}, 0
+        for tab, key in ipairs(specAuras.Trees) do
+            local ok, spent = pcall(reader, tab)
+            if not ok or type(spent) ~= "number" then
+                points = nil
+                break
+            end
+            points[key] = spent
+            total = total + spent
+        end
+        if points and total > 0 then return points, total end
+    end
+    local points, total = {}, 0
+    for tab, key in ipairs(specAuras.Trees) do
+        local spent = TreePoints(tab, group)
+        if spent == nil then return nil end
+        points[key] = spent
+        total = total + spent
+    end
+    return points, total
+end
+
 -- Returns the spec key and a points table, or nil before any talent is spent
 -- and when two trees tie for the most points. The cache is keyed to the
 -- active talent group, so a dual-spec switch recomputes even before the
@@ -82,25 +117,40 @@ end
 function specAuras.Spec()
     local group = ActiveGroup()
     if cacheValid and group == cachedGroup then return cachedSpec, cachedPoints end
-    cachedGroup = group
-    local points, best, bestPoints, tied = {}, nil, 0, false
-    for tab, key in ipairs(specAuras.Trees) do
-        local spent = TreePoints(tab, group)
-        if spent == nil then
-            -- Talent data is not ready. Do not cache a missing answer.
-            return nil, nil
-        end
-        points[key] = spent
+    local points, total = ReadPoints(group)
+    -- Talent data is not ready. Do not cache a missing answer.
+    if not points then return nil, nil end
+    local best, bestPoints, tied = nil, 0, false
+    for _, key in ipairs(specAuras.Trees) do
+        local spent = points[key]
         if spent > bestPoints then
             best, bestPoints, tied = key, spent, false
         elseif spent == bestPoints and spent > 0 then
             tied = true
         end
     end
-    cachedSpec = not tied and best or nil
-    cachedPoints = points
-    cacheValid = true
-    return cachedSpec, cachedPoints
+    -- Zero points can mean the trait tree has not loaded yet: answer, but
+    -- read again next time instead of caching "no spec".
+    if total > 0 then
+        cachedGroup = group
+        cachedSpec = not tied and best or nil
+        cachedPoints = points
+        cacheValid = true
+    end
+    return not tied and best or nil, points
+end
+
+-- The spec whose DoT defaults apply: the player's forced choice on Tracked
+-- Auras (profile.dotSpec), otherwise the detected talent spec.
+function specAuras.ActiveSpec(profile)
+    local forced = type(profile) == "table" and profile.dotSpec
+    if forced and specAuras.Presets[forced] then return forced end
+    return (specAuras.Spec())
+end
+
+function specAuras.IsForced(profile)
+    return type(profile) == "table" and profile.dotSpec ~= nil
+        and specAuras.Presets[profile.dotSpec] ~= nil
 end
 
 function specAuras.Invalidate() cacheValid = false end
@@ -112,7 +162,7 @@ end
 -- The spec default for this spell, or nil when the manual choice applies.
 function specAuras.PresetValue(profile, spellName)
     if not specAuras.IsAuto(profile) then return nil end
-    local spec = specAuras.Spec()
+    local spec = specAuras.ActiveSpec(profile)
     local preset = spec and specAuras.Presets[spec]
     if not preset then return nil end
     return preset[spellName]
@@ -120,13 +170,13 @@ end
 
 -- Per-spec player changes on top of the defaults, stored as a flat boolmap
 -- ("affliction:Drain Life" = true) so share codes can carry it.
-local function OverrideKey(spellName)
-    local spec = specAuras.Spec()
+local function OverrideKey(profile, spellName)
+    local spec = specAuras.ActiveSpec(profile)
     return spec and (spec .. ":" .. spellName)
 end
 
 function specAuras.Override(profile, spellName)
-    local key = OverrideKey(spellName)
+    local key = OverrideKey(profile, spellName)
     local overrides = type(profile) == "table" and profile.specAuraOverrides
     if not key or type(overrides) ~= "table" then return nil end
     return overrides[key]
@@ -142,7 +192,7 @@ function specAuras.SetTracked(profile, spellName, value)
         return
     end
     if type(profile.specAuraOverrides) ~= "table" then profile.specAuraOverrides = {} end
-    local key = OverrideKey(spellName)
+    local key = OverrideKey(profile, spellName)
     if value == preset then
         profile.specAuraOverrides[key] = nil
     else
@@ -192,11 +242,11 @@ end
 -- Slots a spec does not use go last. Utility keys moved into the Target
 -- DoTs row keep their positions; only target slots are reordered.
 specAuras.RotationOrders = {
-    affliction = { "corruption", "bane", "siphonlife", "curse", "drain",
+    affliction = { "bane", "corruption", "siphonlife", "curse", "drain",
         "immolate", "demonicbrand" },
-    demonology = { "corruption", "immolate", "bane", "demonicbrand", "curse",
+    demonology = { "demonicbrand", "bane", "immolate", "corruption", "curse",
         "drain", "siphonlife" },
-    destruction = { "immolate", "corruption", "bane", "curse", "drain",
+    destruction = { "bane", "immolate", "corruption", "curse", "drain",
         "siphonlife", "demonicbrand" },
 }
 
@@ -249,7 +299,7 @@ end
 function specAuras.ApplyOrder(profile)
     if type(profile) ~= "table" or type(profile.mainOrder) ~= "table" then return end
     if type(profile.specMainOrder) ~= "table" then profile.specMainOrder = {} end
-    local spec = specAuras.IsAuto(profile) and specAuras.Spec() or nil
+    local spec = specAuras.IsAuto(profile) and specAuras.ActiveSpec(profile) or nil
     local wanted = spec or (specAuras.IsAuto(profile) and profile.orderSpec) or "manual"
     if profile.orderSpec == wanted then return end
     if profile.orderSpec == nil or profile.orderSpec == "manual" then
@@ -303,7 +353,8 @@ end
 
 local events = CreateFrame("Frame")
 for _, event in ipairs({ "PLAYER_LOGIN", "PLAYER_TALENT_UPDATE",
-    "ACTIVE_TALENT_GROUP_CHANGED", "CHARACTER_POINTS_CHANGED", "SPELLS_CHANGED" }) do
+    "ACTIVE_TALENT_GROUP_CHANGED", "CHARACTER_POINTS_CHANGED", "SPELLS_CHANGED",
+    "TRAIT_CONFIG_UPDATED" }) do
     pcall(events.RegisterEvent, events, event)
 end
 events:SetScript("OnEvent", specAuras.Invalidate)

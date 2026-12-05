@@ -268,6 +268,22 @@ function WarlockHudProfile.CreateNormalizer(keys)
         if p.procArtTimer ~= false then p.procArtTimer = true end
         p.procOverlayScale = math.max(0.5, math.min(2, tonumber(p.procOverlayScale) or 1))
         p.utilityBarSize = math.max(16, math.min(64, tonumber(p.utilityBarSize) or 32))
+        -- Target DoTs icons are wide and short to save room: mainSize is the
+        -- width and mainHeight the height (never taller than wide).
+        p.mainHeight = math.max(12, math.min(p.mainSize,
+            tonumber(p.mainHeight) or math.floor(p.mainSize * 0.625 + 0.5)))
+        -- Mana and cast bars that sit on the Target DoTs row.
+        p.manaBarEnabled = p.manaBarEnabled ~= false
+        p.manaBarText = p.manaBarText ~= false
+        p.manaBarHeight = math.max(6, math.min(30, tonumber(p.manaBarHeight) or 12))
+        p.castBarEnabled = p.castBarEnabled ~= false
+        p.castBarLatency = p.castBarLatency ~= false
+        p.castBarHeight = math.max(10, math.min(40, tonumber(p.castBarHeight) or 20))
+        -- Which spec's DoT defaults apply: nil follows talents, or a forced tree.
+        if p.dotSpec ~= "affliction" and p.dotSpec ~= "demonology"
+            and p.dotSpec ~= "destruction" then
+            p.dotSpec = nil
+        end
         -- Reagent restocking at vendors: off unless turned on.
         p.restockEnabled = p.restockEnabled == true
         if type(p.restockTargets) ~= "table" then p.restockTargets = {} end

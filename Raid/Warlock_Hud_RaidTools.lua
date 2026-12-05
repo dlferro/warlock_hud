@@ -87,7 +87,11 @@ local function CurseTracked(spell)
 end
 
 -- Called from the HUD build (out of combat) with the curse slot's place.
-function raid.AddCurseSlots(container, anchor, x, iconSize)
+function raid.AddCurseSlots(container, anchor, x, iconSize, iconHeight)
+    iconHeight = iconHeight or iconSize
+    -- Short Target DoTs icons show a band from the middle of the artwork.
+    local half = 0.42 * math.min(1, iconHeight / math.max(1, iconSize))
+    local top, bottom = 0.5 - half, 0.5 + half
     curse.overlay = nil
     local p = Profile()
     local spell = AssignedCurse()
@@ -99,14 +103,14 @@ function raid.AddCurseSlots(container, anchor, x, iconSize)
     -- below the native aura buttons, which cover them while a curse is up.
     local overlay = { regions = {} }
     local tint = anchor:CreateTexture(nil, "OVERLAY")
-    tint:SetSize(iconSize, iconSize)
+    tint:SetSize(iconSize, iconHeight)
     tint:SetPoint("CENTER", anchor, "CENTER", x, 0)
     tint:SetColorTexture(0.85, 0.05, 0.05, 0.45)
     overlay.regions[#overlay.regions + 1] = tint
-    local thickness = math.max(2, math.floor(iconSize / 14))
+    local thickness = math.max(2, math.floor(iconHeight / 14))
     for _, edge in ipairs({
         { "TOP", iconSize, thickness }, { "BOTTOM", iconSize, thickness },
-        { "LEFT", thickness, iconSize }, { "RIGHT", thickness, iconSize },
+        { "LEFT", thickness, iconHeight }, { "RIGHT", thickness, iconHeight },
     }) do
         local line = anchor:CreateTexture(nil, "OVERLAY", nil, 2)
         line:SetSize(edge[2], edge[3])
@@ -120,7 +124,7 @@ function raid.AddCurseSlots(container, anchor, x, iconSize)
     label:SetTextColor(1, 0.85, 0.2)
     label:SetShadowColor(0, 0, 0, 1)
     label:SetShadowOffset(1, -1)
-    if iconSize < 34 then label:SetText("!") end
+    if iconHeight < 34 then label:SetText("!") end
     overlay.regions[#overlay.regions + 1] = label
     for _, region in ipairs(overlay.regions) do region:Hide() end
     curse.overlay = overlay
@@ -136,26 +140,26 @@ function raid.AddCurseSlots(container, anchor, x, iconSize)
     container:AddAuraSlot("raidtools-curse-other", "HARMFUL", {
         candidateFilters = { includeSpellIDs = ids },
         initializeFrame = function(button)
-            button:SetSize(iconSize, iconSize)
+            button:SetSize(iconSize, iconHeight)
             button:ClearAllPoints()
             button:SetPoint("CENTER", anchor, "CENTER", x, 0)
             local icon = button:CreateTexture(nil, "ARTWORK")
             icon:SetAllPoints(button)
-            icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+            icon:SetTexCoord(0.08, 0.92, top, bottom)
             button:SetIcon(icon)
             local cast = SpellTexture(current or spell.ids[1])
             if cast then
                 local castIcon = button:CreateTexture(nil, "ARTWORK", nil, 1)
                 castIcon:SetAllPoints(button)
                 castIcon:SetTexture(cast)
-                castIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+                castIcon:SetTexCoord(0.08, 0.92, top, bottom)
             end
             local shade = button:CreateTexture(nil, "OVERLAY")
             shade:SetAllPoints(button)
             shade:SetColorTexture(0.1, 0.55, 0.65, 0.35)
             for _, edge in ipairs({
                 { "TOP", iconSize, 2 }, { "BOTTOM", iconSize, 2 },
-                { "LEFT", 2, iconSize }, { "RIGHT", 2, iconSize },
+                { "LEFT", 2, iconHeight }, { "RIGHT", 2, iconHeight },
             }) do
                 local line = button:CreateTexture(nil, "OVERLAY", nil, 2)
                 line:SetSize(edge[2], edge[3])
@@ -164,7 +168,7 @@ function raid.AddCurseSlots(container, anchor, x, iconSize)
             end
             local text = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
             text:SetPoint("BOTTOM", button, "BOTTOM", 0, 3)
-            text:SetText(iconSize < 34 and "+" or "OTHER")
+            text:SetText(iconHeight < 34 and "+" or "OTHER")
             text:SetTextColor(0.6, 1, 1)
             text:SetShadowColor(0, 0, 0, 1)
             text:SetShadowOffset(1, -1)

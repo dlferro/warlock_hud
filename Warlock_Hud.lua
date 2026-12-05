@@ -2,6 +2,7 @@
 -- data or computes a timer. Each spell rank has its own aura ID.
 local SPELLS = WarlockHudEffects.Spells
 local ICON_SIZE = 48
+local ICON_HEIGHT = 30
 local COOLDOWN_ICON_SIZE = 24
 local BUFF_ICON_SIZE = 24
 local consumeState = { size = 24, keys = {
@@ -13,6 +14,24 @@ local PROC_ICON_SIZE = 32
 local ICON_SPACING = 1
 local BORDER_SIZE = 1
 local ICON_CROP = (1 - 1 / 1.3) / 2
+
+-- Texture coordinates that fill a width x height icon without stretching:
+-- a short icon shows a horizontal band from the middle of the artwork.
+local function IconCoords(width, height)
+    local left, right, top, bottom = ICON_CROP, 1 - ICON_CROP, ICON_CROP, 1 - ICON_CROP
+    if type(width) == "number" and type(height) == "number" and width > 0
+        and height > 0 and height ~= width then
+        local span = 1 - 2 * ICON_CROP
+        if height < width then
+            local half = span * height / width / 2
+            top, bottom = 0.5 - half, 0.5 + half
+        else
+            local half = span * width / height / 2
+            left, right = 0.5 - half, 0.5 + half
+        end
+    end
+    return left, right, top, bottom
+end
 local IN_RANGE_COLOR = CreateColor(1, 1, 1, 1)
 local OUT_OF_RANGE_COLOR = CreateColor(1, 0.2, 0.2, 1)
 
@@ -245,6 +264,7 @@ local function InitializeProfiles()
     -- Sort Target DoTs by the current spec's rotation (or its saved order).
     WarlockHudSpecAuras.ApplyOrder(profile)
     ICON_SIZE = profile.mainSize
+    ICON_HEIGHT = math.min(ICON_SIZE, profile.mainHeight or ICON_SIZE)
     COOLDOWN_ICON_SIZE = profile.cooldownSize
     BUFF_ICON_SIZE = profile.buffSize
     consumeState.size = profile.consumeSize
@@ -419,23 +439,26 @@ local RACIALS = WarlockHudPlayerEffects.Racials
 
 local function RowPlacement(key, mainOrder, utilityOrder)
     local x = Position(mainOrder, key, ICON_SIZE)
-    if x then return rowFrames.hudAnchor, x, ICON_SIZE, true end
+    if x then return rowFrames.hudAnchor, x, ICON_SIZE, true, ICON_HEIGHT end
     x = Position(utilityOrder, key, COOLDOWN_ICON_SIZE)
-    if x then return rowFrames.cooldownAnchor, x, COOLDOWN_ICON_SIZE, false end
+    if x then
+        return rowFrames.cooldownAnchor, x, COOLDOWN_ICON_SIZE, false, COOLDOWN_ICON_SIZE
+    end
 end
 
-local function MakeBorder(anchor, x, iconSize)
+local function MakeBorder(anchor, x, iconSize, iconHeight)
     iconSize = iconSize or ICON_SIZE
+    iconHeight = iconHeight or iconSize
     local border = CreateFrame("Frame", nil, anchor)
-    border:SetSize(iconSize + 2 * BORDER_SIZE, iconSize + 2 * BORDER_SIZE)
+    border:SetSize(iconSize + 2 * BORDER_SIZE, iconHeight + 2 * BORDER_SIZE)
     border:SetPoint("CENTER", anchor, "CENTER", x, 0)
     border:SetFrameStrata(hudRoot:GetFrameStrata())
     border:SetFrameLevel(hudRoot:GetFrameLevel() + 3)
     local edges = {
         { "TOP", iconSize + 2 * BORDER_SIZE, BORDER_SIZE },
         { "BOTTOM", iconSize + 2 * BORDER_SIZE, BORDER_SIZE },
-        { "LEFT", BORDER_SIZE, iconSize + 2 * BORDER_SIZE },
-        { "RIGHT", BORDER_SIZE, iconSize + 2 * BORDER_SIZE },
+        { "LEFT", BORDER_SIZE, iconHeight + 2 * BORDER_SIZE },
+        { "RIGHT", BORDER_SIZE, iconHeight + 2 * BORDER_SIZE },
     }
     for _, edgeInfo in ipairs(edges) do
         local edge = border:CreateTexture(nil, "OVERLAY")
@@ -461,11 +484,11 @@ local function MakeNativeButtonBorder(button, iconSize)
     end
 end
 
-local function MakeReminderGlow(anchor, x, border, iconSize, red)
+local function MakeReminderGlow(anchor, x, border, iconSize, red, iconHeight)
     local glow = CreateFrame("Frame", nil, anchor)
     -- The border texture has transparent padding. Give it room outside the
     -- icon so the yellow pulse remains visible after row-three icons move.
-    glow:SetSize(iconSize + 16, iconSize + 16)
+    glow:SetSize(iconSize + 16, (iconHeight or iconSize) + 16)
     glow:SetPoint("CENTER", anchor, "CENTER", x, 0)
     glow:SetFrameStrata(hudRoot:GetFrameStrata())
     glow:SetFrameLevel(hudRoot:GetFrameLevel() + 1)
@@ -1091,6 +1114,8 @@ local function TalentPoints(tab)
     if TreePoints(1) + TreePoints(2) + TreePoints(3) > 0 then return TreePoints(tab) end
     return SignatureCount(tab)
 end
+-- Tracked Auras reads the spec through this (Core/Warlock_Hud_SpecAuras.lua).
+WarlockHudTalentPoints = TalentPoints
 
 -- Destruction uses Firestone (Fire damage and crit). Affliction uses
 -- Spellstone (Shadow damage and haste). Demonology follows its secondary
@@ -2259,24 +2284,25 @@ function WarlockHudPositionAssignmentHighlights()
     end
 end
 
-function WarlockHudPrepareAssignmentFlash(root, size)
+function WarlockHudPrepareAssignmentFlash(root, size, height)
     assignmentFlashes = {}
     for _, key in ipairs({ "curse", "bane" }) do
         local frame = CreateFrame("Frame", nil, root)
         frame:SetFrameLevel(root:GetFrameLevel() + 6)
-        frame:SetSize(size, size)
+        height = height or size
+        frame:SetSize(size, height)
         local tint = frame:CreateTexture(nil, "OVERLAY")
         tint:SetAllPoints(frame)
         tint:SetColorTexture(0.48, 0.12, 0.82, 0.5)
         local edges = {
             { "BOTTOM", "TOP", 0, 0, size + 8, 3, 0.85 },
             { "TOP", "BOTTOM", 0, 0, size + 8, 3, 0.85 },
-            { "RIGHT", "LEFT", 0, 0, 3, size + 8, 0.85 },
-            { "LEFT", "RIGHT", 0, 0, 3, size + 8, 0.85 },
+            { "RIGHT", "LEFT", 0, 0, 3, height + 8, 0.85 },
+            { "LEFT", "RIGHT", 0, 0, 3, height + 8, 0.85 },
             { "BOTTOM", "TOP", 0, 3, size + 14, 3, 0.3 },
             { "TOP", "BOTTOM", 0, -3, size + 14, 3, 0.3 },
-            { "RIGHT", "LEFT", -3, 0, 3, size + 14, 0.3 },
-            { "LEFT", "RIGHT", 3, 0, 3, size + 14, 0.3 },
+            { "RIGHT", "LEFT", -3, 0, 3, height + 14, 0.3 },
+            { "LEFT", "RIGHT", 3, 0, 3, height + 14, 0.3 },
         }
         for _, edge in ipairs(edges) do
             local glow = frame:CreateTexture(nil, "OVERLAY")
@@ -2389,7 +2415,8 @@ local function BuildProcAnchor(saved, procOrder)
         rowFrames.procAnchor:SetPoint("CENTER", UIParent, "BOTTOMLEFT",
             saved.procX * UIParent:GetWidth(), saved.procY * UIParent:GetHeight())
     else
-        rowFrames.procAnchor:SetPoint("BOTTOM", rowFrames.hudAnchor, "TOP", 0, 12)
+        rowFrames.procAnchor:SetPoint("BOTTOM", rowFrames.hudAnchor, "TOP", 0,
+            12 + (WarlockHudBars and WarlockHudBars.TopInset(profile) or 0))
     end
     rowFrames.procMover = CreateFrame("Button", nil, rowFrames.procAnchor)
     rowFrames.procMover:SetAllPoints(rowFrames.procAnchor)
@@ -2632,7 +2659,7 @@ local function BuildMainAnchor(saved, mainOrder)
     mainOrder = type(saved.mainOrder) == "table" and saved.mainOrder or mainOrder
     local rowWidth = math.max(1, #mainOrder * ICON_SIZE + math.max(0, #mainOrder - 1) * ICON_SPACING)
     rowFrames.hudAnchor = CreateFrame("Frame", nil, WarlockHudRowVisibility.masks.main)
-    rowFrames.hudAnchor:SetSize(rowWidth, ICON_SIZE)
+    rowFrames.hudAnchor:SetSize(rowWidth, ICON_HEIGHT)
     rowFrames.hudAnchor:SetMovable(true)
     rowFrames.hudAnchor:SetClampedToScreen(true)
     if type(saved) == "table" and type(saved.x) == "number" and type(saved.y) == "number" then
@@ -2683,7 +2710,7 @@ local function BuildMainAnchor(saved, mainOrder)
 end
 
 local function BuildTargetAuraSlots(auraContainer, utilityAuras, mainOrder, utilityOrder, rowWidth)
-    auraContainer:SetSize(rowWidth, ICON_SIZE)
+    auraContainer:SetSize(rowWidth, ICON_HEIGHT)
     auraContainer:SetPoint("CENTER", rowFrames.hudAnchor, "CENTER")
     local countdownFontReady = WarlockHudFonts.ConfigureCountdown(
         "WarlockHudTargetCountdownFont", profile, "fontTimerSize", 14)
@@ -2704,7 +2731,7 @@ local function BuildTargetAuraSlots(auraContainer, utilityAuras, mainOrder, util
         local groupKey = spell.group == 2
             and (spell.name == "Banish" and "banish" or "fear")
             or MAIN_KEYS[spell.slot]
-        local anchor, x, iconSize, inMain = RowPlacement(groupKey, mainOrder, utilityOrder)
+        local anchor, x, iconSize, inMain, iconHeight = RowPlacement(groupKey, mainOrder, utilityOrder)
         if x and available
             and next(includeSpellIDs) then
             if not baseCreated[groupKey] then
@@ -2726,11 +2753,11 @@ local function BuildTargetAuraSlots(auraContainer, utilityAuras, mainOrder, util
                     and C_Spell.GetSpellIDForSpellIdentifier(preview.name)
                     or preview.ids[1]
                 local icon = anchor:CreateTexture(nil, "ARTWORK")
-                icon:SetSize(iconSize, iconSize)
+                icon:SetSize(iconSize, iconHeight)
                 icon:SetPoint("CENTER", anchor, "CENTER", x, 0)
                 icon:SetTexture(CastSpellTexture(preview, previewID)
                     or CastSpellTexture(spell, currentSpellID))
-                icon:SetTexCoord(ICON_CROP, 1 - ICON_CROP, ICON_CROP, 1 - ICON_CROP)
+                icon:SetTexCoord(IconCoords(iconSize, iconHeight))
                 if spell.group ~= 2 then
                     icon:SetDesaturated(profile.colorActiveDoTs ~= false)
                 end
@@ -2738,7 +2765,7 @@ local function BuildTargetAuraSlots(auraContainer, utilityAuras, mainOrder, util
                     spell = spell, key = groupKey,
                     rangeSpell = spell.talentEffect and { name = "Searing Pain" }
                         or preview,
-                    icon = icon, border = MakeBorder(anchor, x, iconSize),
+                    icon = icon, border = MakeBorder(anchor, x, iconSize, iconHeight),
                 }
                 baseCreated[groupKey] = true
             end
@@ -2749,7 +2776,7 @@ local function BuildTargetAuraSlots(auraContainer, utilityAuras, mainOrder, util
                     includeSpellIDs = includeSpellIDs,
                 },
                 initializeFrame = function(button)
-                    button:SetSize(iconSize, iconSize)
+                    button:SetSize(iconSize, iconHeight)
                     button:ClearAllPoints()
                     button:SetPoint("CENTER", anchor, "CENTER", x, 0)
                     if spell.name == "Immolate" and groupBuffIcons.conflagrate then
@@ -2759,7 +2786,7 @@ local function BuildTargetAuraSlots(auraContainer, utilityAuras, mainOrder, util
 
                     local auraIcon = button:CreateTexture(nil, "ARTWORK")
                     auraIcon:SetAllPoints(button)
-                    auraIcon:SetTexCoord(ICON_CROP, 1 - ICON_CROP, ICON_CROP, 1 - ICON_CROP)
+                    auraIcon:SetTexCoord(IconCoords(iconSize, iconHeight))
                     if spell.group ~= 2 then
                         auraIcon:SetDesaturated(profile.colorActiveDoTs == false)
                     end
@@ -2774,8 +2801,7 @@ local function BuildTargetAuraSlots(auraContainer, utilityAuras, mainOrder, util
                             local castIcon = button:CreateTexture(nil, "OVERLAY")
                             castIcon:SetAllPoints(button)
                             castIcon:SetTexture(castTexture)
-                            castIcon:SetTexCoord(ICON_CROP, 1 - ICON_CROP,
-                                ICON_CROP, 1 - ICON_CROP)
+                            castIcon:SetTexCoord(IconCoords(iconSize, iconHeight))
                             castIcon:SetDesaturated(profile.colorActiveDoTs == false)
                         end
                     end
@@ -2812,9 +2838,9 @@ local function BuildTargetAuraSlots(auraContainer, utilityAuras, mainOrder, util
     end
     -- Raid Tools: missing-curse warning and another Warlock's curse.
     if WarlockHudRaidTools and WarlockHudRaidTools.AddCurseSlots then
-        local anchor, x, iconSize, inMain = RowPlacement("curse", mainOrder, utilityOrder)
+        local anchor, x, iconSize, inMain, iconHeight = RowPlacement("curse", mainOrder, utilityOrder)
         local ok, err = pcall(WarlockHudRaidTools.AddCurseSlots,
-            inMain and auraContainer or utilityAuras, anchor, x, iconSize)
+            inMain and auraContainer or utilityAuras, anchor, x, iconSize, iconHeight)
         if not ok then Report("Raid Tools curse slot failed: " .. tostring(err)) end
     end
 end
@@ -2856,7 +2882,7 @@ local function Build()
         mask:SetAllPoints(UIParent)
         WarlockHudRowVisibility.masks[key] = mask
     end
-    WarlockHudPrepareAssignmentFlash(WarlockHudRowVisibility.masks.main, ICON_SIZE)
+    WarlockHudPrepareAssignmentFlash(WarlockHudRowVisibility.masks.main, ICON_SIZE, ICON_HEIGHT)
 
     local auraContainer = CreateFrame("AuraContainer", nil,
         WarlockHudRowVisibility.masks.main, "CustomAuraContainerTemplate")
@@ -2967,6 +2993,9 @@ local function Build()
     missingBar.order = barOrder
     local saved = profile
     local rowWidth = BuildMainAnchor(saved, mainOrder)
+    -- Width of the icons actually shown, for the mana and cast bars.
+    rowFrames.visibleMainWidth = #mainOrder * ICON_SIZE
+        + math.max(0, #mainOrder - 1) * ICON_SPACING
 
     local cooldownWidth = BuildCooldownAnchor(saved, cooldownOrder)
 
@@ -2977,15 +3006,15 @@ local function Build()
     BuildProcAnchor(saved, procOrder)
 
     for _, stone in ipairs(STONES) do
-        local anchor, x, iconSize = RowPlacement(
+        local anchor, x, iconSize, _, iconHeight = RowPlacement(
             stone.name == "Healthstone" and "healthstone" or "soulstone",
             mainOrder, cooldownOrder)
         if x then
         local icon = anchor:CreateTexture(nil, "ARTWORK")
-        icon:SetSize(iconSize, iconSize)
+        icon:SetSize(iconSize, iconHeight)
         icon:SetPoint("CENTER", anchor, "CENTER", x, 0)
         icon:SetTexture(C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(stone.defaultID))
-        icon:SetTexCoord(ICON_CROP, 1 - ICON_CROP, ICON_CROP, 1 - ICON_CROP)
+        icon:SetTexCoord(IconCoords(iconSize, iconHeight))
         if stone.name == "Soulstone" then
             soulstoneLabel = anchor:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
             soulstoneLabel:SetPoint("TOP", anchor, "BOTTOM", 0, -5)
@@ -2998,10 +3027,10 @@ local function Build()
         cooldown:SetDrawBling(false)
         cooldown:SetDrawEdge(false)
         ConfigureCooldownNumbers(cooldown)
-        local border = MakeBorder(anchor, x, iconSize)
+        local border = MakeBorder(anchor, x, iconSize, iconHeight)
         local glow
         if stone.name == "Soulstone" then
-            glow = MakeReminderGlow(anchor, x, border, iconSize, true)
+            glow = MakeReminderGlow(anchor, x, border, iconSize, true, iconHeight)
             glow.pulseIcon = icon
         end
         itemIcons[#itemIcons + 1] = {
@@ -3013,13 +3042,13 @@ local function Build()
 
     local _, _, raceID = UnitRace("player")
     for index, racial in ipairs(RACIALS[raceID] or {}) do
-        local anchor, x, iconSize = RowPlacement("racial" .. index, mainOrder, cooldownOrder)
+        local anchor, x, iconSize, _, iconHeight = RowPlacement("racial" .. index, mainOrder, cooldownOrder)
         if x then
         local icon = anchor:CreateTexture(nil, "ARTWORK")
-        icon:SetSize(iconSize, iconSize)
+        icon:SetSize(iconSize, iconHeight)
         icon:SetPoint("CENTER", anchor, "CENTER", x, 0)
         icon:SetTexture(C_Spell.GetSpellTexture(racial[2]))
-        icon:SetTexCoord(ICON_CROP, 1 - ICON_CROP, ICON_CROP, 1 - ICON_CROP)
+        icon:SetTexCoord(IconCoords(iconSize, iconHeight))
         local cooldown = CreateFrame("Cooldown", nil, anchor, "CooldownFrameTemplate")
         cooldown:SetAllPoints(icon)
         cooldown:SetDrawBling(false)
@@ -3027,20 +3056,20 @@ local function Build()
         ConfigureCooldownNumbers(cooldown)
         spellCooldownIcons[#spellCooldownIcons + 1] = {
             spellID = racial[2], icon = icon, cooldown = cooldown,
-            border = MakeBorder(anchor, x, iconSize),
+            border = MakeBorder(anchor, x, iconSize, iconHeight),
         }
         end
     end
 
     local conflagrateID = WarlockHudRowVisibility.ConflagrateSpellID()
-    local conflagrateAnchor, conflagrateX, conflagrateSize = RowPlacement(
+    local conflagrateAnchor, conflagrateX, conflagrateSize, _, conflagrateHeight = RowPlacement(
         "conflagrate", mainOrder, cooldownOrder)
     if conflagrateID and conflagrateX then
         local icon = conflagrateAnchor:CreateTexture(nil, "ARTWORK")
-        icon:SetSize(conflagrateSize, conflagrateSize)
+        icon:SetSize(conflagrateSize, conflagrateHeight)
         icon:SetPoint("CENTER", conflagrateAnchor, "CENTER", conflagrateX, 0)
         icon:SetTexture(C_Spell.GetSpellTexture(conflagrateID))
-        icon:SetTexCoord(ICON_CROP, 1 - ICON_CROP, ICON_CROP, 1 - ICON_CROP)
+        icon:SetTexCoord(IconCoords(conflagrateSize, conflagrateHeight))
         local cooldown = CreateFrame("Cooldown", nil, conflagrateAnchor, "CooldownFrameTemplate")
         cooldown:SetAllPoints(icon)
         cooldown:SetDrawBling(false)
@@ -3048,10 +3077,10 @@ local function Build()
         ConfigureCooldownNumbers(cooldown)
         spellCooldownIcons[#spellCooldownIcons + 1] = {
             spellID = conflagrateID, icon = icon, cooldown = cooldown,
-            border = MakeBorder(conflagrateAnchor, conflagrateX, conflagrateSize),
+            border = MakeBorder(conflagrateAnchor, conflagrateX, conflagrateSize, conflagrateHeight),
         }
         local glow = MakeReminderGlow(conflagrateAnchor, conflagrateX, nil,
-            conflagrateSize)
+            conflagrateSize, nil, conflagrateHeight)
         glow.pulseIcon = icon
         groupBuffIcons.conflagrate = {
             icon = icon, glow = glow, immolateButtons = {},
@@ -3067,14 +3096,14 @@ local function Build()
                 break
             end
         end
-        local anchor, x, iconSize = RowPlacement(
+        local anchor, x, iconSize, _, iconHeight = RowPlacement(
             spell.key, mainOrder, cooldownOrder)
         if spellID and x then
             local icon = anchor:CreateTexture(nil, "ARTWORK")
-            icon:SetSize(iconSize, iconSize)
+            icon:SetSize(iconSize, iconHeight)
             icon:SetPoint("CENTER", anchor, "CENTER", x, 0)
             icon:SetTexture(C_Spell.GetSpellTexture(spellID))
-            icon:SetTexCoord(ICON_CROP, 1 - ICON_CROP, ICON_CROP, 1 - ICON_CROP)
+            icon:SetTexCoord(IconCoords(iconSize, iconHeight))
             local cooldown = CreateFrame("Cooldown", nil, anchor,
                 "CooldownFrameTemplate")
             cooldown:SetAllPoints(icon)
@@ -3083,21 +3112,21 @@ local function Build()
             ConfigureCooldownNumbers(cooldown)
             spellCooldownIcons[#spellCooldownIcons + 1] = {
                 spellID = spellID, icon = icon, cooldown = cooldown,
-                border = MakeBorder(anchor, x, iconSize),
+                border = MakeBorder(anchor, x, iconSize, iconHeight),
             }
         end
     end
 
     for _, petSpell in ipairs(WarlockHudPlayerEffects.PetCooldowns) do
         local spellID = PetSpellID(petSpell.name)
-        local anchor, x, iconSize = RowPlacement(
+        local anchor, x, iconSize, _, iconHeight = RowPlacement(
             petSpell.key, mainOrder, cooldownOrder)
         if spellID and x then
             local icon = anchor:CreateTexture(nil, "ARTWORK")
-            icon:SetSize(iconSize, iconSize)
+            icon:SetSize(iconSize, iconHeight)
             icon:SetPoint("CENTER", anchor, "CENTER", x, 0)
             icon:SetTexture(C_Spell.GetSpellTexture(spellID))
-            icon:SetTexCoord(ICON_CROP, 1 - ICON_CROP, ICON_CROP, 1 - ICON_CROP)
+            icon:SetTexCoord(IconCoords(iconSize, iconHeight))
             local cooldown = CreateFrame("Cooldown", nil, anchor,
                 "CooldownFrameTemplate")
             cooldown:SetAllPoints(icon)
@@ -3106,22 +3135,22 @@ local function Build()
             ConfigureCooldownNumbers(cooldown)
             spellCooldownIcons[#spellCooldownIcons + 1] = {
                 spellID = spellID, icon = icon, cooldown = cooldown,
-                border = MakeBorder(anchor, x, iconSize),
+                border = MakeBorder(anchor, x, iconSize, iconHeight),
             }
         end
     end
 
-    local demonAnchor, demonX, demonSize = RowPlacement("demon", mainOrder, cooldownOrder)
+    local demonAnchor, demonX, demonSize, _, demonHeight = RowPlacement("demon", mainOrder, cooldownOrder)
     if demonX then
         local icon = demonAnchor:CreateTexture(nil, "ARTWORK")
-        icon:SetSize(demonSize, demonSize)
+        icon:SetSize(demonSize, demonHeight)
         icon:SetPoint("CENTER", demonAnchor, "CENTER", demonX, 0)
         icon:SetTexture(C_Spell.GetSpellTexture(5500))
-        icon:SetTexCoord(ICON_CROP, 1 - ICON_CROP, ICON_CROP, 1 - ICON_CROP)
+        icon:SetTexCoord(IconCoords(demonSize, demonHeight))
         icon:SetVertexColor(1, 0.3, 0.3, 1)
-        local border = MakeBorder(demonAnchor, demonX, demonSize)
+        local border = MakeBorder(demonAnchor, demonX, demonSize, demonHeight)
         local glow = MakeReminderGlow(demonAnchor, demonX, border,
-            demonSize, true)
+            demonSize, true, demonHeight)
         glow.pulseIcon = icon
         groupBuffIcons.demonReminder = { icon = icon, border = border, glow = glow }
         icon:Hide()
@@ -3549,6 +3578,10 @@ local function Build()
     UpdateGroupBuffs()
     WarlockHudRowVisibility.Update()
     WarlockHudPositionAssignmentHighlights()
+    if WarlockHudBars then
+        local ok, err = pcall(WarlockHudBars.Attach)
+        if not ok then Report("Mana/cast bar failed: " .. tostring(err)) end
+    end
 end
 
 local function Rebuild()
@@ -4200,6 +4233,7 @@ WarlockHudAPI = {
         return {
             root = hudRoot,
             main = rowFrames.hudAnchor,
+            mainWidth = rowFrames.visibleMainWidth,
             utility = rowFrames.cooldownAnchor,
             buffs = rowFrames.buffAnchor,
             consumes = consumeState.anchor,

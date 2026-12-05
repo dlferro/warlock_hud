@@ -32,7 +32,7 @@ local sections = {
         manaBarTextX="number", manaBarTextY="number", castBarSpellTextX="number",
         castBarSpellTextY="number", castBarTimeTextX="number", castBarTimeTextY="number",
         manaBarGap="number", castBarGap="number",
-        hudFontFace="string", tapwiseFontFace="string",
+        hudFontFace="string", tapwiseFontFace="string", sayaadPick="string",
         manaBarFontFace="string", castBarFontFace="string",
         procStyle="string", procOverlayScale="number", procArtColor="stringmap", procArtTimer="boolean",
         restockEnabled="boolean", restockGoldCap="number",

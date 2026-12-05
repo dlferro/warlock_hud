@@ -250,7 +250,11 @@ local function DemonEntries()
     if felDomination then
         list[1] = { action = felDomination, title = "Fel Domination", keepOpen = true }
     end
+    local known = {}
     for _, name in ipairs(DEMONS) do
+        if api.HighestKnownSpell({ "Summon " .. name }) then known[#known + 1] = name end
+    end
+    for _, name in ipairs(WarlockHudFilterSayaad(known, Profile())) do
         local action = SpellAction({ "Summon " .. name })
         if action then
             list[#list + 1] = { action = action, title = "Summon " .. name, pick = name }

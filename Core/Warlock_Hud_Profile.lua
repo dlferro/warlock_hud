@@ -2,6 +2,29 @@
 -- migration order stable so old profiles and share codes retain their meaning.
 WarlockHudProfile = { DefaultSummonKeywords = "123, sum, summ" }
 
+-- Succubus and Incubus are both the Sayaad but have separate summon spells
+-- and spell lists on Forever. profile.sayaadPick ("Succubus", the default,
+-- or "Incubus") is the one every summon uses when both are learned.
+function WarlockHudSayaadPick(profile)
+    return type(profile) == "table" and profile.sayaadPick == "Incubus" and "Incubus" or "Succubus"
+end
+
+-- Drops the other Sayaad from a list of demon names when both are in it.
+function WarlockHudFilterSayaad(names, profile)
+    local hasSuccubus, hasIncubus = false, false
+    for _, name in ipairs(names) do
+        if name == "Succubus" then hasSuccubus = true end
+        if name == "Incubus" then hasIncubus = true end
+    end
+    if not (hasSuccubus and hasIncubus) then return names end
+    local drop = WarlockHudSayaadPick(profile) == "Incubus" and "Succubus" or "Incubus"
+    local result = {}
+    for _, name in ipairs(names) do
+        if name ~= drop then result[#result + 1] = name end
+    end
+    return result
+end
+
 local function NormalizeOrder(order, defaults)
     local valid, seen, result = {}, {}, {}
     for _, key in ipairs(defaults) do valid[key] = true end
@@ -339,6 +362,9 @@ function WarlockHudProfile.CreateNormalizer(keys)
         if p.dotSpec ~= "affliction" and p.dotSpec ~= "demonology"
             and p.dotSpec ~= "destruction" then
             p.dotSpec = nil
+        end
+        if p.sayaadPick ~= "Succubus" and p.sayaadPick ~= "Incubus" then
+            p.sayaadPick = nil
         end
         -- Reagent restocking at vendors: off unless turned on.
         p.restockEnabled = p.restockEnabled == true

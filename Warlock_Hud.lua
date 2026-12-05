@@ -1239,7 +1239,7 @@ local function KnownDemons()
     for _, name in ipairs(DEMON_NAMES) do
         if HighestKnownSpell({ "Summon " .. name }) then known[#known + 1] = name end
     end
-    return known
+    return WarlockHudFilterSayaad(known, profile)
 end
 
 -- The remembered pick when still known, else the first known demon.
@@ -1256,7 +1256,8 @@ local function SpecDemon(forSacrifice)
     local known = {}
     for _, name in ipairs(KnownDemons()) do known[name] = true end
     if wantImp then return known.Imp and "Imp" or nil end
-    return known.Succubus and "Succubus" or known.Incubus and "Incubus" or nil
+    return known[WarlockHudSayaadPick(profile)] and WarlockHudSayaadPick(profile)
+        or known.Succubus and "Succubus" or known.Incubus and "Incubus" or nil
 end
 
 -- The demon to summon. With Demonic Sacrifice learned, the demon to
@@ -1278,6 +1279,8 @@ local function ChosenDemon(forSacrifice, sacrificeBuild)
     else
         pick = profile and profile.missingBarDemon
     end
+    -- An older pick of the other Sayaad means the chosen one now.
+    if pick == "Succubus" or pick == "Incubus" then pick = WarlockHudSayaadPick(profile) end
     for _, name in ipairs(known) do
         if name == pick then return name end
     end

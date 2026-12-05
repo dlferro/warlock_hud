@@ -1300,6 +1300,14 @@ Text(utilityPanel, "Stones: click uses or creates a Healthstone; hover for Souls
     20, -296, "GameFontHighlightSmall")
 Text(utilityPanel, "Icon size", 20, -330, "GameFontNormal")
 SizeSlider(utilityPanel, "Utility button size", "utilityBarSize", 16, 64, 20, -355)
+do
+    local demons = WarlockHudUI.Builder(utilityPanel, -385)
+    demons:Section("Demons")
+    demons:Row({ type = "dropdown", text = "Sayaad", key = "sayaadPick", default = "Succubus",
+        tooltip = "Succubus and Incubus have separate summon spells and abilities. When you know both, every demon summon (Utility Bar, missing-demon icon, Demonic Sacrifice steps) uses this one.",
+        values = { { key = "Succubus", label = "Succubus" }, { key = "Incubus", label = "Incubus" } } },
+        { type = "spacer" })
+end
 refreshers[#refreshers + 1] = function()
     if WarlockHudUtilityBar and WarlockHudUtilityBar.Refresh then
         WarlockHudUtilityBar.Refresh()

@@ -296,7 +296,19 @@ local GREEN, RED, YELLOW, GREY = "|cff40ff40", "|cffff5050", "|cffffd040", "|cff
 
 local function DotAdvice()
     if not HostileTarget() then return GREY .. "No hostile target|r" end
-    if healthHidden then return GREY .. "Target health hidden: TTD paused|r" end
+    if healthHidden then
+        local percent
+        if UnitHealthPercent and CurveConstants and CurveConstants.ScaleTo100 then
+            local ok, value = pcall(UnitHealthPercent, "target", false, CurveConstants.ScaleTo100)
+            if ok and value ~= nil then
+                local formatted, text = pcall(string.format, "Target %.0f%%", value)
+                if formatted then percent = text end
+            end
+        end
+        -- The formatted text stays hidden from Lua; only the game draws it.
+        if percent then return "Target 100%", percent end
+        return GREY .. "Target health hidden: TTD paused|r"
+    end
     local ttd = TimeToDie()
     if not ttd then return YELLOW .. "TTD measuring...|r  DoT the mob that dies last" end
     local parts, any = {}, false
@@ -335,10 +347,84 @@ local function TapMargin(p)
     return p.tapwiseTapMargin
 end
 
+---------------------------------------------------------------------------
+-- In-combat Life Tap advice with hidden values. Forever hides your health
+-- and mana from addons in combat, but the game can still compare them to a
+-- threshold for us: a step curve turns the hidden percent into 0 or 1, and
+-- that hidden 0/1 drives the alpha of three overlapping messages so exactly
+-- one shows. Lua never learns the numbers.
+---------------------------------------------------------------------------
+local curveTap = { key = nil }
+
+local function CurvesAvailable()
+    return C_CurveUtil and C_CurveUtil.CreateCurve and UnitPowerPercent
+        and UnitHealthPercent and Enum and Enum.LuaCurveType
+        and Enum.LuaCurveType.Step and true or false
+end
+
+-- Step curve over 0..1: below the threshold gives low, at or above gives high.
+local function StepCurve(threshold, low, high)
+    local curve = C_CurveUtil.CreateCurve()
+    curve:SetType(Enum.LuaCurveType.Step)
+    curve:AddPoint(0, low)
+    curve:AddPoint(math.max(0.0001, math.min(1, threshold)), high)
+    return curve
+end
+
+local function UpdateCurveCurves(p, margin)
+    local healthNeeded = math.min(100, p.tapwiseCombatHealthFloor + margin) / 100
+    local manaBelow = p.tapwiseCombatManaBelow / 100
+    local key = string.format("%.3f:%.3f", healthNeeded, manaBelow)
+    if curveTap.key == key then return true end
+    local ok = pcall(function()
+        curveTap.manaLow = StepCurve(manaBelow, 1, 0)
+        curveTap.manaFine = StepCurve(manaBelow, 0, 1)
+        curveTap.hpOK = StepCurve(healthNeeded, 0, 1)
+        curveTap.hpLow = StepCurve(healthNeeded, 1, 0)
+    end)
+    curveTap.key = ok and key or nil
+    return ok
+end
+
+-- Returns true when the overlay is showing the advice.
+local function CurveTapAdvice(p, margin, anchor)
+    local overlay = curveTap.overlay
+    if not overlay or not CurvesAvailable() or not UpdateCurveCurves(p, margin) then
+        return false
+    end
+    local function Value(func, ...)
+        local ok, value = pcall(func, ...)
+        if ok and value ~= nil then return value end
+    end
+    local manaPower = Enum.PowerType and Enum.PowerType.Mana or 0
+    local manaLow = Value(UnitPowerPercent, "player", manaPower, false, curveTap.manaLow)
+    local manaFine = Value(UnitPowerPercent, "player", manaPower, false, curveTap.manaFine)
+    local hpOK = Value(UnitHealthPercent, "player", false, curveTap.hpOK)
+    local hpLow = Value(UnitHealthPercent, "player", false, curveTap.hpLow)
+    if manaLow == nil or manaFine == nil or hpOK == nil or hpLow == nil then return false end
+    local ok = pcall(function()
+        overlay.tapGate:SetAlpha(hpOK)
+        overlay.tap:SetAlpha(manaLow)
+        overlay.wandGate:SetAlpha(hpLow)
+        overlay.wand:SetAlpha(manaLow)
+        overlay.fine:SetAlpha(manaFine)
+    end)
+    if not ok then return false end
+    overlay:ClearAllPoints()
+    overlay:SetAllPoints(anchor)
+    overlay:Show()
+    return true
+end
+
 local function TapAdvice(p)
     if Flag(UnitIsDeadOrGhost, "player") then return "" end
     local hp, mp = HealthPercent("player"), ManaPercent("player")
-    if not hp or not mp then return GREY .. "Health or mana hidden: tap advice paused|r" end
+    if not hp or not mp then
+        if Flag(UnitAffectingCombat, "player") ~= false and CurvesAvailable() then
+            return "CURVE"
+        end
+        return GREY .. "Health or mana hidden: tap advice paused|r"
+    end
     local margin = TapMargin(p)
     if Flag(UnitAffectingCombat, "player") then
         local threat = UnitThreatSituation and Read(UnitThreatSituation, "player")
@@ -396,6 +482,12 @@ local function ApplyAppearance()
     for _, line in ipairs(lines) do
         WarlockHudFonts.Apply(line, p, "tapwiseFontSize", 10)
     end
+    local overlay = curveTap.overlay
+    if overlay then
+        for _, message in ipairs({ overlay.tap, overlay.wand, overlay.fine }) do
+            WarlockHudFonts.Apply(message, p, "tapwiseFontSize", 10)
+        end
+    end
     root:EnableMouse(not p.tapwiseLocked)
     Place()
 end
@@ -416,8 +508,19 @@ local function Update()
         root:Hide()
         return
     end
-    if p.tapwiseShowDots then texts[#texts + 1] = DotAdvice() end
-    if tapText ~= "" then texts[#texts + 1] = tapText end
+    local hiddenText, tapLine = {}, nil
+    if p.tapwiseShowDots then
+        local text, hidden = DotAdvice()
+        texts[#texts + 1] = text
+        if hidden ~= nil then hiddenText[#texts] = hidden end
+    end
+    if tapText == "CURVE" then
+        -- Reserve the widest message's width; the overlay draws over it.
+        texts[#texts + 1] = "Low mana, HP too low: wand"
+        tapLine = #texts
+    elseif tapText ~= "" then
+        texts[#texts + 1] = tapText
+    end
     if p.tapwiseShowWaste then texts[#texts + 1] = WasteText() end
     if #texts == 0 then root:Hide(); return end
     local size = p.tapwiseFontSize or 10
@@ -434,10 +537,22 @@ local function Update()
                 line:SetPoint("TOP", root, "TOP", 0, -8)
             end
             previous = line
-            width = math.max(width, line:GetStringWidth() + 18)
+            line:SetAlpha(index == tapLine and 0 or 1)
+            local ok, measured = pcall(function() return line:GetStringWidth() + 18 end)
+            width = ok and type(measured) == "number" and math.max(width, measured) or width
+            if hiddenText[index] ~= nil then pcall(line.SetText, line, hiddenText[index]) end
         end
     end
     root:SetSize(math.ceil(width), #texts * (size + 4) + 12)
+    local overlayShown = false
+    if tapLine and lines[tapLine] then
+        overlayShown = CurveTapAdvice(p, TapMargin(p), lines[tapLine])
+        if not overlayShown then
+            lines[tapLine]:SetAlpha(1)
+            lines[tapLine]:SetText(GREY .. "Health or mana hidden: tap advice paused|r")
+        end
+    end
+    if curveTap.overlay and not overlayShown then curveTap.overlay:Hide() end
     root:Show()
 end
 
@@ -461,6 +576,27 @@ local function Build()
         line:SetShadowColor(0, 0, 0, 1)
         line:SetShadowOffset(1, -1)
         lines[index] = line
+    end
+    do
+        local overlay = CreateFrame("Frame", nil, root)
+        overlay:Hide()
+        local function Message(parent, text)
+            local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            fs:SetPoint("CENTER", overlay, "CENTER")
+            fs:SetJustifyH("CENTER")
+            fs:SetShadowColor(0, 0, 0, 1)
+            fs:SetShadowOffset(1, -1)
+            fs:SetText(text)
+            return fs
+        end
+        overlay.tapGate = CreateFrame("Frame", nil, overlay)
+        overlay.tapGate:SetAllPoints(overlay)
+        overlay.wandGate = CreateFrame("Frame", nil, overlay)
+        overlay.wandGate:SetAllPoints(overlay)
+        overlay.tap = Message(overlay.tapGate, GREEN .. "Life Tap now|r")
+        overlay.wand = Message(overlay.wandGate, YELLOW .. "Low mana, HP too low: wand|r")
+        overlay.fine = Message(overlay, GREY .. "Mana fine|r")
+        curveTap.overlay = overlay
     end
     root:SetScript("OnDragStart", function(self)
         local p = Profile()

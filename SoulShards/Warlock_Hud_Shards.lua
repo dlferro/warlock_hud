@@ -114,10 +114,19 @@ local function UpdateWarningVisual(shardState, state, count)
     shardState.glow:Show()
 end
 
+-- "have/carry": shards in your bags over the number you keep (your soul
+-- bag's size, or the saved reserve without one).
+function WarlockHudShards.CountText(count, profile)
+    if type(count) ~= "number" then return "" end
+    local keep = profile and WarlockHudShards.KeepCount(profile)
+    if type(keep) ~= "number" or keep <= 0 then return tostring(count) end
+    return count .. "/" .. keep
+end
+
 function WarlockHudShards.UpdateDisplay(shardState, profile)
     if not shardState.countText then return end
     local count = WarlockHudShards.GetCount()
     if not count then return end
-    shardState.countText:SetText(count)
+    shardState.countText:SetText(WarlockHudShards.CountText(count, profile))
     UpdateWarningVisual(shardState, WarlockHudShards.WarningState(count, profile), count)
 end

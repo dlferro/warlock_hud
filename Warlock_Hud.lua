@@ -929,7 +929,7 @@ local function ConfigureCooldownNumbers(cooldown)
         if font then
             local size = math.min(12, profile and profile.fontTimerSize or 10)
             local ok, applied = pcall(font.SetFont, font,
-                WarlockHudFonts.Path(profile), size, "OUTLINE")
+                WarlockHudFonts.Path(profile, "hudFontFace"), size, "OUTLINE")
             if not ok or applied == false then
                 font:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF",
                     size, "OUTLINE")
@@ -1745,7 +1745,7 @@ local function LayoutMissingBar()
                     "GameFontHighlightSmall")
                 label:SetPoint("TOP", holder, "BOTTOM", 0, -2)
                 label:SetTextColor(1, 1, 1, 1)
-                WarlockHudFonts.Apply(label, profile, "fontIconSize", 10)
+                WarlockHudFonts.Apply(label, profile, "fontIconSize", 10, "hudFontFace")
                 holder.barLabel = label
             end
             holder.barLabel:SetText(missingBar.LABELS[key] or "")
@@ -2389,7 +2389,7 @@ local function BuildShardRow(saved)
         shardState.countText = shardCountText
         shardCountText:SetPoint("BOTTOMRIGHT", shardButton, "BOTTOMRIGHT", -2, 2)
         shardCountText:SetTextColor(1, 1, 1)
-        WarlockHudFonts.Apply(shardCountText, profile, "fontIconSize", 12)
+        WarlockHudFonts.Apply(shardCountText, profile, "fontIconSize", 12, "hudFontFace")
         shardButton:SetScript("OnClick", shardState.click)
         shardButton:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -2739,7 +2739,7 @@ local function BuildTargetAuraSlots(auraContainer, utilityAuras, mainOrder, util
     auraContainer:SetSize(rowWidth, ICON_HEIGHT)
     auraContainer:SetPoint("CENTER", rowFrames.hudAnchor, "CENTER")
     local countdownFontReady = WarlockHudFonts.ConfigureCountdown(
-        "WarlockHudTargetCountdownFont", profile, "fontTimerSize", 14)
+        "WarlockHudTargetCountdownFont", profile, "fontTimerSize", 14, "hudFontFace")
 
     local baseCreated = {}
     for _, spell in ipairs(SPELLS) do
@@ -2855,7 +2855,7 @@ local function BuildTargetAuraSlots(auraContainer, utilityAuras, mainOrder, util
                         -- FontString, including while aura data is secret.
                         local count = button:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
                         count:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -2, 2)
-                        WarlockHudFonts.Apply(count, profile, "fontIconSize", 14)
+                        WarlockHudFonts.Apply(count, profile, "fontIconSize", 14, "hudFontFace")
                         button:SetApplicationCount(count, {})
                     end
                 end,
@@ -3043,7 +3043,7 @@ local function Build()
             soulstoneLabel:SetPoint("TOP", anchor, "BOTTOM", 0, -5)
             soulstoneLabel:SetWidth(220)
             soulstoneLabel:SetJustifyH("CENTER")
-            WarlockHudFonts.Apply(soulstoneLabel, profile, "fontIconSize", 10)
+            WarlockHudFonts.Apply(soulstoneLabel, profile, "fontIconSize", 10, "hudFontFace")
         end
         local cooldown = CreateFrame("Cooldown", nil, anchor, "CooldownFrameTemplate")
         cooldown:SetAllPoints(icon)

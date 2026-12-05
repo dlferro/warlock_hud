@@ -279,6 +279,29 @@ function WarlockHudProfile.CreateNormalizer(keys)
         p.castBarEnabled = p.castBarEnabled ~= false
         p.castBarLatency = p.castBarLatency ~= false
         p.castBarHeight = math.max(10, math.min(40, tonumber(p.castBarHeight) or 21))
+        -- Ellesmere-style bar options: width, spell icon, text placement,
+        -- text sizes and offsets, spacing. nil means the built-in default.
+        p.castBarMatchWidth = p.castBarMatchWidth ~= false
+        p.castBarWidth = math.max(80, math.min(600, math.floor(tonumber(p.castBarWidth) or 240)))
+        p.castBarIcon = p.castBarIcon ~= false
+        p.castBarTotalTime = p.castBarTotalTime ~= false
+        p.castBarLatencyText = p.castBarLatencyText ~= false
+        local function Choice(value, allowed)
+            for _, item in ipairs(allowed) do if value == item then return value end end
+            return nil
+        end
+        p.castBarSpellText = Choice(p.castBarSpellText, { "none", "left", "center", "right" })
+        p.castBarTimeText = Choice(p.castBarTimeText, { "none", "left", "right" })
+        p.manaBarTextPos = Choice(p.manaBarTextPos, { "top", "center", "left", "right" })
+        p.manaBarFontSize = OptionalFontSize(p.manaBarFontSize, 6, 24)
+        p.castBarFontSize = OptionalFontSize(p.castBarFontSize, 6, 24)
+        p.castBarTimeFontSize = OptionalFontSize(p.castBarTimeFontSize, 6, 24)
+        for _, key in ipairs({ "manaBarTextX", "manaBarTextY", "castBarSpellTextX",
+            "castBarSpellTextY", "castBarTimeTextX", "castBarTimeTextY" }) do
+            p[key] = OptionalFontSize(p[key], -50, 50)
+        end
+        p.manaBarGap = OptionalFontSize(p.manaBarGap, -5, 20)
+        p.castBarGap = OptionalFontSize(p.castBarGap, -5, 40)
         -- Utility icons get a height too, so the block's rows share one shape.
         p.cooldownHeight = math.max(12, math.min(p.cooldownSize,
             tonumber(p.cooldownHeight) or p.cooldownSize))
@@ -316,7 +339,12 @@ function WarlockHudProfile.CreateNormalizer(keys)
         local validFonts = { friz = true, arial = true, morpheus = true,
             nimrod = true, skurri = true }
         if not validFonts[p.fontFace] then p.fontFace = nil end
-        if not validFonts[p.multiTargetFontFace] then p.multiTargetFontFace = nil end
+        -- Section fonts: nil follows the global font, "default" is Blizzard's.
+        validFonts.default = true
+        for _, key in ipairs({ "multiTargetFontFace", "hudFontFace", "tapwiseFontFace",
+            "manaBarFontFace", "castBarFontFace" }) do
+            if not validFonts[p[key]] then p[key] = nil end
+        end
         p.fontIconSize = OptionalFontSize(p.fontIconSize, 8, 24)
         p.fontTimerSize = OptionalFontSize(p.fontTimerSize, 8, 30)
         p.fontMultiTargetSize = OptionalFontSize(p.fontMultiTargetSize, 8, 18)

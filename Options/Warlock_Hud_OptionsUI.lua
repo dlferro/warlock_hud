@@ -1,0 +1,722 @@
+-- Settings row kit in the style of EllesmereUI's option pages: uppercase
+-- section headers, rows that hold two settings side by side (label on the
+-- left of each half, control on the right), a cog beside a setting that
+-- opens its extra options (text size, offsets, font) and an inline colour
+-- swatch. Every page builds its rows with WarlockHudUI.Builder.
+--
+-- Row settings (cfg):
+--   type     "toggle", "slider", "dropdown", "font", "texture", "button",
+--            "label" or "spacer"
+--   text     label; tooltip: hover text for the label
+--   key      profile key to read and write, or get / set functions
+--   default  value shown while the key is nil
+--   min, max, step   sliders
+--   values   dropdowns: list (or function returning a list) of { key, label }
+--   global   font: offer "Use global font" (the key left nil)
+--   colorKey, fallbackColor   texture: colour used for the previews
+--   swatch   { key = hexKey, fallback = "rrggbb" } colour square
+--   cog      { title = "...", rows = { cfg, ... } } extra options
+--   disabled function: true dims the setting and blocks input
+--   onChange function run after a change instead of the default update
+--   rebuild  false: the change does not need a HUD rebuild
+WarlockHudUI = {}
+local UI = WarlockHudUI
+
+local PAD = 20
+local ROW_H = 40
+local HEADER_H = 34
+local POPUP_ROW_H = 36
+local GOLD = { 1, 0.82, 0.2 }
+local context = { refreshers = {} }
+local openPopup
+
+function UI.Setup(ctx)
+    context = ctx
+    -- Settings that lock in combat grey out as combat starts and ends.
+    local events = CreateFrame("Frame")
+    events:RegisterEvent("PLAYER_REGEN_DISABLED")
+    events:RegisterEvent("PLAYER_REGEN_ENABLED")
+    events:SetScript("OnEvent", function()
+        local window = WarlockHudSettingsFrame
+        if window and window:IsShown() and context.RefreshAll then pcall(context.RefreshAll) end
+    end)
+end
+
+local function Profile()
+    return context.Profile and context.Profile() or nil
+end
+
+local function AddRefresher(fn)
+    local list = context.refreshers
+    list[#list + 1] = function() pcall(fn) end
+end
+
+local function Get(cfg)
+    if cfg.get then return cfg.get() end
+    local p = Profile()
+    if not p or not cfg.key then return cfg.default end
+    local value = p[cfg.key]
+    if value == nil then value = cfg.default end
+    return value
+end
+
+local function Changed(cfg)
+    if cfg.onChange then
+        cfg.onChange()
+    elseif context.MarkChanged then
+        context.MarkChanged(cfg.rebuild)
+    end
+end
+
+local function Set(cfg, value)
+    if cfg.set then
+        cfg.set(value)
+    else
+        local p = Profile()
+        if not p or not cfg.key then return end
+        p[cfg.key] = value
+    end
+    Changed(cfg)
+end
+
+local function Tooltip(owner, title, body)
+    if not title and not body then return end
+    owner:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(title or "")
+        if body then GameTooltip:AddLine(body, 1, 1, 1, true) end
+        GameTooltip:Show()
+    end)
+    owner:SetScript("OnLeave", function() GameTooltip:Hide() end)
+end
+
+local function Font(parent, template, size)
+    local text = parent:CreateFontString(nil, "OVERLAY", template or "GameFontHighlight")
+    if size then
+        local path, _, flags = text:GetFont()
+        if path then text:SetFont(path, size, flags) end
+    end
+    return text
+end
+
+---------------------------------------------------------------------------
+-- Controls. Each returns the frame whose left edge cogs and swatches
+-- line up against.
+---------------------------------------------------------------------------
+local function Toggle(region, cfg)
+    local button = CreateFrame("Button", nil, region)
+    button:SetSize(36, 18)
+    button:SetPoint("RIGHT", region, "RIGHT", -12, 0)
+    local track = button:CreateTexture(nil, "BACKGROUND")
+    track:SetAllPoints(button)
+    local knob = button:CreateTexture(nil, "ARTWORK")
+    knob:SetSize(14, 14)
+    local function Paint(on)
+        knob:ClearAllPoints()
+        if on then
+            track:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.85)
+            knob:SetPoint("RIGHT", button, "RIGHT", -2, 0)
+            knob:SetColorTexture(1, 1, 1, 1)
+        else
+            track:SetColorTexture(1, 1, 1, 0.14)
+            knob:SetPoint("LEFT", button, "LEFT", 2, 0)
+            knob:SetColorTexture(0.6, 0.6, 0.62, 1)
+        end
+    end
+    button:SetScript("OnClick", function()
+        local value = not Get(cfg)
+        Paint(value)
+        Set(cfg, value)
+    end)
+    AddRefresher(function() Paint(Get(cfg) and true or false) end)
+    Paint(false)
+    return button
+end
+
+local function Clamp(cfg, value)
+    local step = cfg.step or 1
+    value = math.floor(value / step + 0.5) * step
+    return math.max(cfg.min, math.min(cfg.max, value))
+end
+
+local function Slider(region, cfg)
+    local box = CreateFrame("EditBox", nil, region, "InputBoxTemplate")
+    box:SetSize(36, 20)
+    box:SetPoint("RIGHT", region, "RIGHT", -12, 0)
+    box:SetAutoFocus(false)
+    box:SetJustifyH("CENTER")
+    box:SetMaxLetters(5)
+    local slider = CreateFrame("Slider", nil, region)
+    slider:SetOrientation("HORIZONTAL")
+    slider:SetSize(cfg.width or 110, 16)
+    slider:SetPoint("RIGHT", box, "LEFT", -12, 0)
+    slider:SetHitRectInsets(0, 0, -6, -6)
+    slider:SetMinMaxValues(cfg.min, cfg.max)
+    slider:SetValueStep(cfg.step or 1)
+    if slider.SetObeyStepOnDrag then slider:SetObeyStepOnDrag(true) end
+    local track = slider:CreateTexture(nil, "BACKGROUND")
+    track:SetHeight(4)
+    track:SetPoint("LEFT", slider, "LEFT")
+    track:SetPoint("RIGHT", slider, "RIGHT")
+    track:SetColorTexture(1, 1, 1, 0.14)
+    local thumb = slider:CreateTexture(nil, "OVERLAY")
+    thumb:SetSize(8, 14)
+    thumb:SetColorTexture(1, 1, 1, 1)
+    slider:SetThumbTexture(thumb)
+    local fill = slider:CreateTexture(nil, "ARTWORK")
+    fill:SetHeight(4)
+    fill:SetPoint("LEFT", track, "LEFT")
+    fill:SetPoint("RIGHT", thumb, "CENTER")
+    fill:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.85)
+    local function Show(value)
+        box:SetText(tostring(value))
+        box:SetCursorPosition(0)
+    end
+    local function Commit(value)
+        value = Clamp(cfg, value)
+        slider:SetValue(value)
+        Show(value)
+        if Get(cfg) ~= value then Set(cfg, value) end
+    end
+    slider:SetScript("OnValueChanged", function(_, value)
+        if not box:HasFocus() then Show(Clamp(cfg, value)) end
+    end)
+    slider:SetScript("OnMouseUp", function(self) Commit(self:GetValue()) end)
+    slider:EnableMouseWheel(true)
+    slider:SetScript("OnMouseWheel", function(_, delta)
+        Commit((Get(cfg) or cfg.min) + delta * (cfg.step or 1))
+    end)
+    box:SetScript("OnEnterPressed", function(self)
+        local value = tonumber(self:GetText())
+        self:ClearFocus()
+        if value then Commit(value) else Show(Get(cfg) or cfg.min) end
+    end)
+    box:SetScript("OnEscapePressed", function(self)
+        self:ClearFocus()
+        Show(Get(cfg) or cfg.min)
+    end)
+    box:SetScript("OnEditFocusLost", function() Show(Get(cfg) or cfg.min) end)
+    AddRefresher(function()
+        local value = Get(cfg) or cfg.min
+        slider:SetValue(value)
+        Show(value)
+    end)
+    return slider
+end
+
+-- A strip of a texture on the right of a dropdown entry. The menu's
+-- buttons are shared with every other dropdown, so the strips hide again
+-- when that menu level closes.
+local hookedLevels = {}
+local function HidePreviews(level)
+    local index = 1
+    while true do
+        local button = _G["DropDownList" .. level .. "Button" .. index]
+        if not button then break end
+        if button.whudPreview then
+            button.whudPreview:Hide()
+            button.whudPreviewEdge:Hide()
+        end
+        index = index + 1
+    end
+end
+
+local function PreviewLastButton(level, path, r, g, b)
+    local list = _G["DropDownList" .. level]
+    local button = list and _G["DropDownList" .. level .. "Button" .. (list.numButtons or 0)]
+    if not button then return end
+    if not hookedLevels[level] then
+        hookedLevels[level] = true
+        list:HookScript("OnHide", function() HidePreviews(level) end)
+    end
+    if not path then
+        if button.whudPreview then
+            button.whudPreview:Hide()
+            button.whudPreviewEdge:Hide()
+        end
+        return
+    end
+    if not button.whudPreview then
+        local edge = button:CreateTexture(nil, "BACKGROUND")
+        edge:SetSize(92, 12)
+        edge:SetPoint("RIGHT", button, "RIGHT", -4, 0)
+        edge:SetColorTexture(0, 0, 0, 1)
+        local strip = button:CreateTexture(nil, "ARTWORK")
+        strip:SetPoint("TOPLEFT", edge, "TOPLEFT", 1, -1)
+        strip:SetPoint("BOTTOMRIGHT", edge, "BOTTOMRIGHT", -1, 1)
+        button.whudPreview, button.whudPreviewEdge = strip, edge
+    end
+    button.whudPreview:SetTexture(path)
+    button.whudPreview:SetVertexColor(r, g, b, 1)
+    button.whudPreview:Show()
+    button.whudPreviewEdge:Show()
+end
+
+local function MenuFrame(region, width)
+    local menu = CreateFrame("Frame", nil, region, "UIDropDownMenuTemplate")
+    UIDropDownMenu_SetWidth(menu, width or 130)
+    -- The template pads its art by about 16 px on each side.
+    menu:SetPoint("RIGHT", region, "RIGHT", 4, -2)
+    return menu
+end
+
+local function Values(cfg)
+    local values = cfg.values
+    if type(values) == "function" then values = values() end
+    return values or {}
+end
+
+local function Dropdown(region, cfg)
+    local menu = MenuFrame(region, cfg.menuWidth)
+    UIDropDownMenu_Initialize(menu, function(_, level)
+        local current = Get(cfg)
+        for _, item in ipairs(Values(cfg)) do
+            local info = UIDropDownMenu_CreateInfo()
+            info.text = item.label
+            info.checked = current == item.key
+            info.func = function()
+                Set(cfg, item.key)
+                UIDropDownMenu_SetText(menu, item.label)
+            end
+            UIDropDownMenu_AddButton(info, level)
+        end
+    end)
+    AddRefresher(function()
+        local current = Get(cfg)
+        for _, item in ipairs(Values(cfg)) do
+            if item.key == current then UIDropDownMenu_SetText(menu, item.label) end
+        end
+    end)
+    return menu
+end
+
+local function FontLabel(key)
+    for _, choice in ipairs(WarlockHudFonts.Choices) do
+        if choice.key == (key or "default") then return choice.label end
+    end
+    return "Blizzard default"
+end
+
+-- Global font (cfg.global false) or a section font that can follow it.
+local function FontDropdown(region, cfg)
+    local menu = MenuFrame(region, cfg.menuWidth or 150)
+    local function Current()
+        local p = Profile()
+        return p and p[cfg.key] or nil
+    end
+    local function Label()
+        local p = Profile()
+        local current = Current()
+        if cfg.global and current == nil then
+            return "Global (" .. FontLabel(p and p.fontFace) .. ")"
+        end
+        return FontLabel(current)
+    end
+    UIDropDownMenu_Initialize(menu, function(_, level)
+        local p = Profile()
+        local current = Current()
+        local function Add(text, value, checked)
+            local info = UIDropDownMenu_CreateInfo()
+            info.text = text
+            info.checked = checked
+            info.func = function()
+                local profile = Profile()
+                if not profile then return end
+                profile[cfg.key] = value
+                UIDropDownMenu_SetText(menu, Label())
+                Changed(cfg)
+            end
+            UIDropDownMenu_AddButton(info, level)
+        end
+        if cfg.global then
+            Add("Use global font (" .. FontLabel(p and p.fontFace) .. ")", nil, current == nil)
+        end
+        for _, choice in ipairs(WarlockHudFonts.Choices) do
+            local value = choice.key
+            -- The global font stores Blizzard's as nil; a section stores
+            -- "default" so it can differ from the global font.
+            if not cfg.global and value == "default" then value = nil end
+            local selected
+            if cfg.global then selected = current == choice.key
+            else selected = (current or "default") == choice.key end
+            Add(choice.label, value, selected)
+        end
+    end)
+    AddRefresher(function() UIDropDownMenu_SetText(menu, Label()) end)
+    return menu
+end
+
+local TEXTURE_GROUPS = {
+    { prefix = "blizz:", label = "Blizzard" },
+    { prefix = "eui:", label = "EllesmereUI" },
+    { prefix = "sm:", label = "SharedMedia" },
+}
+
+local function TextureDropdown(region, cfg)
+    local bars = WarlockHudBars
+    local menu = MenuFrame(region, cfg.menuWidth or 150)
+    UIDropDownMenu_Initialize(menu, function(_, level, menuList)
+        level = level or 1
+        local list = bars.Textures()
+        local p = Profile()
+        local current = p and p[cfg.key]
+        if level == 1 then
+            for _, group in ipairs(TEXTURE_GROUPS) do
+                local count = 0
+                for _, entry in ipairs(list) do
+                    if entry.key:sub(1, #group.prefix) == group.prefix then count = count + 1 end
+                end
+                if count > 0 then
+                    local info = UIDropDownMenu_CreateInfo()
+                    info.text = group.label .. " (" .. count .. ")"
+                    info.hasArrow, info.notCheckable = true, true
+                    info.menuList = group.prefix
+                    UIDropDownMenu_AddButton(info, level)
+                    PreviewLastButton(level, nil)
+                end
+            end
+            return
+        end
+        local r, g, b = bars.ParseColor(p and cfg.colorKey and p[cfg.colorKey], cfg.fallbackColor)
+        for _, entry in ipairs(list) do
+            if entry.key:sub(1, #menuList) == menuList then
+                local info = UIDropDownMenu_CreateInfo()
+                info.text = entry.label:gsub("^Ellesmere: ", "")
+                info.checked = current == entry.key
+                info.minWidth = 240
+                info.func = function()
+                    local profile = Profile()
+                    if profile then profile[cfg.key] = entry.key end
+                    UIDropDownMenu_SetText(menu, bars.TextureLabel(entry.key))
+                    CloseDropDownMenus()
+                    Changed(cfg)
+                end
+                UIDropDownMenu_AddButton(info, level)
+                PreviewLastButton(level, entry.path, r, g, b)
+            end
+        end
+    end)
+    AddRefresher(function()
+        UIDropDownMenu_SetText(menu, bars.TextureLabel(Profile()[cfg.key]))
+    end)
+    return menu
+end
+
+local function ButtonControl(region, cfg)
+    local button = CreateFrame("Button", nil, region, "UIPanelButtonTemplate")
+    button:SetSize(cfg.width or 170, 24)
+    button:SetPoint("RIGHT", region, "RIGHT", -12, 0)
+    button:SetText(cfg.button or cfg.text)
+    button:SetScript("OnClick", function() cfg.onClick() end)
+    Tooltip(button, cfg.button or cfg.text, cfg.tooltip)
+    return button
+end
+
+---------------------------------------------------------------------------
+-- Swatches and cogs
+---------------------------------------------------------------------------
+local function Swatch(region, anchor, swatch)
+    local bars = WarlockHudBars
+    local button = CreateFrame("Button", nil, region)
+    button:SetSize(20, 20)
+    button:SetPoint("RIGHT", anchor, "LEFT", -8, 0)
+    local edge = button:CreateTexture(nil, "BACKGROUND")
+    edge:SetAllPoints(button)
+    edge:SetColorTexture(0, 0, 0, 1)
+    local color = button:CreateTexture(nil, "ARTWORK")
+    color:SetPoint("TOPLEFT", 2, -2)
+    color:SetPoint("BOTTOMRIGHT", -2, 2)
+    local function Current()
+        local p = Profile()
+        return bars.ParseColor(p and p[swatch.key], swatch.fallback)
+    end
+    local function Save(r, g, b)
+        local p = Profile()
+        if not p then return end
+        p[swatch.key] = bars.FormatColor(r, g, b)
+        color:SetColorTexture(r, g, b)
+        if swatch.onChange then swatch.onChange() elseif context.MarkChanged then context.MarkChanged(false) end
+    end
+    button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    button:SetScript("OnClick", function(_, mouse)
+        if mouse == "RightButton" then
+            local p = Profile()
+            if p then p[swatch.key] = nil end
+            Save(Current())
+            return
+        end
+        local r, g, b = Current()
+        local info = {
+            r = r, g = g, b = b, hasOpacity = false,
+            swatchFunc = function()
+                local nr, ng, nb = ColorPickerFrame:GetColorRGB()
+                Save(nr, ng, nb)
+            end,
+            cancelFunc = function() Save(r, g, b) end,
+        }
+        if ColorPickerFrame and ColorPickerFrame.SetupColorPickerAndShow then
+            ColorPickerFrame:SetupColorPickerAndShow(info)
+        elseif OpenColorPicker then
+            OpenColorPicker(info)
+        end
+    end)
+    Tooltip(button, swatch.title or "Colour", "Click to choose. Right-click: default colour.")
+    AddRefresher(function() color:SetColorTexture(Current()) end)
+    return button
+end
+
+local BuildHalf
+
+local function ClosePopup()
+    if openPopup then openPopup:Hide() end
+    openPopup = nil
+end
+
+local function Popup(cog, spec, page)
+    local frame = CreateFrame("Frame", nil, UIParent)
+    frame:SetFrameStrata("DIALOG")
+    frame:SetToplevel(true)
+    frame:SetClampedToScreen(true)
+    frame:EnableMouse(true)
+    frame:Hide()
+    local width = spec.width or 330
+    local back = frame:CreateTexture(nil, "BACKGROUND")
+    back:SetAllPoints(frame)
+    back:SetColorTexture(0.05, 0.05, 0.06, 0.97)
+    for _, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
+        local line = frame:CreateTexture(nil, "BORDER")
+        line:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.45)
+        if side == "TOP" or side == "BOTTOM" then
+            line:SetHeight(1)
+            line:SetPoint(side .. "LEFT", frame, side .. "LEFT")
+            line:SetPoint(side .. "RIGHT", frame, side .. "RIGHT")
+        else
+            line:SetWidth(1)
+            line:SetPoint("TOP" .. side, frame, "TOP" .. side)
+            line:SetPoint("BOTTOM" .. side, frame, "BOTTOM" .. side)
+        end
+    end
+    local title = Font(frame, "GameFontNormal")
+    title:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -10)
+    title:SetText(spec.title or "Settings")
+    local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
+    close:SetSize(24, 24)
+    close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
+    close:SetScript("OnClick", ClosePopup)
+    local y = -32
+    for _, rowCfg in ipairs(spec.rows) do
+        local region = CreateFrame("Frame", nil, frame)
+        region:SetSize(width, POPUP_ROW_H)
+        region:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, y)
+        BuildHalf(region, rowCfg, true)
+        y = y - POPUP_ROW_H
+    end
+    frame:SetSize(width, -y + 8)
+    page:HookScript("OnHide", function()
+        if frame:IsShown() then ClosePopup() end
+    end)
+    return frame
+end
+
+local function Cog(region, anchor, spec)
+    local button = CreateFrame("Button", nil, region)
+    button:SetSize(18, 18)
+    button:SetPoint("RIGHT", anchor, "LEFT", -8, 0)
+    local icon = button:CreateTexture(nil, "ARTWORK")
+    icon:SetAllPoints(button)
+    icon:SetTexture("Interface\\Buttons\\UI-OptionsButton")
+    icon:SetVertexColor(0.85, 0.85, 0.88)
+    button:SetScript("OnEnter", function(self)
+        icon:SetVertexColor(GOLD[1], GOLD[2], GOLD[3])
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(spec.title or "More options")
+        GameTooltip:Show()
+    end)
+    button:SetScript("OnLeave", function()
+        icon:SetVertexColor(0.85, 0.85, 0.88)
+        GameTooltip:Hide()
+    end)
+    local page = region
+    while page:GetParent() and not page.whudPage do page = page:GetParent() end
+    local popup
+    button:SetScript("OnClick", function(self)
+        popup = popup or Popup(self, spec, page)
+        if openPopup == popup then
+            ClosePopup()
+            return
+        end
+        ClosePopup()
+        popup:ClearAllPoints()
+        popup:SetPoint("TOPLEFT", self, "BOTTOMRIGHT", 4, -2)
+        popup:Show()
+        openPopup = popup
+        if context.RefreshAll then context.RefreshAll() end
+    end)
+    return button
+end
+
+---------------------------------------------------------------------------
+-- One half of a row (or one row of a cog popup)
+---------------------------------------------------------------------------
+BuildHalf = function(region, cfg, inPopup)
+    if not cfg or cfg.type == "spacer" then return end
+    local label
+    if cfg.type ~= "button" or cfg.button then
+        label = Font(region, "GameFontHighlight", inPopup and 12 or 13)
+        label:SetPoint("LEFT", region, "LEFT", inPopup and 12 or 14, 0)
+        label:SetJustifyH("LEFT")
+        label:SetWordWrap(false)
+        label:SetText(cfg.text or "")
+        if cfg.tooltip then
+            local hit = CreateFrame("Frame", nil, region)
+            hit:SetPoint("TOPLEFT", label, "TOPLEFT", -4, 4)
+            hit:SetPoint("BOTTOMRIGHT", label, "BOTTOMRIGHT", 4, -4)
+            Tooltip(hit, cfg.text, cfg.tooltip)
+        end
+    end
+    local control
+    local kind = cfg.type
+    if kind == "toggle" then control = Toggle(region, cfg)
+    elseif kind == "slider" then control = Slider(region, cfg)
+    elseif kind == "dropdown" then control = Dropdown(region, cfg)
+    elseif kind == "font" then control = FontDropdown(region, cfg)
+    elseif kind == "texture" then control = TextureDropdown(region, cfg)
+    elseif kind == "button" then control = ButtonControl(region, cfg)
+    end
+    -- Dropdown art starts about 16 px inside the template frame.
+    local anchor = control
+    if control and (kind == "dropdown" or kind == "font" or kind == "texture") then
+        anchor = CreateFrame("Frame", nil, region)
+        anchor:SetSize(1, 1)
+        anchor:SetPoint("RIGHT", control, "LEFT", 14, 2)
+    end
+    if anchor and cfg.cog then anchor = Cog(region, anchor, cfg.cog) end
+    if anchor and cfg.swatch then Swatch(region, anchor, cfg.swatch) end
+    if label and anchor then label:SetPoint("RIGHT", anchor, "LEFT", -8, 0) end
+    if cfg.disabled then
+        local block = CreateFrame("Frame", nil, region)
+        block:SetAllPoints(region)
+        block:SetFrameLevel((tonumber(region:GetFrameLevel()) or 1) + 20)
+        block:EnableMouse(true)
+        AddRefresher(function()
+            local off = cfg.disabled() and true or false
+            block:SetShown(off)
+            region:SetAlpha(off and 0.35 or 1)
+        end)
+    end
+end
+
+---------------------------------------------------------------------------
+-- Page builder
+---------------------------------------------------------------------------
+local Builder = {}
+Builder.__index = Builder
+
+function UI.Builder(panel, startY)
+    panel.whudPage = true
+    local width = panel:GetWidth()
+    if type(width) ~= "number" or width < 200 then width = 720 end
+    return setmetatable({ panel = panel, y = startY or -50, index = 0,
+        width = width - PAD * 2 }, Builder)
+end
+
+function Builder:Section(title, tooltip)
+    local frame = CreateFrame("Frame", nil, self.panel)
+    frame:SetSize(self.width, HEADER_H)
+    frame:SetPoint("TOPLEFT", self.panel, "TOPLEFT", PAD, self.y)
+    local label = Font(frame, "GameFontNormal")
+    label:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 2, 7)
+    label:SetText(string.upper(title))
+    label:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+    local line = frame:CreateTexture(nil, "ARTWORK")
+    line:SetHeight(1)
+    line:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
+    line:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
+    line:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.25)
+    if tooltip then Tooltip(frame, title, tooltip) end
+    self.y = self.y - HEADER_H - 4
+    self.index = 0
+    return frame
+end
+
+-- Two settings side by side; leave right out for one setting across the row.
+function Builder:Row(left, right)
+    local frame = CreateFrame("Frame", nil, self.panel)
+    frame:SetSize(self.width, ROW_H)
+    frame:SetPoint("TOPLEFT", self.panel, "TOPLEFT", PAD, self.y)
+    self.index = self.index + 1
+    local back = frame:CreateTexture(nil, "BACKGROUND")
+    back:SetAllPoints(frame)
+    back:SetColorTexture(1, 1, 1, self.index % 2 == 1 and 0.035 or 0.015)
+    local half = math.floor(self.width / 2)
+    local leftRegion = CreateFrame("Frame", nil, frame)
+    leftRegion:SetPoint("TOPLEFT", frame, "TOPLEFT")
+    leftRegion:SetSize(right and half or self.width, ROW_H)
+    local rightRegion = CreateFrame("Frame", nil, frame)
+    rightRegion:SetPoint("TOPRIGHT", frame, "TOPRIGHT")
+    rightRegion:SetSize(half, ROW_H)
+    if right then
+        local divider = frame:CreateTexture(nil, "BORDER")
+        divider:SetWidth(1)
+        divider:SetPoint("TOP", frame, "TOP", 0, -8)
+        divider:SetPoint("BOTTOM", frame, "BOTTOM", 0, 8)
+        divider:SetColorTexture(1, 1, 1, 0.06)
+    end
+    BuildHalf(leftRegion, left)
+    BuildHalf(rightRegion, right)
+    self.y = self.y - ROW_H - 2
+    return { frame = frame, left = leftRegion, right = rightRegion }
+end
+
+-- A line of small text across the page.
+function Builder:Note(text)
+    local label = Font(self.panel, "GameFontHighlightSmall")
+    label:SetPoint("TOPLEFT", self.panel, "TOPLEFT", PAD + 2, self.y - 4)
+    label:SetWidth(self.width - 4)
+    label:SetJustifyH("LEFT")
+    label:SetText(text)
+    local height = label:GetStringHeight()
+    if type(height) ~= "number" then height = 14 end
+    self.y = self.y - math.max(14, math.ceil(height)) - 10
+    return label
+end
+
+-- Plain buttons in a line: { { text, onClick, width, tooltip }, ... }.
+function Builder:Buttons(list)
+    local x = PAD
+    local y = self.y - 10
+    for _, item in ipairs(list) do
+        local button = CreateFrame("Button", nil, self.panel, "UIPanelButtonTemplate")
+        button:SetSize(item.width or 140, 24)
+        button:SetPoint("TOPLEFT", self.panel, "TOPLEFT", x, y)
+        button:SetText(item.text)
+        button:SetScript("OnClick", item.onClick)
+        Tooltip(button, item.tooltip and item.text, item.tooltip)
+        x = x + (item.width or 140) + 10
+    end
+    self.y = y - 34
+end
+
+-- "Reset Page" confirmation, as the other pages use.
+function UI.ResetButton(pageName, reset)
+    return { text = "Reset Page", width = 110, onClick = function()
+        StaticPopup_Show("WARLOCKHUD_RESET_PAGE", pageName, nil, reset)
+    end }
+end
+
+function Builder:Space(height)
+    self.y = self.y - (height or 10)
+end
+
+-- Font size and face rows for a cog popup.
+function UI.FontRows(faceKey, sizeKey, sizeDefault, minimum, maximum)
+    local rows = {}
+    if sizeKey then
+        rows[#rows + 1] = { type = "slider", text = "Text size", key = sizeKey,
+            default = sizeDefault, min = minimum or 6, max = maximum or 24 }
+    end
+    if faceKey then
+        rows[#rows + 1] = { type = "font", text = "Font", key = faceKey, global = true }
+    end
+    return rows
+end

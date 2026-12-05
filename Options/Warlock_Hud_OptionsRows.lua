@@ -10,11 +10,14 @@ function WarlockHudOptionsRows.BuildLayout(context)
 
     Text(layout, "Top-right checks enable or disable each icon. Drag grips to reorder; move rows in Edit Mode.",
         20, -50, "GameFontHighlightSmall")
-    Text(layout, "Icon sizes", 20, -72, "GameFontNormal")
-    SizeSlider(layout, "Target DoT icon width", "mainSize", 16, 96, 20, -95)
-    SizeSlider(layout, "Target DoT icon height", "mainHeight", 12, 96, 20, -125)
-    SizeSlider(layout, "Utility icon width", "cooldownSize", 16, 64, 20, -155)
-    SizeSlider(layout, "Utility icon height", "cooldownHeight", 12, 64, 20, -185)
+    local top = WarlockHudUI.Builder(layout, -62)
+    top:Section("Icon sizes")
+    top:Row({ type = "slider", text = "Target DoT width", key = "mainSize", default = 48, min = 16, max = 96 },
+        { type = "slider", text = "Target DoT height", key = "mainHeight", default = 36, min = 12, max = 96,
+          tooltip = "Never taller than the icon is wide." })
+    top:Row({ type = "slider", text = "Utility width", key = "cooldownSize", default = 24, min = 16, max = 64 },
+        { type = "slider", text = "Utility height", key = "cooldownHeight", default = 24, min = 12, max = 64,
+          tooltip = "Never taller than the icon is wide." })
     local nameplatesY = LinkedTargetUtilityRows(layout)
     Text(layout, "Nameplates", 20, nameplatesY, "GameFontNormal")
     Check(layout, 20, nameplatesY - 20, "20% health marker",
@@ -37,6 +40,16 @@ function WarlockHudOptionsRows.BuildLayout(context)
             end
         end,
         "Show the marker on attackable nameplates, the target health bar, and Multi-Target rows.")
+    -- Text on the HUD icons: counts, the Soulstone label and countdowns.
+    local text = WarlockHudUI.Builder(layout, nameplatesY - 78)
+    text:Section("Icon text")
+    text:Row({ type = "slider", text = "Count size", key = "fontIconSize", default = 12, min = 8, max = 24,
+               tooltip = "Stack counts, the shard count and the Soulstone label." },
+        { type = "slider", text = "Countdown size", key = "fontTimerSize", default = 14, min = 8, max = 30,
+          tooltip = "Countdown numbers on Target DoTs and Utility icons." })
+    text:Row({ type = "font", text = "Font", key = "hudFontFace", global = true,
+               tooltip = "Global follows the font on the General page." },
+        { type = "spacer" })
     ResetPageButton(layout, "Rows & Layout", function()
         local defaults = DefaultProfile()
         ResetRowValues("mainSize", "mainOrder", api.MainKeys, defaults)
@@ -46,8 +59,9 @@ function WarlockHudOptionsRows.BuildLayout(context)
         WarlockHudSpecAuras.ResetOrder(Profile())
         Profile().enabled.executeMarker = nil
         Profile().enabled.executeMarker35 = nil
+        Profile().hudFontFace, Profile().fontIconSize, Profile().fontTimerSize = nil, nil, nil
         MarkChanged()
-    end, 470, nameplatesY - 48)
+    end, 470, text.y - 10)
 end
 
 function WarlockHudOptionsRows.BuildConsumes(context)

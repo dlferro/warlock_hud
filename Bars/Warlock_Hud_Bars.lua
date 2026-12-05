@@ -10,8 +10,8 @@ WarlockHudBars = {}
 local bars = WarlockHudBars
 
 local FAIL_COLOR = { 0.85, 0.15, 0.1 }
-local MANA_GAP = 2   -- mana bar to Target DoTs
-local CAST_GAP = 8   -- lowest row to cast bar
+local MANA_GAP = 0   -- mana bar to Target DoTs (default; profile.manaBarGap)
+local CAST_GAP = 8   -- lowest row to cast bar (default; profile.castBarGap)
 
 bars.DefaultManaColor = "2a6fd6"
 bars.DefaultCastColor = "a3a3ad"
@@ -141,9 +141,9 @@ function bars.FormatColor(r, g, b)
     return string.format("%02x%02x%02x", Byte(r), Byte(g), Byte(b))
 end
 
-local function SetFontSize(fontString, size)
+local function SetFontSize(fontString, size, faceKey)
     local profile = Profile()
-    local path = WarlockHudFonts and WarlockHudFonts.Path(profile)
+    local path = WarlockHudFonts and WarlockHudFonts.Path(profile, faceKey)
         or STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
     local ok, applied = pcall(fontString.SetFont, fontString, path, size, "OUTLINE")
     if not ok or applied == false then
@@ -286,13 +286,13 @@ local function CastOnUpdate(self)
     local total = self.finish - self.start
     if total <= 0 then return end
     local elapsed = math.min(total, math.max(0, now - self.start))
-    if self.channel then
-        local left = total - elapsed
-        self.bar:SetValue(left / total)
-        self.time:SetText(string.format("%.1f / %.1f", left, total))
+    local left = total - elapsed
+    local shown = self.channel and left or elapsed
+    self.bar:SetValue(shown / total)
+    if self.totalTime then
+        self.time:SetText(string.format("%.1f / %.1f", shown, total))
     else
-        self.bar:SetValue(elapsed / total)
-        self.time:SetText(string.format("%.1f / %.1f", elapsed, total))
+        self.time:SetText(string.format("%.1f", left))
     end
     if now > self.finish + 0.5 then StopCast() end
 end
@@ -425,7 +425,7 @@ local function BuildCast()
     cast.time = cast.overlay:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     cast.time:SetPoint("RIGHT", body, "RIGHT", -5, 0)
     cast.time:SetJustifyH("RIGHT")
-    cast.name:SetPoint("RIGHT", cast.time, "LEFT", -6, 0)
+    cast.totalTime = true
     cast.lagText = cast.overlay:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     cast.lagText:SetPoint("TOPRIGHT", body, "BOTTOMRIGHT", -2, -1)
     cast.lagText:SetTextColor(1, 0.25, 0.2)
@@ -463,6 +463,7 @@ function bars.Attach()
         return
     end
     local width = math.max(120, anchors.mainWidth or row:GetWidth() or 0)
+    local manaGap = profile.manaBarGap or MANA_GAP
 
     if profile.manaBarEnabled ~= false then
         BuildMana()
@@ -470,9 +471,12 @@ function bars.Attach()
         mana:SetParent(row)
         mana:SetFrameLevel(row:GetFrameLevel() + 2)
         mana:ClearAllPoints()
-        mana:SetPoint("BOTTOM", row, "TOP", 0, MANA_GAP)
+        mana:SetPoint("BOTTOM", row, "TOP", 0, manaGap)
         mana:SetSize(width, profile.manaBarHeight or 9)
-        SetFontSize(mana.text, math.max(9, math.min(16, (profile.manaBarHeight or 9) + 3)))
+        SetFontSize(mana.text, profile.manaBarFontSize
+            or math.max(9, math.min(16, (profile.manaBarHeight or 9) + 3)), "manaBarFontFace")
+        bars.PlaceText(mana.text, mana, profile.manaBarTextPos or "top",
+            profile.manaBarTextX, profile.manaBarTextY)
         mana:Show()
         UpdateMana()
     elseif mana then
@@ -494,13 +498,38 @@ function bars.Attach()
         cast:SetParent(row)
         cast:SetFrameLevel(row:GetFrameLevel() + 2)
         cast:ClearAllPoints()
-        cast:SetPoint("TOP", below, "BOTTOM", 0, -CAST_GAP)
+        cast:SetPoint("TOP", below, "BOTTOM", 0, -(profile.castBarGap or CAST_GAP))
+        if profile.castBarMatchWidth == false then
+            width = profile.castBarWidth or 240
+        end
         cast:SetSize(width, height)
-        cast.iconFrame:SetWidth(height)
+        -- Spell icon on the left, or none: the bar then takes the full width.
+        cast.body:ClearAllPoints()
+        if profile.castBarIcon ~= false then
+            cast.iconFrame:SetWidth(height)
+            cast.iconFrame:Show()
+            cast.body:SetPoint("TOPLEFT", cast.iconFrame, "TOPRIGHT", 0, 0)
+        else
+            cast.iconFrame:Hide()
+            cast.body:SetPoint("TOPLEFT", cast, "TOPLEFT", 0, 0)
+        end
+        cast.body:SetPoint("BOTTOMRIGHT", cast, "BOTTOMRIGHT", 0, 0)
         local fontSize = math.max(8, math.min(16, height - 6))
-        SetFontSize(cast.name, fontSize)
-        SetFontSize(cast.time, fontSize)
-        SetFontSize(cast.lagText, math.max(8, fontSize - 2))
+        SetFontSize(cast.name, profile.castBarFontSize or fontSize, "castBarFontFace")
+        SetFontSize(cast.time, profile.castBarTimeFontSize or fontSize, "castBarFontFace")
+        SetFontSize(cast.lagText, math.max(8, fontSize - 2), "castBarFontFace")
+        local spellSide = profile.castBarSpellText or "left"
+        local timeSide = profile.castBarTimeText or "right"
+        cast.name:SetShown(spellSide ~= "none")
+        cast.time:SetShown(timeSide ~= "none")
+        cast.lagText:SetShown(profile.castBarLatencyText ~= false)
+        cast.totalTime = profile.castBarTotalTime ~= false
+        local bodyWidth = width - (profile.castBarIcon ~= false and height or 0)
+        cast.name:SetWidth(math.max(20, bodyWidth - (timeSide ~= "none" and 70 or 12)))
+        bars.PlaceText(cast.name, cast.body, spellSide,
+            profile.castBarSpellTextX, profile.castBarSpellTextY)
+        bars.PlaceText(cast.time, cast.body, timeSide,
+            profile.castBarTimeTextX, profile.castBarTimeTextY)
         cast.attached = true
         StartCast()
     else
@@ -520,7 +549,27 @@ end
 -- Space the mana bar takes above the row, for anchoring things above it.
 function bars.TopInset(profile)
     if type(profile) ~= "table" or profile.manaBarEnabled == false then return 0 end
-    return (profile.manaBarHeight or 9) + MANA_GAP
+    return (profile.manaBarHeight or 9) + (profile.manaBarGap or MANA_GAP)
+end
+
+-- Puts a bar's text at "left", "center", "right" or "top" (centred on the
+-- bar's top edge), nudged by x / y.
+function bars.PlaceText(fontString, frame, side, x, y)
+    x, y = x or 0, y or 0
+    fontString:ClearAllPoints()
+    if side == "left" then
+        fontString:SetPoint("LEFT", frame, "LEFT", 5 + x, y)
+        fontString:SetJustifyH("LEFT")
+    elseif side == "right" then
+        fontString:SetPoint("RIGHT", frame, "RIGHT", -5 + x, y)
+        fontString:SetJustifyH("RIGHT")
+    elseif side == "top" then
+        fontString:SetPoint("CENTER", frame, "TOP", x, -1 + y)
+        fontString:SetJustifyH("CENTER")
+    else
+        fontString:SetPoint("CENTER", frame, "CENTER", x, y)
+        fontString:SetJustifyH("CENTER")
+    end
 end
 
 -- The reference layout's proportions, from the Target DoT icon width:

@@ -1,243 +1,156 @@
 -- HUD Block settings page: the mana bar, Target DoTs, Utility row and cast
--- bar as one stacked unit. Built by Options/Warlock_Hud_Options.lua.
+-- bar as one stacked unit, laid out like EllesmereUI's Cast Bar page.
+-- Built by Options/Warlock_Hud_Options.lua.
 WarlockHudOptionsBlock = {}
 
 function WarlockHudOptionsBlock.Build(context)
-    local Panel, Text, Check, Button = context.Panel, context.Text, context.Check, context.Button
-    local SizeSlider, ResetPageButton = context.SizeSlider, context.ResetPageButton
-    local Profile, MarkChanged = context.Profile, context.MarkChanged
-    local refreshers = context.refreshers
+    local Panel, Profile, MarkChanged = context.Panel, context.Profile, context.MarkChanged
     local bars = WarlockHudBars
+    local UI = WarlockHudUI
 
     local panel = Panel("Warlock HUD - HUD Block")
+    local b = UI.Builder(panel, -50)
 
-    -- Texture and colour changes restyle the bars at once, without a HUD
-    -- rebuild, so they also apply in combat.
+    -- Bar looks restyle at once, without a HUD rebuild, so they also apply
+    -- in combat.
     local function Restyle()
         if bars and bars.Attach then pcall(bars.Attach) end
         MarkChanged(false)
     end
-
-    Text(panel, "Mana bar, Target DoTs, Utility row and cast bar stacked as one block. Move it by dragging Target DoTs in Edit Mode.",
-        20, -50, "GameFontHighlightSmall")
-    Check(panel, 20, -75, "Attach the Utility row under Target DoTs",
-        function() return Profile().hudBlockLinked ~= false end,
-        function(value) Profile().hudBlockLinked = value end,
-        "On (default): the Utility row sits right under Target DoTs and moves with it. Off: the Utility row has its own Edit Mode position again.")
-    local preset = Button(panel, "Use reference layout", 430, -73, 170, function()
-        bars.ApplyReferenceLayout(Profile())
-        MarkChanged()
-    end)
-    preset:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText("Use reference layout")
-        GameTooltip:AddLine("Sets every size from your Target DoT icon width to match the reference screenshot: DoT icons 3:4 tall, small square Utility icons, a thin mana bar and a cast bar two-thirds of an icon tall. Icon widths are on Rows & Layout.", 1, 1, 1, true)
-        GameTooltip:Show()
-    end)
-    preset:SetScript("OnLeave", function() GameTooltip:Hide() end)
-
-    -- A strip of each texture on the right of its menu entry. The menu's
-    -- buttons are shared with every other dropdown, so the strips hide
-    -- again whenever that menu level closes.
-    local hookedLevels = {}
-    local function HidePreviews(level)
-        local index = 1
-        while true do
-            local button = _G["DropDownList" .. level .. "Button" .. index]
-            if not button then break end
-            if button.whudPreview then
-                button.whudPreview:Hide()
-                button.whudPreviewEdge:Hide()
-            end
-            index = index + 1
-        end
-    end
-    local function PreviewLastButton(level, path, r, g, b)
-        local list = _G["DropDownList" .. level]
-        local button = list and _G["DropDownList" .. level .. "Button" .. (list.numButtons or 0)]
-        if not button then return end
-        if not hookedLevels[level] then
-            hookedLevels[level] = true
-            list:HookScript("OnHide", function() HidePreviews(level) end)
-        end
-        if not path then
-            if button.whudPreview then
-                button.whudPreview:Hide()
-                button.whudPreviewEdge:Hide()
-            end
-            return
-        end
-        if not button.whudPreview then
-            local edge = button:CreateTexture(nil, "BACKGROUND")
-            edge:SetSize(92, 12)
-            edge:SetPoint("RIGHT", button, "RIGHT", -4, 0)
-            edge:SetColorTexture(0, 0, 0, 1)
-            local strip = button:CreateTexture(nil, "ARTWORK")
-            strip:SetPoint("TOPLEFT", edge, "TOPLEFT", 1, -1)
-            strip:SetPoint("BOTTOMRIGHT", edge, "BOTTOMRIGHT", -1, 1)
-            button.whudPreview, button.whudPreviewEdge = strip, edge
-        end
-        button.whudPreview:SetTexture(path)
-        button.whudPreview:SetVertexColor(r, g, b, 1)
-        button.whudPreview:Show()
-        button.whudPreviewEdge:Show()
-    end
-
-    -- Texture menu with a preview strip of the chosen texture.
-    local function TextureMenu(key, x, y, fallbackColor, colorKey)
-        Text(panel, "Texture", x, y - 5, "GameFontHighlight")
-        local menu = CreateFrame("Frame", nil, panel, "UIDropDownMenuTemplate")
-        menu:SetPoint("TOPLEFT", panel, "TOPLEFT", x + 45, y + 4)
-        UIDropDownMenu_SetWidth(menu, 170)
-        local groups = {
-            { prefix = "blizz:", label = "Blizzard" },
-            { prefix = "eui:", label = "EllesmereUI" },
-            { prefix = "sm:", label = "SharedMedia" },
+    local function ManaOff() return Profile().manaBarEnabled == false end
+    local function CastOff() return Profile().castBarEnabled == false end
+    local function Mana(cfg) cfg.onChange = cfg.onChange or Restyle; cfg.disabled = cfg.disabled or ManaOff; return cfg end
+    local function Cast(cfg) cfg.onChange = cfg.onChange or Restyle; cfg.disabled = cfg.disabled or CastOff; return cfg end
+    local function Offsets(xKey, yKey)
+        return {
+            { type = "slider", text = "X offset", key = xKey, default = 0, min = -50, max = 50, onChange = Restyle },
+            { type = "slider", text = "Y offset", key = yKey, default = 0, min = -50, max = 50, onChange = Restyle },
         }
-        local function Choose(entryKey)
-            Profile()[key] = entryKey
-            Restyle()
-        end
-        UIDropDownMenu_Initialize(menu, function(_, level, menuList)
-            level = level or 1
-            local list = bars.Textures()
-            -- Runs once while the page is built, before the profile exists.
-            local profile = Profile()
-            local current = profile and profile[key]
-            if level == 1 then
-                for _, group in ipairs(groups) do
-                    local count = 0
-                    for _, entry in ipairs(list) do
-                        if entry.key:sub(1, #group.prefix) == group.prefix then count = count + 1 end
-                    end
-                    if count > 0 then
-                        local info = UIDropDownMenu_CreateInfo()
-                        info.text = group.label .. " (" .. count .. ")"
-                        info.hasArrow, info.notCheckable = true, true
-                        info.menuList = group.prefix
-                        UIDropDownMenu_AddButton(info, level)
-                        PreviewLastButton(level, nil)
-                    end
-                end
-            else
-                for _, entry in ipairs(list) do
-                    if entry.key:sub(1, #menuList) == menuList then
-                        local info = UIDropDownMenu_CreateInfo()
-                        info.text = entry.label:gsub("^Ellesmere: ", "")
-                        info.checked = current == entry.key
-                        info.minWidth = 240
-                        info.func = function()
-                            Choose(entry.key)
-                            CloseDropDownMenus()
-                        end
-                        UIDropDownMenu_AddButton(info, level)
-                        local r, g, b = bars.ParseColor(profile and profile[colorKey], fallbackColor)
-                        PreviewLastButton(level, entry.path, r, g, b)
-                    end
-                end
-            end
-        end)
-        local preview = CreateFrame("Frame", nil, panel)
-        preview:SetSize(150, 12)
-        preview:SetPoint("TOPLEFT", panel, "TOPLEFT", x + 270, y - 3)
-        local edge = preview:CreateTexture(nil, "BACKGROUND")
-        edge:SetAllPoints(preview)
-        edge:SetColorTexture(0, 0, 0, 1)
-        local fill = preview:CreateTexture(nil, "ARTWORK")
-        fill:SetPoint("TOPLEFT", preview, "TOPLEFT", 1, -1)
-        fill:SetPoint("BOTTOMRIGHT", preview, "BOTTOMRIGHT", -1, 1)
-        refreshers[#refreshers + 1] = function()
-            UIDropDownMenu_SetText(menu, bars.TextureLabel(Profile()[key]))
-            fill:SetTexture(bars.TexturePath(Profile()[key]))
-            fill:SetVertexColor(bars.ParseColor(Profile()[colorKey], fallbackColor))
-        end
+    end
+    local function TextCog(title, sizeKey, xKey, yKey, sizeDefault)
+        local rows = { { type = "slider", text = "Text size", key = sizeKey, default = sizeDefault,
+            min = 6, max = 24, onChange = Restyle } }
+        for _, row in ipairs(Offsets(xKey, yKey)) do rows[#rows + 1] = row end
+        return { title = title, rows = rows }
     end
 
-    local function ColorSwatch(label, key, fallback, x, y)
-        Text(panel, label, x, y - 5, "GameFontHighlight")
-        local swatch = CreateFrame("Button", nil, panel)
-        swatch:SetSize(26, 20)
-        swatch:SetPoint("TOPLEFT", panel, "TOPLEFT", x + 95, y - 1)
-        local edge = swatch:CreateTexture(nil, "BACKGROUND")
-        edge:SetAllPoints(swatch)
-        edge:SetColorTexture(0, 0, 0, 1)
-        local color = swatch:CreateTexture(nil, "ARTWORK")
-        color:SetPoint("TOPLEFT", 2, -2)
-        color:SetPoint("BOTTOMRIGHT", -2, 2)
-        local function Save(r, g, b)
-            Profile()[key] = bars.FormatColor(r, g, b)
-            color:SetColorTexture(r, g, b)
-            Restyle()
-        end
-        swatch:SetScript("OnClick", function()
-            local r, g, b = bars.ParseColor(Profile()[key], fallback)
-            local info = {
-                r = r, g = g, b = b, hasOpacity = false,
-                swatchFunc = function()
-                    local nr, ng, nb = ColorPickerFrame:GetColorRGB()
-                    Save(nr, ng, nb)
-                end,
-                cancelFunc = function() Save(r, g, b) end,
-            }
-            if ColorPickerFrame and ColorPickerFrame.SetupColorPickerAndShow then
-                ColorPickerFrame:SetupColorPickerAndShow(info)
-            elseif OpenColorPicker then
-                OpenColorPicker(info)
+    b:Note("Mana bar, Target DoTs, Utility row and cast bar stacked as one block. Move it by dragging Target DoTs in Edit Mode. Icon sizes are on Rows & Layout.")
+
+    b:Section("Layout")
+    b:Row(
+        { type = "toggle", text = "Attach Utility row", key = "hudBlockLinked", default = true,
+          tooltip = "On: the Utility row sits right under Target DoTs and moves with it. Off: the Utility row has its own Edit Mode position again." },
+        { type = "button", text = "Reference layout", button = "Apply", width = 90,
+          tooltip = "Sets every size from your Target DoT icon width to match the reference screenshot: DoT icons 3:4 tall, small square Utility icons, a thin mana bar and a cast bar two-thirds of an icon tall.",
+          onClick = function()
+              bars.ApplyReferenceLayout(Profile())
+              MarkChanged()
+          end })
+
+    b:Section("Mana bar")
+    b:Row(
+        { type = "toggle", text = "Show mana bar", key = "manaBarEnabled", default = true,
+          tooltip = "Forever hides your mana numbers in combat; the bar still fills from the hidden value.",
+          swatch = { key = "manaBarColor", fallback = bars.DefaultManaColor, title = "Mana bar colour", onChange = Restyle },
+          cog = { title = "Mana bar spacing", rows = {
+              { type = "slider", text = "Gap above Target DoTs", key = "manaBarGap", default = 0,
+                min = -5, max = 20, onChange = function() MarkChanged() end },
+          } } },
+        Mana({ type = "slider", text = "Height", key = "manaBarHeight", default = 9, min = 6, max = 30,
+               onChange = function() MarkChanged() end }))
+    b:Row(
+        Mana({ type = "texture", text = "Bar texture", key = "manaBarTexture",
+               colorKey = "manaBarColor", fallbackColor = bars.DefaultManaColor }),
+        Mana({ type = "dropdown", text = "Mana text",
+               values = {
+                   { key = "none", label = "None" }, { key = "top", label = "Top edge" },
+                   { key = "center", label = "Center" }, { key = "left", label = "Left" },
+                   { key = "right", label = "Right" },
+               },
+               get = function()
+                   local p = Profile()
+                   if p.manaBarText == false then return "none" end
+                   return p.manaBarTextPos or "top"
+               end,
+               set = function(value)
+                   local p = Profile()
+                   p.manaBarText = value ~= "none"
+                   if value ~= "none" then p.manaBarTextPos = value end
+               end,
+               cog = TextCog("Mana text", "manaBarFontSize", "manaBarTextX", "manaBarTextY", 12) }))
+    b:Row(Mana({ type = "font", text = "Font", key = "manaBarFontFace", global = true,
+                 tooltip = "Font for the mana value. Global follows the font on the General page." }),
+          { type = "spacer" })
+
+    b:Section("Cast bar")
+    b:Row(
+        { type = "toggle", text = "Show cast bar", key = "castBarEnabled", default = true,
+          tooltip = "Spell icon, name and time under the block. Blizzard's own cast bar is not changed.",
+          swatch = { key = "castBarColor", fallback = bars.DefaultCastColor, title = "Cast bar colour", onChange = Restyle },
+          cog = { title = "Cast bar spacing", rows = {
+              { type = "slider", text = "Gap below the block", key = "castBarGap", default = 8,
+                min = -5, max = 40, onChange = Restyle },
+          } } },
+        Cast({ type = "slider", text = "Height", key = "castBarHeight", default = 21, min = 10, max = 40 }))
+    b:Row(
+        Cast({ type = "toggle", text = "Match block width", key = "castBarMatchWidth", default = true,
+               tooltip = "On: the cast bar is as wide as Target DoTs. Off: use the Width setting." }),
+        Cast({ type = "slider", text = "Width", key = "castBarWidth", default = 240, min = 80, max = 600,
+               disabled = function() return CastOff() or Profile().castBarMatchWidth ~= false end }))
+    b:Row(
+        Cast({ type = "texture", text = "Bar texture", key = "castBarTexture",
+               colorKey = "castBarColor", fallbackColor = bars.DefaultCastColor }),
+        Cast({ type = "toggle", text = "Show spell icon", key = "castBarIcon", default = true }))
+    b:Row(
+        Cast({ type = "dropdown", text = "Spell text", key = "castBarSpellText", default = "left",
+               values = {
+                   { key = "none", label = "None" }, { key = "left", label = "Left" },
+                   { key = "center", label = "Center" }, { key = "right", label = "Right" },
+               },
+               cog = TextCog("Spell text", "castBarFontSize", "castBarSpellTextX", "castBarSpellTextY", 14) }),
+        Cast({ type = "dropdown", text = "Duration text", key = "castBarTimeText", default = "right",
+               values = {
+                   { key = "none", label = "None" }, { key = "right", label = "Right" },
+                   { key = "left", label = "Left" },
+               },
+               cog = TextCog("Duration text", "castBarTimeFontSize", "castBarTimeTextX", "castBarTimeTextY", 14) }))
+    b:Row(
+        Cast({ type = "toggle", text = "Show total duration", key = "castBarTotalTime", default = true,
+               tooltip = "On: elapsed / total (1.2 / 2.5). Off: time left (1.3)." }),
+        Cast({ type = "font", text = "Font", key = "castBarFontFace", global = true,
+               tooltip = "Font for the spell name, time and latency. Global follows the font on the General page." }))
+
+    b:Section("Latency")
+    b:Row(
+        Cast({ type = "toggle", text = "Latency overlay", key = "castBarLatency", default = true,
+               tooltip = "Red end of the bar: your world latency. Pressing the next spell once the bar reaches the red part queues it without a gap." }),
+        Cast({ type = "toggle", text = "Latency text", key = "castBarLatencyText", default = true,
+               tooltip = "Your latency in ms under the end of the bar.",
+               disabled = function() return CastOff() or Profile().castBarLatency == false end }))
+
+    b:Buttons({
+        { text = "Test cast bar", width = 130, onClick = function()
+            if not (bars and bars.TestCast(2.5)) then
+                print("|cffff7a7aWarlock HUD:|r The HUD must be built and the cast bar on to test it.")
             end
-        end)
-        Button(panel, "Default", x + 130, y + 1, 70, function()
-            Profile()[key] = nil
-            Restyle()
-        end)
-        refreshers[#refreshers + 1] = function()
-            color:SetColorTexture(bars.ParseColor(Profile()[key], fallback))
-        end
-    end
-
-    -- Mana bar
-    Text(panel, "Mana bar", 20, -115, "GameFontNormal")
-    Check(panel, 20, -138, "Show the mana bar above Target DoTs",
-        function() return Profile().manaBarEnabled ~= false end,
-        function(value) Profile().manaBarEnabled = value end,
-        "Forever hides your mana numbers in combat; the bar still fills from the hidden value.")
-    Check(panel, 330, -138, "Show the mana value",
-        function() return Profile().manaBarText ~= false end,
-        function(value) Profile().manaBarText = value end)
-    SizeSlider(panel, "Mana bar height", "manaBarHeight", 6, 30, 20, -170)
-    TextureMenu("manaBarTexture", 20, -205, bars.DefaultManaColor, "manaBarColor")
-    ColorSwatch("Bar colour", "manaBarColor", bars.DefaultManaColor, 20, -240)
-
-    -- Cast bar
-    Text(panel, "Cast bar", 20, -285, "GameFontNormal")
-    Check(panel, 20, -308, "Show the cast bar under the block",
-        function() return Profile().castBarEnabled ~= false end,
-        function(value) Profile().castBarEnabled = value end,
-        "Spell icon, name and elapsed / total time, the width of Target DoTs. Blizzard's own cast bar is not changed.")
-    Check(panel, 330, -308, "Show latency",
-        function() return Profile().castBarLatency ~= false end,
-        function(value) Profile().castBarLatency = value end,
-        "Red end of the bar: your world latency. Pressing the next spell once the bar reaches the red part queues it without a gap.",
-        false)
-    SizeSlider(panel, "Cast bar height", "castBarHeight", 10, 40, 20, -340)
-    TextureMenu("castBarTexture", 20, -375, bars.DefaultCastColor, "castBarColor")
-    ColorSwatch("Bar colour", "castBarColor", bars.DefaultCastColor, 20, -410)
-
-    Button(panel, "Test cast bar", 20, -460, 140, function()
-        if not (bars and bars.TestCast(2.5)) then
-            print("|cffff7a7aWarlock HUD:|r The HUD must be built and the cast bar on to test it.")
-        end
-    end)
-    Text(panel, "Icon widths and heights for Target DoTs and Utility are on Rows & Layout.",
-        180, -465, "GameFontHighlightSmall")
-    ResetPageButton(panel, "HUD Block", function()
-        local p = Profile()
-        p.hudBlockLinked = true
-        p.manaBarEnabled, p.manaBarText = true, true
-        p.castBarEnabled, p.castBarLatency = true, true
-        p.manaBarTexture, p.castBarTexture = nil, nil
-        p.manaBarColor, p.castBarColor = nil, nil
-        bars.ApplyReferenceLayout(p)
-        MarkChanged()
-    end, 470, -490)
+        end },
+        UI.ResetButton("HUD Block", function()
+            local p = Profile()
+            p.hudBlockLinked = true
+            p.manaBarEnabled, p.manaBarText, p.manaBarTextPos = true, true, nil
+            p.castBarEnabled, p.castBarLatency, p.castBarLatencyText = true, true, true
+            p.castBarMatchWidth, p.castBarWidth, p.castBarIcon, p.castBarTotalTime = true, 240, true, true
+            p.castBarSpellText, p.castBarTimeText = nil, nil
+            p.manaBarTexture, p.castBarTexture, p.manaBarColor, p.castBarColor = nil, nil, nil, nil
+            p.manaBarFontFace, p.castBarFontFace = nil, nil
+            for _, key in ipairs({ "manaBarFontSize", "castBarFontSize", "castBarTimeFontSize",
+                "manaBarTextX", "manaBarTextY", "castBarSpellTextX", "castBarSpellTextY",
+                "castBarTimeTextX", "castBarTimeTextY", "manaBarGap", "castBarGap" }) do
+                p[key] = nil
+            end
+            bars.ApplyReferenceLayout(p)
+            MarkChanged()
+        end),
+    })
     return panel
 end

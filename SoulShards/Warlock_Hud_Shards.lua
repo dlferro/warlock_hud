@@ -134,7 +134,7 @@ function WarlockHudShards.StyleCount(fontString, owner, profile)
     local size = math.max(7, math.min(12, math.floor(width * 0.24 + 0.5)))
     if fontString.whudCountSize == size then return end
     fontString.whudCountSize = size
-    local path = WarlockHudFonts and WarlockHudFonts.Path(profile) or STANDARD_TEXT_FONT
+    local path = WarlockHudFonts and WarlockHudFonts.Path(profile, "hudFontFace") or STANDARD_TEXT_FONT
     local ok, applied = pcall(fontString.SetFont, fontString, path, size, "OUTLINE")
     if not ok or applied == false then
         fontString:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", size, "OUTLINE")

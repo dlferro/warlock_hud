@@ -15,14 +15,24 @@ for _, choice in ipairs(WarlockHudFonts.Choices) do
     paths[choice.key] = choice.path
 end
 
+-- One global font (profile.fontFace) that each section can override with
+-- its own key (hudFontFace, multiTargetFontFace, ...). A section key left
+-- unset follows the global font; "default" means Blizzard's font.
+function WarlockHudFonts.Face(profile, faceKey)
+    if type(profile) ~= "table" then return nil end
+    local face = faceKey and faceKey ~= "fontFace" and profile[faceKey] or nil
+    if face == nil then face = profile.fontFace end
+    return face
+end
+
 function WarlockHudFonts.Path(profile, faceKey)
-    return paths[profile and profile[faceKey or "fontFace"] or "default"]
+    return paths[WarlockHudFonts.Face(profile, faceKey) or "default"]
         or STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
 end
 
 function WarlockHudFonts.Apply(fontString, profile, sizeKey, defaultSize, faceKey)
     if not fontString or not profile then return end
-    local face = profile[faceKey or "fontFace"]
+    local face = WarlockHudFonts.Face(profile, faceKey)
     if (not face or face == "default")
         and profile[sizeKey] == nil then return end
     local size = profile[sizeKey] or defaultSize
@@ -35,7 +45,7 @@ function WarlockHudFonts.Apply(fontString, profile, sizeKey, defaultSize, faceKe
 end
 
 function WarlockHudFonts.ConfigureCountdown(name, profile, sizeKey, defaultSize, faceKey)
-    local face = profile and profile[faceKey or "fontFace"]
+    local face = WarlockHudFonts.Face(profile, faceKey)
     if not profile or ((not face or face == "default")
         and profile[sizeKey] == nil) then
         return false

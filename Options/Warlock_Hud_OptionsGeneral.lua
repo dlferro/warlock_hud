@@ -3,93 +3,95 @@ WarlockHudOptionsGeneral = {}
 
 function WarlockHudOptionsGeneral.Build(context)
     local api, general = context.api, context.general
-    local Text, Check = context.Text, context.Check
     local Profile, MarkChanged = context.Profile, context.MarkChanged
+    local UI = WarlockHudUI
+    local b = UI.Builder(general, -50)
 
-    Text(general, "Addon", 24, -55, "GameFontNormal")
-    Check(general, 24, -82, "Enable Warlock HUD on this character",
-        function() return api.IsAddonEnabled() end,
-        function(value) api.SetAddonEnabled(value) end,
-        "Settings remain available while the HUD is off. The visual rebuild waits until combat and aura protection allow it safely.")
-
-    Text(general, "Display Behavior", 24, -145, "GameFontNormal")
-    Text(general, "Hidden rows still appear during combat and Edit Mode.",
-        24, -170, "GameFontHighlightSmall")
-    for index, option in ipairs({
-        { "main", "Target DoTs" }, { "utility", "Utility" },
-        { "consumes", "Consumes" }, { "buffs", "Buffs / missing bar" },
-        { "procs", "Procs" }, { "shards", "Soul Shards" },
-    }) do
-        local key, label = option[1], option[2]
-        local x = index % 2 == 1 and 24 or 325
-        local row = math.floor((index - 1) / 2)
-        local parent = general
-        if key == "consumes" then
-            parent = WarlockHudOptionsShowWhen(general, function()
-                return not WarlockHudOptionsModes.Combined()
-            end)
-        elseif key == "shards" then
-            parent = WarlockHudOptionsShowWhen(general, function()
-                return not WarlockHudOptionsModes.UtilityShards()
-            end)
-        end
-        Check(parent, x, -198 - row * 38, label,
-            function() return Profile().showOutOfCombat[key] ~= false end,
-            function(value)
-                if value then Profile().showOutOfCombat[key] = nil
-                else Profile().showOutOfCombat[key] = false end
-                if api.RefreshRowVisibility then api.RefreshRowVisibility() end
+    -- Settings stored in profile.enabled[key], where nil means on.
+    local function EnabledFlag(text, key, tooltip, after)
+        return { type = "toggle", text = text, tooltip = tooltip,
+            get = function() return Profile().enabled[key] ~= false end,
+            set = function(value)
+                if value then Profile().enabled[key] = nil else Profile().enabled[key] = false end
             end,
-            "Show this HUD row outside combat. It remains visible in combat and Edit Mode.",
-            false)
+            onChange = function()
+                if after then after() end
+                MarkChanged(false)
+            end }
     end
 
-    Text(general, "Spell Feedback", 24, -315, "GameFontNormal")
-    Check(general, 24, -342, "Show channel tick markers on the castbar",
-        function() return Profile().enabled.channelTicks ~= false end,
-        function(value)
-            if value then Profile().enabled.channelTicks = nil
-            else Profile().enabled.channelTicks = false end
-            MarkChanged(false)
-        end,
-        "Shows timing markers for supported channels, including Rain of Fire and Drain spells.",
-        false)
-    Check(general, 325, -342, "DoT refresh pulse",
-        function() return Profile().expiryGlow ~= false end,
-        function(value)
-            if value then Profile().expiryGlow = nil else Profile().expiryGlow = false end
-            if WarlockHudExpiryGlow and WarlockHudExpiryGlow.Refresh then
-                WarlockHudExpiryGlow.Refresh()
-            end
-        end,
-        "A gold glow pulses on a Target DoT icon during its refresh window: at least 2.5 seconds before it ends, longer if your hasted cast needs it. The game drives it, so it works in combat.",
-        false)
-    Check(general, 24, -372, "Warn about lower-rank spells",
-        function() return Profile().enabled.downrankWarnings ~= false end,
-        function(value)
-            if value then Profile().enabled.downrankWarnings = nil
-            else Profile().enabled.downrankWarnings = false end
-            if WarlockHudRefreshDownrankWarnings then
-                WarlockHudRefreshDownrankWarnings()
-            end
-            MarkChanged(false)
-        end,
-        "Warns when an action-bar spell is below your highest known rank and after casting a lower rank.",
-        false)
+    b:Section("Addon")
+    b:Row({ type = "toggle", text = "Enable on this character",
+            tooltip = "Settings remain available while the HUD is off. The visual rebuild waits until combat and aura protection allow it safely.",
+            get = function() return api.IsAddonEnabled() end,
+            set = function(value) api.SetAddonEnabled(value) end },
+        { type = "spacer" })
 
-    Text(general, "Cooldown Display", 24, -420, "GameFontNormal")
-    Check(general, 24, -447, "Show abilities only while on cooldown",
-        function() return Profile().onlyActiveCooldowns == true end,
-        function(value)
-            Profile().onlyActiveCooldowns = value and true or nil
-            if api.RefreshCooldownVisibility then api.RefreshCooldownVisibility() end
-            MarkChanged(false)
-        end,
-        "Hides ready cooldown icons. Icons reappear while their cooldown is active.",
-        false)
+    b:Section("Font")
+    b:Row({ type = "font", text = "Global font", key = "fontFace",
+            tooltip = "Used by all addon text. Each section with text can pick its own font instead; those default to this one." },
+        { type = "spacer" })
 
-    Text(general, "HUD Recovery", 24, -492, "GameFontNormal")
-    Text(general,
-        "If you reload during combat, protected HUD elements may appear after combat ends.",
-        24, -518, "GameFontHighlightSmall")
+    b:Section("Display behavior", "Hidden rows still appear during combat and Edit Mode.")
+    local rows = {
+        { "main", "Target DoTs" }, { "utility", "Utility" },
+        { "consumes", "Consumes", function() return WarlockHudOptionsModes.Combined() end },
+        { "buffs", "Buffs / missing bar" },
+        { "procs", "Procs" },
+        { "shards", "Soul Shards", function() return WarlockHudOptionsModes.UtilityShards() end },
+    }
+    local cfgs = {}
+    for _, option in ipairs(rows) do
+        local key, label, hiddenWhen = option[1], option[2], option[3]
+        cfgs[#cfgs + 1] = { type = "toggle", text = label .. " out of combat",
+            tooltip = "Show this HUD row outside combat. It remains visible in combat and Edit Mode."
+                .. (hiddenWhen and " Not used while it is part of another bar." or ""),
+            disabled = hiddenWhen,
+            get = function() return Profile().showOutOfCombat[key] ~= false end,
+            set = function(value)
+                if value then Profile().showOutOfCombat[key] = nil
+                else Profile().showOutOfCombat[key] = false end
+            end,
+            onChange = function()
+                if api.RefreshRowVisibility then api.RefreshRowVisibility() end
+                MarkChanged(false)
+            end }
+    end
+    for index = 1, #cfgs, 2 do b:Row(cfgs[index], cfgs[index + 1]) end
+
+    b:Section("Spell feedback")
+    b:Row(EnabledFlag("Channel tick markers", "channelTicks",
+            "Shows timing markers on the castbar for supported channels, including Rain of Fire and Drain spells."),
+        { type = "toggle", text = "DoT refresh pulse",
+          tooltip = "A gold glow pulses on a Target DoT icon during its refresh window: at least 2.5 seconds before it ends, longer if your hasted cast needs it. The game drives it, so it works in combat.",
+          get = function() return Profile().expiryGlow ~= false end,
+          set = function(value)
+              if value then Profile().expiryGlow = nil else Profile().expiryGlow = false end
+          end,
+          onChange = function()
+              if WarlockHudExpiryGlow and WarlockHudExpiryGlow.Refresh then
+                  WarlockHudExpiryGlow.Refresh()
+              end
+              MarkChanged(false)
+          end })
+    b:Row(EnabledFlag("Warn about lower-rank spells", "downrankWarnings",
+            "Warns when an action-bar spell is below your highest known rank and after casting a lower rank.",
+            function()
+                if WarlockHudRefreshDownrankWarnings then WarlockHudRefreshDownrankWarnings() end
+            end),
+        { type = "spacer" })
+
+    b:Section("Cooldown display")
+    b:Row({ type = "toggle", text = "Only show cooldowns in use",
+            tooltip = "Hides ready cooldown icons. Icons reappear while their cooldown is active.",
+            get = function() return Profile().onlyActiveCooldowns == true end,
+            set = function(value) Profile().onlyActiveCooldowns = value and true or nil end,
+            onChange = function()
+                if api.RefreshCooldownVisibility then api.RefreshCooldownVisibility() end
+                MarkChanged(false)
+            end },
+        { type = "spacer" })
+
+    b:Section("HUD recovery")
+    b:Note("If you reload during combat, protected HUD elements may appear after combat ends.")
 end

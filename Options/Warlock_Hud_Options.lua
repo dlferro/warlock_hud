@@ -154,6 +154,12 @@ local function CanRebuild()
             and C_Secrets.ShouldAurasBeSecret())
 end
 
+-- Ellesmere-style rows used by the option pages (Options/Warlock_Hud_OptionsUI.lua).
+WarlockHudUI.Setup({
+    Profile = Profile, MarkChanged = MarkChanged, RefreshAll = RefreshAll,
+    refreshers = refreshers,
+})
+
 local function Text(parent, value, x, y, font)
     local label = parent:CreateFontString(nil, "ARTWORK", font or "GameFontNormal")
     label:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
@@ -1029,93 +1035,6 @@ end
 local layout = Panel("Warlock HUD - Rows & Layout")
 local general = Panel("Warlock HUD - General", false)
 local assignmentsPanel = Panel("Warlock HUD - Assignments", false)
-local fonts = Panel("Warlock HUD - Fonts")
-Text(fonts, "Choose a built-in font and set sizes for HUD text.",
-    20, -50, "GameFontHighlightSmall")
-local function FontSelector(label, key, y, sizeKey)
-    Text(fonts, label, 20, y, "GameFontNormal")
-    local menu = CreateFrame("Frame", nil, fonts, "UIDropDownMenuTemplate")
-    menu:SetPoint("TOPLEFT", fonts, "TOPLEFT", 190, y + 16)
-    UIDropDownMenu_SetWidth(menu, 175)
-    UIDropDownMenu_Initialize(menu, function(_, level)
-        for _, choice in ipairs(WarlockHudFonts.Choices) do
-            local info = UIDropDownMenu_CreateInfo()
-            info.text = choice.label
-            local current = Profile()
-            info.checked = ((current and current[key]) or "default") == choice.key
-            info.func = function()
-                Profile()[key] = choice.key ~= "default" and choice.key or nil
-                MarkChanged()
-            end
-            UIDropDownMenu_AddButton(info, level)
-        end
-    end)
-    local preview = Text(fonts, "", 445, y, "GameFontHighlight")
-    refreshers[#refreshers + 1] = function()
-        local selected = Profile()[key] or "default"
-        for _, choice in ipairs(WarlockHudFonts.Choices) do
-            if choice.key == selected then
-                UIDropDownMenu_SetText(menu, choice.label)
-                preview:SetText(choice.label)
-                break
-            end
-        end
-        local path, size, flags = GameFontHighlight:GetFont()
-        preview:SetFont(path, size, flags)
-        WarlockHudFonts.Apply(preview, Profile(), sizeKey, 16, key)
-    end
-end
-FontSelector("Main HUD font", "fontFace", -85, "fontIconSize")
-FontSelector("Multi-Target font", "multiTargetFontFace", -145, "fontMultiTargetSize")
-local function FontSizeControl(label, key, y, minimum, maximum, suggested)
-    Text(fonts, label, 20, y, "GameFontNormal")
-    local slider = CreateFrame("Slider", nil, fonts, "OptionsSliderTemplate")
-    slider:SetSize(165, 17)
-    slider:SetPoint("TOPLEFT", fonts, "TOPLEFT", 220, y + 2)
-    slider:SetMinMaxValues(minimum, maximum)
-    slider:SetValueStep(1)
-    local valueText = Text(fonts, "", 440, y, "GameFontHighlight")
-    local function Commit(value)
-        value = math.max(minimum, math.min(maximum, math.floor(value + 0.5)))
-        if Profile()[key] ~= value then
-            Profile()[key] = value
-            MarkChanged()
-        end
-    end
-    slider:SetScript("OnValueChanged", function(_, value)
-        valueText:SetText(math.floor(value + 0.5) .. " px")
-    end)
-    slider:SetScript("OnMouseUp", function(self) Commit(self:GetValue()) end)
-    Button(fonts, "-", 185, y + 4, 24, function()
-        Commit((Profile()[key] or suggested) - 1)
-    end)
-    Button(fonts, "+", 395, y + 4, 24, function()
-        Commit((Profile()[key] or suggested) + 1)
-    end)
-    Button(fonts, "Default", 535, y + 4, 90, function()
-        if Profile()[key] ~= nil then
-            Profile()[key] = nil
-            MarkChanged()
-        end
-    end)
-    refreshers[#refreshers + 1] = function()
-        slider:SetValue(Profile()[key] or suggested)
-        valueText:SetText(Profile()[key] and (Profile()[key] .. " px") or "Default")
-    end
-end
-FontSizeControl("Icon counts and Soulstone", "fontIconSize", -220, 8, 24, 12)
-FontSizeControl("Target aura countdowns", "fontTimerSize", -285, 8, 30, 14)
-FontSizeControl("Multi-Target labels", "fontMultiTargetSize", -350, 8, 18, 10)
-FontSizeControl("Multi-Target countdowns", "fontMultiTargetTimerSize", -415, 8, 24, 10)
-Text(fonts, "Changes save immediately. HUD visuals update when combat and aura state allow it.",
-    20, -470, "GameFontHighlightSmall")
-ResetPageButton(fonts, "Fonts", function()
-    local p = Profile()
-    p.fontFace, p.fontIconSize, p.fontTimerSize = nil, nil, nil
-    p.multiTargetFontFace = nil
-    p.fontMultiTargetSize, p.fontMultiTargetTimerSize = nil, nil
-    MarkChanged()
-end)
 local multiDotPanel = Panel("Warlock HUD - Multi-Target DoTs", false)
 WarlockHudOptionsMultiTarget.Build({
     multiDotPanel = multiDotPanel,
@@ -1387,7 +1306,6 @@ refreshers[#refreshers + 1] = function()
     end
 end
 SettingsWindow.AddPage("utilitybar", "Utility Bar", "HUD", utilityPanel)
-SettingsWindow.AddPage("fonts", "Fonts", "HUD", fonts)
 SettingsWindow.AddPage("pethealth", "Pet Health Alert", "Warlock", petHealthAlert)
 SettingsWindow.AddPage("tapwise", "TapWise", "Warlock", WarlockHudOptionsTapWise.Build({
     Panel = Panel,

@@ -480,12 +480,12 @@ local function ApplyAppearance()
     local p = Profile()
     if not root or not p then return end
     for _, line in ipairs(lines) do
-        WarlockHudFonts.Apply(line, p, "tapwiseFontSize", 10)
+        WarlockHudFonts.Apply(line, p, "tapwiseFontSize", 10, "tapwiseFontFace")
     end
     local overlay = curveTap.overlay
     if overlay then
         for _, message in ipairs({ overlay.tap, overlay.wand, overlay.fine }) do
-            WarlockHudFonts.Apply(message, p, "tapwiseFontSize", 10)
+            WarlockHudFonts.Apply(message, p, "tapwiseFontSize", 10, "tapwiseFontFace")
         end
     end
     root:EnableMouse(not p.tapwiseLocked)

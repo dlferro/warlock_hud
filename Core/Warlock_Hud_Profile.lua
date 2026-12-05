@@ -212,6 +212,27 @@ function WarlockHudProfile.CreateNormalizer(keys)
                 or (key == "petHealthAlertColorR" and 1
                     or key == "petHealthAlertColorG" and 0.015 or 0.015)
         end
+        -- TapWise: Life Tap and DoT advice window.
+        for key, default in pairs({ tapwiseEnabled = true, tapwiseShowDots = true,
+            tapwiseShowTap = true, tapwiseShowWaste = true, tapwiseFightSummary = true,
+            tapwiseLocked = false, tapwiseHideWhenIdle = false }) do
+            if type(p[key]) ~= "boolean" then p[key] = default end
+        end
+        for key, limits in pairs({
+            tapwiseCombatManaBelow = { 50, 10, 100 },
+            tapwiseCombatHealthFloor = { 60, 10, 95 },
+            tapwiseRestManaBelow = { 95, 10, 100 },
+            tapwiseRestHealthFloor = { 35, 5, 95 },
+            tapwiseTapMargin = { 10, 1, 40 },
+            tapwiseFontSize = { 11, 8, 20 },
+        }) do
+            p[key] = math.max(limits[2], math.min(limits[3],
+                math.floor((tonumber(p[key]) or limits[1]) + 0.5)))
+        end
+        for _, key in ipairs({ "tapwiseX", "tapwiseY" }) do
+            local value = tonumber(p[key])
+            p[key] = value and math.max(0, math.min(1, value)) or nil
+        end
         -- The Wizard Oil slot split from the weapon slot; start it matching.
         if p.enabled.weaponoil == nil and p.enabled.wizardoil ~= nil then
             p.enabled.weaponoil = p.enabled.wizardoil

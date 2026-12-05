@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Warlock HUD
 ## Notes: Configurable Warlock aura and cooldown HUD with profiles
-## Version: 1.2.0-raid3
+## Version: 1.2.0-raid4
 ## SavedVariables: WarlockHudDB
 ## IconTexture: 626007
 
@@ -36,11 +36,13 @@ Utility/Warlock_Hud_Previews.lua
 Utility/Warlock_Hud_ProcOverlay.lua
 Utility/Warlock_Hud_ProcGate.lua
 Utility/Warlock_Hud_Restock.lua
+TapWise/Warlock_Hud_TapWise.lua
 Options/Warlock_Hud_SettingsWindow.lua
 Options/Warlock_Hud_OptionsTrackedAuras.lua
 Options/Warlock_Hud_OptionsRows.lua
 Options/Warlock_Hud_OptionsGeneral.lua
 Options/Warlock_Hud_OptionsPetHealth.lua
+Options/Warlock_Hud_OptionsTapWise.lua
 Options/Warlock_Hud_OptionsMultiTarget.lua
 Options/Warlock_Hud_OptionsProfiles.lua
 Options/Warlock_Hud_OptionsSharing.lua

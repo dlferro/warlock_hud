@@ -1379,6 +1379,15 @@ end
 SettingsWindow.AddPage("utilitybar", "Utility Bar", "HUD", utilityPanel)
 SettingsWindow.AddPage("fonts", "Fonts", "HUD", fonts)
 SettingsWindow.AddPage("pethealth", "Pet Health Alert", "Warlock", petHealthAlert)
+SettingsWindow.AddPage("tapwise", "TapWise", "Warlock", WarlockHudOptionsTapWise.Build({
+    Panel = Panel,
+    Text = Text,
+    Check = Check,
+    Button = Button,
+    Profile = Profile,
+    MarkChanged = MarkChanged,
+    refreshers = refreshers,
+}))
 SettingsWindow.AddPage("shards", "Soul Shards", "Warlock", shards)
 SettingsWindow.AddPage("stones", "Stones", "Warlock", stones)
 

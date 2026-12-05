@@ -2872,6 +2872,12 @@ local function BuildTargetAuraSlots(auraContainer, utilityAuras, mainOrder, util
             inMain and auraContainer or utilityAuras, anchor, x, iconSize, iconHeight)
         if not ok then Report("Raid Tools curse slot failed: " .. tostring(err)) end
     end
+    -- Bane pick: Doom or Agony badge on the Bane icon.
+    if WarlockHudBanePick and WarlockHudBanePick.Attach then
+        local anchor, x, iconSize, _, iconHeight = RowPlacement("bane", mainOrder, utilityOrder)
+        local ok, err = pcall(WarlockHudBanePick.Attach, anchor, x, iconSize, iconHeight)
+        if not ok then Report("Bane pick failed: " .. tostring(err)) end
+    end
 end
 
 local function Build()
@@ -4187,6 +4193,15 @@ SlashCmdList.WARLOCKHUD = function(message)
         if not WarlockHudAPI.TestMissingBar(15) then
             Report("Turn on the combined missing bar first. The HUD must be built (out of combat).")
         end
+        return
+    end
+    if message == "banedebug" and WarlockHudBanePick then
+        for _, line in ipairs(WarlockHudBanePick.Debug()) do Report("Bane pick " .. line) end
+        return
+    end
+    if message == "baneforget" and WarlockHudBanePick then
+        WarlockHudBanePick.ForgetLearned()
+        Report("Bane pick: learned kill times cleared.")
         return
     end
     if message == "tapdebug" and WarlockHudTapWise and WarlockHudTapWise.Debug then

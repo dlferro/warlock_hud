@@ -516,6 +516,41 @@ function tapwise.ResetStats()
     return Stats()
 end
 
+-- /whud tapdebug: what TapWise can read right now (run it in combat).
+function tapwise.Debug()
+    local function Probe(label, func, ...)
+        if not func then return label .. "=missing" end
+        local ok, value = pcall(func, ...)
+        if not ok then return label .. "=error" end
+        if value == nil then return label .. "=nil" end
+        if issecretvalue and issecretvalue(value) then return label .. "=SECRET" end
+        return label .. "=" .. tostring(value)
+    end
+    local p = Profile()
+    local out = {}
+    out[#out + 1] = "built=" .. tostring(built) .. " enabled=" .. tostring(p and p.tapwiseEnabled)
+        .. " shown=" .. tostring(root and root:IsShown()) .. " lifeTap=" .. tostring(lifeTapID)
+        .. " samples=" .. #samples .. " healthHidden=" .. tostring(healthHidden)
+    out[#out + 1] = table.concat({
+        Probe("combat", UnitAffectingCombat, "player"),
+        Probe("hp", UnitHealth, "player"), Probe("hpMax", UnitHealthMax, "player"),
+        Probe("mana", UnitPower, "player", 0), Probe("manaMax", UnitPowerMax, "player", 0),
+    }, " ")
+    out[#out + 1] = table.concat({
+        Probe("tExists", UnitExists, "target"), Probe("tAttack", UnitCanAttack, "player", "target"),
+        Probe("tGUID", UnitGUID, "target"), Probe("tHP", UnitHealth, "target"),
+        Probe("tHPMax", UnitHealthMax, "target"),
+        Probe("tPct", UnitHealthPercent, "target", true,
+            CurveConstants and CurveConstants.ScaleTo100),
+    }, " ")
+    if root and lines then
+        for index, line in ipairs(lines) do
+            if line:IsShown() then out[#out + 1] = "line" .. index .. ": " .. (line:GetText() or "") end
+        end
+    end
+    return out
+end
+
 function tapwise.StatsText()
     local s = Stats()
     if not s then return "No stats yet." end

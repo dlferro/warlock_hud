@@ -4130,6 +4130,10 @@ SlashCmdList.WARLOCKHUD = function(message)
         end
         return
     end
+    if message == "tapdebug" and WarlockHudTapWise and WarlockHudTapWise.Debug then
+        for _, line in ipairs(WarlockHudTapWise.Debug()) do Report("TapWise " .. line) end
+        return
+    end
     if (message == "tapstats" or message == "tapstats reset") and WarlockHudTapWise then
         if message == "tapstats reset" then WarlockHudTapWise.ResetStats() end
         Report("TapWise: " .. WarlockHudTapWise.StatsText())

@@ -1,5 +1,13 @@
 -- Fixed nameplate and group-target display sources, with up to sixteen visible
--- rows. Aura slots are built only outside combat. The view is not clickable.
+-- rows. Aura slots are built only outside combat.
+--
+-- Clickable mode (profile.multiDotClickable): your focus and every hostile
+-- nameplate get a secure button. Left-click targets, right-click focuses,
+-- Shift / Ctrl-click cast the spec's spread DoTs on that enemy. Lua may not
+-- move secure buttons in combat, so a secure handler lays them out from
+-- "[@unit,exists,harm,nodead]" state drivers and each row's display rides
+-- on its button. That rule cannot see engagement or duplicates, so this mode
+-- lists nameplates (and focus) only, with unengaged enemies dimmed.
 local api = WarlockHudAPI
 local rows = {}
 local root
@@ -19,7 +27,13 @@ for i = 1, ROWS do SOURCE_UNITS[#SOURCE_UNITS + 1] = "nameplate" .. i end
 SOURCE_UNITS[#SOURCE_UNITS + 1] = "target"
 for i = 1, 4 do SOURCE_UNITS[#SOURCE_UNITS + 1] = "party" .. i .. "target" end
 for i = 1, 40 do SOURCE_UNITS[#SOURCE_UNITS + 1] = "raid" .. i .. "target" end
+SOURCE_UNITS[#SOURCE_UNITS + 1] = "focus"
 local LIVE_UNITS = #SOURCE_UNITS
+-- Clickable rows, top to bottom: focus first, then nameplates.
+local CLICK_UNITS = { "focus" }
+for i = 1, ROWS do CLICK_UNITS[#CLICK_UNITS + 1] = "nameplate" .. i end
+local clickMode, builtClickMode = false, nil
+local clickHeader, clickButtons = nil, {}
 for i = 1, ROWS do SOURCE_UNITS[#SOURCE_UNITS + 1] = "ghost" .. i end
 local ICON_SIZE = 20
 local ROW_HEIGHT = 43
@@ -205,7 +219,7 @@ local function UpdateGhostRows()
         end
     end
     local candidates = {}
-    if InCombatLockdown() and Profile().multiDotDamageEnabled ~= false then
+    if InCombatLockdown() and not clickMode and Profile().multiDotDamageEnabled ~= false then
         for guid, seen in pairs(lastSeen) do
             local remaining = damage.RemainingForGuid(guid)
             if remaining <= 0 and not liveGuids[guid] then
@@ -294,12 +308,120 @@ local CompactRows = WarlockHudMultiTargetLayout.New(function() return rows end,
     ROW_HEIGHT, Profile, function() return scrollFrame, scrollContent, scrollBar end,
     function() pending = true end)
 
+-- The two spread DoTs for modifier clicks: Corruption, then the spec's
+-- second (Immolate for Destruction, Bane of Agony otherwise).
+local function ClickSpells()
+    local p = Profile()
+    local spec = WarlockHudSpecAuras and WarlockHudSpecAuras.ActiveSpec
+        and WarlockHudSpecAuras.ActiveSpec(p)
+    local first = api.HighestKnownSpell({ "Corruption" })
+    local second = api.HighestKnownSpell(spec == "destruction" and { "Immolate" }
+        or { "Bane of Agony", "Curse of Agony" })
+    return first, second
+end
+
+local function UpdateClickSpells()
+    if not clickHeader or InCombatLockdown() then return end
+    local p = Profile()
+    local casts = p and p.multiDotClickCasts ~= false
+    local first, second = ClickSpells()
+    for _, button in ipairs(clickButtons) do
+        button:SetAttribute("shift-type1", casts and first and "spell" or nil)
+        button:SetAttribute("shift-spell1", casts and first or nil)
+        button:SetAttribute("ctrl-type1", casts and second and "spell" or nil)
+        button:SetAttribute("ctrl-spell1", casts and second or nil)
+        button.spellHints = casts and { first, second } or nil
+    end
+end
+
+local CLICK_LAYOUT = [=[
+    if name ~= "maxrows" and strsub(name, 1, 7) ~= "state-u" then return end
+    local rowHeight = self:GetAttribute("rowheight") or 43
+    local maxRows = self:GetAttribute("maxrows") or 8
+    local shown = 0
+    for index = 0, 16 do
+        local button = self:GetFrameRef("row" .. index)
+        if button then
+            local state = self:GetAttribute("state-u" .. index)
+            if (state == "1" or state == 1) and shown < maxRows then
+                button:ClearAllPoints()
+                button:SetPoint("TOPLEFT", self, "TOPLEFT", 0, -shown * rowHeight)
+                button:Show()
+                shown = shown + 1
+            else
+                button:Hide()
+            end
+        end
+    end
+]=]
+
+local function ClickTooltip(button)
+    if not GameTooltip then return end
+    GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
+    GameTooltip:SetText("Click: target   Right-click: focus")
+    local hints = button.spellHints
+    if hints and hints[1] then GameTooltip:AddLine("Shift-click: " .. hints[1], 0.4, 1, 0.4) end
+    if hints and hints[2] then GameTooltip:AddLine("Ctrl-click: " .. hints[2], 0.4, 1, 0.4) end
+    GameTooltip:Show()
+end
+
+local function BuildClickLayer(width)
+    clickHeader = CreateFrame("Frame", nil, root, "SecureHandlerAttributeTemplate")
+    clickHeader:SetPoint("TOPLEFT", root, "TOPLEFT", 7, -50)
+    clickHeader:SetSize(width - 16, ROW_HEIGHT)
+    clickHeader:SetAttribute("rowheight", ROW_HEIGHT)
+    clickButtons = {}
+    local byUnit = {}
+    for _, row in ipairs(rows) do byUnit[row.unit] = row end
+    for index, unit in ipairs(CLICK_UNITS) do
+        local button = CreateFrame("Button", nil, clickHeader, "SecureActionButtonTemplate")
+        button:SetSize(width - 20, ROW_HEIGHT)
+        button:SetPoint("TOPLEFT", clickHeader, "TOPLEFT", 0, -(index - 1) * ROW_HEIGHT)
+        button:RegisterForClicks("AnyUp", "AnyDown")
+        button:SetAttribute("unit", unit)
+        button:SetAttribute("type1", "target")
+        button:SetAttribute("type2", "focus")
+        button:SetScript("OnEnter", ClickTooltip)
+        button:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+        local highlight = button:CreateTexture(nil, "HIGHLIGHT")
+        highlight:SetAllPoints(button)
+        highlight:SetColorTexture(1, 1, 1, 0.06)
+        button:Hide()
+        clickHeader:SetFrameRef("row" .. (index - 1), button)
+        clickButtons[#clickButtons + 1] = button
+        local row = byUnit[unit]
+        if row then
+            row.clickable = true
+            row.display:SetParent(button)
+            row.display:ClearAllPoints()
+            row.display:SetPoint("TOPLEFT", button, "TOPLEFT")
+            if unit == "focus" then
+                local tag = row.display:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+                tag:SetPoint("TOPRIGHT", row.display, "TOPRIGHT", -2, -2)
+                tag:SetText("Focus")
+                tag:SetTextColor(0.55, 0.75, 1)
+            end
+        end
+    end
+    clickHeader:SetAttribute("_onattributechanged", CLICK_LAYOUT)
+    for index, unit in ipairs(CLICK_UNITS) do
+        RegisterAttributeDriver(clickHeader, "state-u" .. (index - 1),
+            "[@" .. unit .. ",exists,harm,nodead] 1; 0")
+    end
+    UpdateClickSpells()
+end
+
 local function ApplyLayout(width, height)
     root:SetSize(width, height)
     if mover then mover:SetWidth(width - 35) end
     scrollFrame:SetWidth(width - 16)
     scrollFrame:SetHeight(height - 57)
     scrollContent:SetWidth(width - 24)
+    if clickHeader and not InCombatLockdown() then
+        clickHeader:SetSize(width - 16, height - 57)
+        for _, button in ipairs(clickButtons) do button:SetWidth(width - 20) end
+        clickHeader:SetAttribute("maxrows", math.max(1, math.floor((height - 57) / ROW_HEIGHT)))
+    end
     CompactRows(width, height)
 end
 
@@ -379,6 +501,13 @@ local function RetireWindow()
         row.auras:Hide()
     end
     root:Hide()
+    if clickHeader then
+        for index = 1, #CLICK_UNITS do
+            pcall(UnregisterAttributeDriver, clickHeader, "state-u" .. (index - 1))
+        end
+        clickHeader:Hide()
+    end
+    clickHeader, clickButtons = nil, {}
     rows, root = {}, nil
     built = false
     builtTimerMilliseconds = nil
@@ -388,6 +517,7 @@ local function Build()
     if built or not Safe() then pending = true; return false end
     local p = Profile()
     if not p or not api.IsAddonEnabled() then return false end
+    clickMode = p.multiDotClickable ~= false
     DOT_KEYS = api.GetMultiTargetEffectOrder()
     DOT_SLOTS = #DOT_KEYS
     local active = {}
@@ -433,7 +563,7 @@ local function Build()
     local title = root:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
     WarlockHudFonts.Apply(title, p, "fontMultiTargetSize", 10, "multiTargetFontFace")
     title:SetPoint("TOPLEFT", root, "TOPLEFT", 9, -8)
-    title:SetText("Multi-Target DoTs (view only)")
+    title:SetText(clickMode and "Multi-Target DoTs" or "Multi-Target DoTs (view only)")
     title:SetShadowColor(0, 0, 0, 1)
     title:SetShadowOffset(1, -1)
     status = root:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
@@ -670,8 +800,10 @@ local function Build()
         selection:SetSize(4, size + 5)
         selection:SetPoint("LEFT", display, "LEFT", 0, 0)
         selection:SetColorTexture(0.86, 0.66, 0.25, 0)
-        local source = i > LIVE_UNITS and "ghost" or (i <= ROWS and "nameplate" or
-            (i == ROWS + 1 and "target" or (i <= ROWS + 5 and "party" or "raid")))
+        local source = i > LIVE_UNITS and "ghost"
+            or (unit:match("^nameplate") and "nameplate")
+            or (unit == "target" and "target") or (unit == "focus" and "focus")
+            or (unit:match("^party") and "party") or "raid"
         local auras
         if source == "ghost" then
             auras = CreateFrame("Frame", nil, iconHolder)
@@ -694,7 +826,7 @@ local function Build()
             portrait = portrait, portraitWarning = portraitWarning,
             portraitCover = portraitCover, marker = marker,
             target = selection, auras = auras,
-            dotVisuals = {} }
+            dotVisuals = {}, clickMode = clickMode }
         display.mtdRow = row
         function row:SetThreat(state)
             if self.threatState == state then return end
@@ -752,12 +884,14 @@ local function Build()
         ClearIdentity(row)
         UpdateIdentity(row)
     end
+    if clickMode then BuildClickLayer(width) end
     NormalizeRows()
     UpdateGhostRows()
     UpdateStatus()
     ApplyLayout(width, height)
     ApplyDotOrder(p)
     damage.SetDebugEnabled(damageDebug)
+    builtClickMode = clickMode
     builtTimerMilliseconds = p.dotTimerMilliseconds ~= false
     builtFontFace, builtFontSize, builtTimerFontSize =
         p.multiTargetFontFace, p.fontMultiTargetSize, p.fontMultiTargetTimerSize
@@ -774,9 +908,11 @@ local function Refresh()
         or builtTimerMilliseconds ~= (p.dotTimerMilliseconds ~= false)
         or builtFontFace ~= p.multiTargetFontFace
         or builtFontSize ~= p.fontMultiTargetSize
-        or builtTimerFontSize ~= p.fontMultiTargetTimerSize) then
+        or builtTimerFontSize ~= p.fontMultiTargetTimerSize
+        or builtClickMode ~= (p.multiDotClickable ~= false)) then
         RetireWindow()
     end
+    UpdateClickSpells()
     if not built then return Build() end
     local width = ClampWidth(p.multiDotWidth or BASE_WIDTH * ClampScale(p.multiDotScale))
     local height = ClampHeight(p.multiDotHeight or BASE_HEIGHT * ClampScale(p.multiDotScale))
@@ -971,7 +1107,7 @@ for _, event in ipairs({ "PLAYER_LOGIN", "PLAYER_REGEN_ENABLED",
     "PLAYER_TARGET_CHANGED", "RAID_TARGET_UPDATE", "GROUP_ROSTER_UPDATE",
     "UNIT_THREAT_LIST_UPDATE", "UNIT_THREAT_SITUATION_UPDATE",
     "UNIT_AURA", "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_FLAGS",
-    "UNIT_TARGET" }) do
+    "UNIT_TARGET", "PLAYER_FOCUS_CHANGED" }) do
     events:RegisterEvent(event)
 end
 events:SetScript("OnEvent", function(_, event, unit)
@@ -989,6 +1125,18 @@ events:SetScript("OnEvent", function(_, event, unit)
         if pending or event ~= "PLAYER_REGEN_ENABLED" then GuardedRefresh() end
     end
     if not built then return end
+    if event == "PLAYER_FOCUS_CHANGED" then
+        for _, row in ipairs(rows) do
+            if row.unit == "focus" then
+                ClearIdentity(row)
+                damage.Clear(row)
+                break
+            end
+        end
+        RefreshSourceAuras("focus")
+        QueueRefresh("focus")
+        return
+    end
     if event == "PLAYER_REGEN_DISABLED" then
         ApplyAppearance()
         return
@@ -1043,7 +1191,7 @@ events:SetScript("OnEvent", function(_, event, unit)
             or (event ~= "UNIT_TARGET" and not unit:match("^nameplate%d+$")
                 and not unit:match("^party%d+target$")
                 and not unit:match("^raid%d+target$")
-                and unit ~= "target"))
+                and unit ~= "target" and unit ~= "focus"))
             then return end
         if event == "PLAYER_TARGET_CHANGED" then
             for _, row in ipairs(rows) do

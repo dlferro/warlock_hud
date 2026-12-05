@@ -32,12 +32,15 @@ function WarlockHudMultiTargetLayout.New(getRows, dotSlots, iconSize, rowHeight,
         local step = ROW_HEIGHT
         local present = 0
         for _, row in ipairs(getRows()) do
-            if row.present then present = present + 1 end
+            if row.present and not row.clickable then present = present + 1 end
         end
         local activePosition, emptyPosition = 0, present
         for _, row in ipairs(getRows()) do
             local position
-            if row.present then
+            if row.clickable then
+                -- Rides on its secure button; the secure handler places it.
+                position = row.position
+            elseif row.present then
                 activePosition = activePosition + 1
                 position = activePosition
             else
@@ -45,7 +48,7 @@ function WarlockHudMultiTargetLayout.New(getRows, dotSlots, iconSize, rowHeight,
                 position = emptyPosition
             end
             if not positionsOnly then row.display:SetWidth(displayWidth) end
-            if row.position ~= position or row.step ~= step then
+            if not row.clickable and (row.position ~= position or row.step ~= step) then
                 local y = -(position - 1) * step
                 if positionsOnly then
                     -- These display frames are created outside combat. Move only

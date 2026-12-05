@@ -128,6 +128,9 @@ function WarlockHudProfile.CreateNormalizer(keys)
         p.multiDotThreatIndicator = p.multiDotThreatIndicator ~= false
         p.multiDotDamageEnabled = p.multiDotDamageEnabled ~= false
         p.multiDotShowIcons = p.multiDotShowIcons ~= false
+        -- Clickable rows (target / focus / spread-DoT click-casts).
+        p.multiDotClickable = p.multiDotClickable ~= false
+        p.multiDotClickCasts = p.multiDotClickCasts ~= false
         p.multiDotWindowScale = math.max(0.5,
             math.min(1, tonumber(p.multiDotWindowScale) or 1))
         p.assignmentWindowScale = math.max(0.5,

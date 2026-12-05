@@ -310,6 +310,13 @@ function WarlockHudMultiTargetIdentity.New(getRows, spells, rowLimit, plain,
         if row.source == "ghost" then return end
         local unit = row.unit
         local source = row.source
+        -- Clickable mode lists focus and nameplates only; the focus row
+        -- exists only in that mode.
+        if (row.clickMode and not row.clickable)
+            or (not row.clickMode and source == "focus") then
+            ClearIdentity(row)
+            return
+        end
         if source == "party" and (not IsInGroup or not IsInGroup()
             or (IsInRaid and IsInRaid())) then ClearIdentity(row); return end
         if source == "raid" and (not IsInRaid or not IsInRaid()) then
@@ -350,11 +357,15 @@ function WarlockHudMultiTargetIdentity.New(getRows, spells, rowLimit, plain,
         -- restricted. New rows from every token need engagement confirmation;
         -- a group member merely selecting an idle mob is not enough.
         local retainConfirmed = row.eligible and InCombatLockdown() and dot == nil
-        if threat ~= true and dot ~= true and not targetingGroup and not tracked
-            and not retainConfirmed then
+        local engaged = threat == true or dot == true or targetingGroup or tracked
+            or retainConfirmed
+        -- A clickable row's button shows for any hostile enemy, so its
+        -- display stays filled in and only dims while unengaged.
+        if not engaged and not row.clickable then
             ClearIdentity(row)
             return
         end
+        row.engaged = engaged and true or false
         row.present = true
         row.eligible = true
         row.relevant = true
@@ -426,7 +437,10 @@ function WarlockHudMultiTargetIdentity.New(getRows, spells, rowLimit, plain,
             end
         end
         for _, row in ipairs(getRows()) do
-            if row.eligible then
+            if row.eligible and row.clickable then
+                row.present = true
+                row.display:SetAlpha(row.engaged and 1 or 0.5)
+            elseif row.eligible then
                 -- Combat can hide GUIDs, names, and UnitIsUnit results. In that
                 -- state group-target tokens may alias visible nameplates, and
                 -- Lua cannot safely prove their identity. Prefer nameplates

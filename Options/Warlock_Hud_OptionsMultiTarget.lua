@@ -34,6 +34,15 @@ function WarlockHudOptionsMultiTarget.Build(context)
           disabled = NotInCombat, onChange = Refresh,
           tooltip = "Show the window only during combat while it is enabled. Saved immediately." })
 
+    b:Section("Clicking rows")
+    b:Row({ type = "toggle", text = "Clickable rows", key = "multiDotClickable", default = true,
+            disabled = NotInCombat, onChange = Refresh,
+            tooltip = "Click a row to target that enemy, right-click to focus it. Your focus gets a row at the top. In this mode the window lists enemies with a visible nameplate (unengaged ones dimmed), because the game only lets clickable rows follow simple rules in combat." },
+        { type = "toggle", text = "DoT click-casts", key = "multiDotClickCasts", default = true,
+          disabled = function() return NotInCombat() or Profile().multiDotClickable == false end,
+          onChange = Refresh,
+          tooltip = "Shift-click casts Corruption and Ctrl-click casts your spec's second spread DoT (Immolate for Destruction, Bane of Agony otherwise) on that enemy, without changing your target." })
+
     b:Section("Combat information")
     b:Row({ type = "toggle", text = "Threat indicator", key = "multiDotThreatIndicator", default = true,
             disabled = NotInCombat, onChange = Refresh,

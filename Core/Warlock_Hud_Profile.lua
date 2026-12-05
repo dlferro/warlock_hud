@@ -281,7 +281,7 @@ function WarlockHudProfile.CreateNormalizer(keys)
         p.castBarHeight = math.max(10, math.min(40, tonumber(p.castBarHeight) or 21))
         -- Utility icons get a height too, so the block's rows share one shape.
         p.cooldownHeight = math.max(12, math.min(p.cooldownSize,
-            tonumber(p.cooldownHeight) or math.floor(p.cooldownSize * 0.9 + 0.5)))
+            tonumber(p.cooldownHeight) or p.cooldownSize))
         -- Utility row attached under Target DoTs as one block (default on).
         p.hudBlockLinked = p.hudBlockLinked ~= false
         for _, key in ipairs({ "manaBarTexture", "castBarTexture" }) do
@@ -298,6 +298,11 @@ function WarlockHudProfile.CreateNormalizer(keys)
                 WarlockHudBars.ApplyReferenceLayout(p)
             end
             p.hudBlockVersion = 1
+        end
+        -- Version 2: Utility icons back to small squares (24 px).
+        if (tonumber(p.hudBlockVersion) or 0) < 2 then
+            p.cooldownSize, p.cooldownHeight = 24, 24
+            p.hudBlockVersion = 2
         end
         -- Which spec's DoT defaults apply: nil follows talents, or a forced tree.
         if p.dotSpec ~= "affliction" and p.dotSpec ~= "demonology"

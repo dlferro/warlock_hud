@@ -5,7 +5,7 @@ local dirty = false
 local NUMERIC_DEFAULTS = {
     mainSize = 48, cooldownSize = 24, buffSize = 24,
     procSize = 32, consumeSize = 24, shardSize = 32, utilityBarSize = 32,
-    mainHeight = 36, manaBarHeight = 9, castBarHeight = 21, cooldownHeight = 32,
+    mainHeight = 36, manaBarHeight = 9, castBarHeight = 21, cooldownHeight = 24,
 }
 
 local LABELS = {
@@ -795,7 +795,7 @@ local function LinkedTargetUtilityRows(parent)
         local defaults = DefaultProfile()
         ResetRowValues("mainSize", "mainOrder", api.MainKeys, defaults)
         Profile().mainHeight = math.floor(Profile().mainSize * 0.75 + 0.5)
-        Profile().cooldownHeight = math.floor(Profile().cooldownSize * 0.9 + 0.5)
+        Profile().cooldownHeight = Profile().cooldownSize
         ResetRowValues("cooldownSize", "cooldownOrder", api.CooldownKeys, defaults)
         WarlockHudSpecAuras.ResetOrder(Profile())
         MarkChanged()

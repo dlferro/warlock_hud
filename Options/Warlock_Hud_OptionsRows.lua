@@ -41,7 +41,7 @@ function WarlockHudOptionsRows.BuildLayout(context)
         local defaults = DefaultProfile()
         ResetRowValues("mainSize", "mainOrder", api.MainKeys, defaults)
         Profile().mainHeight = math.floor(Profile().mainSize * 0.75 + 0.5)
-        Profile().cooldownHeight = math.floor(Profile().cooldownSize * 0.9 + 0.5)
+        Profile().cooldownHeight = Profile().cooldownSize
         ResetRowValues("cooldownSize", "cooldownOrder", api.CooldownKeys, defaults)
         WarlockHudSpecAuras.ResetOrder(Profile())
         Profile().enabled.executeMarker = nil

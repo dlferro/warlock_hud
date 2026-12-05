@@ -524,13 +524,13 @@ function bars.TopInset(profile)
 end
 
 -- The reference layout's proportions, from the Target DoT icon width:
--- DoT icons 3:4 tall, Utility icons the same short shape, a thin mana bar
--- and a cast bar about two-thirds of an icon tall.
+-- DoT icons 3:4 tall, a thin mana bar and a cast bar about two-thirds of
+-- an icon tall. Utility icons stay small and square (24 px), as Daniel asked.
 function bars.ApplyReferenceLayout(profile)
     local width = profile.mainSize or 48
     profile.mainHeight = math.floor(width * 0.75 + 0.5)
-    profile.cooldownSize = math.max(16, math.min(64, math.floor(width * 0.75 + 0.5)))
-    profile.cooldownHeight = math.floor(profile.cooldownSize * 0.9 + 0.5)
+    profile.cooldownSize = 24
+    profile.cooldownHeight = 24
     profile.manaBarHeight = math.max(6, math.min(30, math.floor(width * 0.28 + 0.5)))
     profile.castBarHeight = math.max(10, math.min(40, math.floor(width * 0.66 + 0.5)))
     profile.hudBlockLinked = true

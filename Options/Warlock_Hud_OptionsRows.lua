@@ -252,64 +252,63 @@ function WarlockHudOptionsRows.BuildProcs(context)
     local function OverlayMode() return context.Profile().procStyle ~= "icons" end
 
     local procLayout = Panel("Warlock HUD - Procs")
-    Text(procLayout, "Procs show only while active. Top-right checks turn each one on or off; drag grips to reorder.",
+    Text(procLayout, "Procs show only while active. Untick a proc to never show it.",
         20, -50, "GameFontHighlightSmall")
 
-    -- Active procs.
-    local trackedFrame = CreateFrame("Frame", nil, procLayout)
-    trackedFrame:SetSize(504, 68)
-    trackedFrame:SetPoint("TOPLEFT", procLayout, "TOPLEFT", 50, -126)
-    local trackedBackground = trackedFrame:CreateTexture(nil, "BACKGROUND")
-    trackedBackground:SetAllPoints(trackedFrame)
-    trackedBackground:SetColorTexture(0.025, 0.035, 0.05, 0.55)
-    for _, edgeInfo in ipairs({
-        { "TOP", trackedFrame:GetWidth(), 1 },
-        { "BOTTOM", trackedFrame:GetWidth(), 1 },
-        { "LEFT", 1, trackedFrame:GetHeight() },
-        { "RIGHT", 1, trackedFrame:GetHeight() },
-    }) do
-        local edge = trackedFrame:CreateTexture(nil, "BORDER")
-        edge:SetSize(edgeInfo[2], edgeInfo[3])
-        edge:SetPoint(edgeInfo[1], trackedFrame, edgeInfo[1])
-        edge:SetColorTexture(0.7, 0.54, 0.2, 0.75)
+    -- Active procs: one checkbox each.
+    Text(procLayout, "Active procs", 20, -85, "GameFontNormal")
+    for index, key in ipairs(api.ProcKeys) do
+        local name = key
+        for _, proc in ipairs(api.Procs or {}) do
+            if proc.key == key then name = proc.name end
+        end
+        local x = 20 + (index - 1) * 170
+        local icon = procLayout:CreateTexture(nil, "ARTWORK")
+        icon:SetSize(22, 22)
+        icon:SetPoint("TOPLEFT", procLayout, "TOPLEFT", x + 26, -112)
+        icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        for _, proc in ipairs(api.Procs or {}) do
+            if proc.key == key then
+                icon:SetTexture(C_Spell.GetSpellTexture(proc.ids[1]) or C_Spell.GetSpellTexture(proc.name))
+            end
+        end
+        context.Check(procLayout, x, -112, "      " .. name,
+            function() return context.Profile().enabled[key] ~= false end,
+            function(value) context.Profile().enabled[key] = value and true or false end)
     end
-    OrderSection(procLayout, "Active procs", "procOrder", api.ProcKeys, -90, 7, function()
-        ResetRowValues("procSize", "procOrder", api.ProcKeys, DefaultProfile())
-        MarkChanged()
-    end, 127, 68, true, true, 50, 50)
 
     -- Display.
-    Text(procLayout, "Display", 20, -230, "GameFontNormal")
-    context.Check(procLayout, 20, -258, "Show procs as overlays around your character",
+    Text(procLayout, "Display", 20, -160, "GameFontNormal")
+    context.Check(procLayout, 20, -188, "Show procs as overlays around your character",
         function() return OverlayMode() end,
         function(value) context.Profile().procStyle = value and "overlay" or "icons" end,
         "WeakAuras-style designs around your character, using ForeverAuras' Power Auras art. Choose each proc's graphic, colour, position and scale below. Off: a row of proc icons, placed in Edit Mode.")
-    context.Check(procLayout, 20, -290, "Graphic drains from the top as the proc runs out",
+    context.Check(procLayout, 20, -220, "Graphic drains from the top as the proc runs out",
         function() return context.Profile().procArtTimer ~= false end,
         function(value) context.Profile().procArtTimer = value and true or false end,
         "Uses each overlay graphic as a timer: full when the proc starts, gone when it ends.")
-    context.Button(procLayout, "Test procs", 20, -330, 120, function()
+    context.Button(procLayout, "Test procs", 20, -260, 120, function()
         if not (WarlockHudPreview and WarlockHudPreview.Procs()) then
             print("|cffff7a7aWarlock HUD:|r The HUD must be built and a proc enabled to preview.")
         end
     end)
     Text(procLayout, "Plays each enabled proc in turn, as it will appear.",
-        154, -336, "GameFontHighlightSmall")
+        154, -266, "GameFontHighlightSmall")
 
     -- Icon mode only: the icon size (the row is placed in Edit Mode).
     local iconLayer = WarlockHudOptionsShowWhen(procLayout, function() return not OverlayMode() end)
-    Text(iconLayer, "Proc icons", 20, -385, "GameFontNormal")
-    SizeSlider(iconLayer, "Icon size", "procSize", 20, 64, 20, -412)
-    Text(iconLayer, "Move the icon row in Edit Mode.", 20, -450, "GameFontHighlightSmall")
+    Text(iconLayer, "Proc icons", 20, -315, "GameFontNormal")
+    SizeSlider(iconLayer, "Icon size", "procSize", 20, 64, 20, -342)
+    Text(iconLayer, "Move the icon row in Edit Mode.", 20, -380, "GameFontHighlightSmall")
 
     -- Overlay mode only: each proc's graphic, colour, position and scale.
     -- Positions start at the centre of the screen (0, 0).
     local overlay = WarlockHudProcOverlay
     if not overlay then return procLayout end
     local layer = WarlockHudOptionsShowWhen(procLayout, OverlayMode)
-    Text(layer, "Overlay graphics", 20, -385, "GameFontNormal")
+    Text(layer, "Overlay graphics", 20, -315, "GameFontNormal")
     Text(layer, "Arrows change the graphic (Shift: 10 at a time). X and Y are offsets from the screen centre. Show toggles a live preview.",
-        20, -405, "GameFontHighlightSmall")
+        20, -335, "GameFontHighlightSmall")
     local names = { nightfall = "Shadow Trance", decimation = "Decimation",
         powerinfusion = "Power Infusion", soulharvest = "Soul Harvest" }
     local order = { "nightfall", "decimation", "powerinfusion", "soulharvest" }
@@ -332,7 +331,7 @@ function WarlockHudOptionsRows.BuildProcs(context)
     end
     local ROW = 112
     for index, key in ipairs(order) do
-        local y = -440 - (index - 1) * ROW
+        local y = -370 - (index - 1) * ROW
         -- Card behind each proc.
         local card = layer:CreateTexture(nil, "BACKGROUND")
         card:SetPoint("TOPLEFT", layer, "TOPLEFT", 14, y + 8)

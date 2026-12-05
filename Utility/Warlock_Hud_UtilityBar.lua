@@ -334,12 +334,13 @@ function bar.Refresh()
     if not shown then return end
     -- Saved order; a tile's checkmark on the Utility Bar page hides it.
     local visible = 0
-    for _, orderKey in ipairs(p.utilityBarOrder or { "ubshards", "ubdemon", "ubbuffs", "ubstones", "ubsacrifice" }) do
+    for _, orderKey in ipairs(p.utilityBarOrder or { "ubshards", "ubdemon", "ubbuffs", "ubstones", "ubsacrifice", "ubsummon" }) do
         local button = buttons[orderKey:sub(3)]
         if button then
             -- Demonic Sacrifice shows only when talented.
             local on = p.enabled[orderKey] ~= false
                 and (orderKey ~= "ubsacrifice" or SpellAction({ "Demonic Sacrifice" }) ~= nil)
+                and (orderKey ~= "ubsummon" or SpellAction({ "Ritual of Summoning" }) ~= nil)
             button:SetShown(on)
             if on then
                 button:SetSize(Size(), Size())
@@ -354,6 +355,9 @@ function bar.Refresh()
     Apply(buttons.buffs, SpellAction({ "Fel Armor", "Demon Armor", "Demon Skin" }))
     Apply(buttons.stones, api.MissingBarAction("healthstone"))
     Apply(buttons.sacrifice, SpellAction({ "Demonic Sacrifice" }))
+    local summon = SpellAction({ "Ritual of Summoning" })
+    if summon then summon.label = "Cast Ritual of Summoning on your target" end
+    Apply(buttons.summon, summon)
     for _, key in ipairs({ "demon", "buffs", "stones" }) do
         local popup = buttons[key].popup
         if popup and popup:IsShown() then popup.Refresh() end
@@ -386,16 +390,18 @@ local function Build()
     anchor:SetClampedToScreen(true)
     PlaceAnchor()
 
-    local order = { "shards", "demon", "buffs", "stones", "sacrifice" }
+    local order = { "shards", "demon", "buffs", "stones", "sacrifice", "summon" }
     local fallbacks = {
         shards = C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(SHARD_ID),
         demon = C_Spell.GetSpellTexture(688),
         buffs = C_Spell.GetSpellTexture(706) or C_Spell.GetSpellTexture(687),
         stones = C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(5512),
         sacrifice = C_Spell.GetSpellTexture(18788),
+        summon = C_Spell.GetSpellTexture(698),
     }
     local titles = { shards = "Soul Shards", demon = "Summon demon",
-        buffs = "Warlock buffs", stones = "Stones", sacrifice = "Demonic Sacrifice" }
+        buffs = "Warlock buffs", stones = "Stones", sacrifice = "Demonic Sacrifice",
+        summon = "Ritual of Summoning" }
     for index, key in ipairs(order) do
         local button = MakeIconButton(anchor, key ~= "shards", fallbacks[key])
         button:SetPoint("LEFT", anchor, "LEFT", (index - 1) * (Size() + SPACING), 0)
@@ -431,6 +437,24 @@ local function Build()
     end)
     MakePopup(buttons.buffs, BuffEntries)
     MakePopup(buttons.stones, StoneEntries)
+
+    -- Summon: left-click casts Ritual of Summoning on your target; right-click
+    -- opens the summon queue (an unknown secure type does nothing itself).
+    local summon = buttons.summon
+    summon:SetAttribute("type2", "whudsummonqueue")
+    local lastQueueOpen = 0
+    summon:HookScript("PostClick", function(_, mouseButton)
+        if mouseButton ~= "RightButton" or not WarlockHudOpenSummonQueue then return end
+        local now = GetTime()
+        if now - lastQueueOpen < 0.4 then return end
+        lastQueueOpen = now
+        WarlockHudOpenSummonQueue()
+    end)
+    summon:SetScript("OnEnter", function(self)
+        ShowTooltip(self, "Ritual of Summoning")
+        GameTooltip:AddLine("Right-click: open the summon queue.", 0.4, 1, 0.4, true)
+        GameTooltip:Show()
+    end)
 
     -- Edit Mode mover, like the HUD rows.
     mover = CreateFrame("Button", nil, anchor)
@@ -484,7 +508,7 @@ events:SetScript("OnEvent", function(_, event)
     end
     if event == "SPELL_UPDATE_COOLDOWN" then
         -- Cooldown swipes are display only and safe to update in combat.
-        for _, key in ipairs({ "demon", "buffs", "stones", "sacrifice" }) do
+        for _, key in ipairs({ "demon", "buffs", "stones", "sacrifice", "summon" }) do
             local button = buttons[key]
             if button then
                 bar.UpdateCooldown(button)

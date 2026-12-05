@@ -12,7 +12,7 @@ local LABELS = {
     immolate = "Immolate", siphonlife = "Siphon Life", demonicbrand = "Demonic Brand",
     healthstone = "Healthstone", soulstone = "Soulstone", fear = "Fear",
     ubshards = "Soul Shards", ubdemon = "Summon demon", ubbuffs = "Warlock buffs",
-    ubstones = "Stones", ubsacrifice = "Demonic Sacrifice",
+    ubstones = "Stones", ubsacrifice = "Demonic Sacrifice", ubsummon = "Ritual of Summoning",
     banish = "Banish",
     conflagrate = "Conflagrate",
     deathcoil = "Death Coil", shadowward = "Shadow Ward",
@@ -50,7 +50,7 @@ local TILE_LABELS = { motw = "Wild", breath = "Breath",
     phalanx = "Phalanx", whale = "Whale",
     demonicbrand = "Brand", demon = "Missing Demon",
     ubshards = "Shards", ubdemon = "Demon", ubbuffs = "Buffs", ubstones = "Stones",
-    ubsacrifice = "Sacrifice" }
+    ubsacrifice = "Sacrifice", ubsummon = "Summon" }
 
 local ICON_HELP = {
     corruption = "Target DoT. Shows its active aura countdown.",
@@ -338,7 +338,7 @@ local function IconForKey(key)
         touchoffire = 18791, felenergy = 18792, soullink = 19028,
         fort = 1243, motw = 1126, int = 1459,
         spirit = 14752, kings = 20217, salv = 1038,
-        thorns = 467, breath = 5697, ubdemon = 688, ubbuffs = 706, ubsacrifice = 18788,
+        thorns = 467, breath = 5697, ubdemon = 688, ubbuffs = 706, ubsacrifice = 18788, ubsummon = 698,
         powerinfusion = 10060, nightfall = 17941, soulharvest = 1242853,
     }
     local itemIDs = {
@@ -1356,8 +1356,8 @@ Check(utilityPanel, 20, -75, "Show the utility bar",
         if WarlockHudUtilityBar then WarlockHudUtilityBar.Refresh() end
     end, "Its Shards button replaces the standalone Soul Shards icon.")
 OrderSection(utilityPanel, "Buttons", "utilityBarOrder",
-    { "ubshards", "ubdemon", "ubbuffs", "ubstones", "ubsacrifice" }, -120, 5, function()
-        Profile().utilityBarOrder = { "ubshards", "ubdemon", "ubbuffs", "ubstones", "ubsacrifice" }
+    { "ubshards", "ubdemon", "ubbuffs", "ubstones", "ubsacrifice", "ubsummon" }, -120, 5, function()
+        Profile().utilityBarOrder = { "ubshards", "ubdemon", "ubbuffs", "ubstones", "ubsacrifice", "ubsummon" }
         for _, key in ipairs(Profile().utilityBarOrder) do Profile().enabled[key] = nil end
         MarkChanged(false)
     end, 162, 68, true, true, 80, 76)

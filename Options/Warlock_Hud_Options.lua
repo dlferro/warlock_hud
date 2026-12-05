@@ -137,6 +137,9 @@ local function RefreshAll()
     if not Profile() then return end
     WarlockHudSpecAuras.ApplyOrder(Profile())
     for _, refresh in ipairs(refreshers) do refresh() end
+    if WarlockHudSettingsWindow and WarlockHudSettingsWindow.UpdatePreview then
+        WarlockHudSettingsWindow.UpdatePreview()
+    end
 end
 
 local function MarkChanged(needsRebuild)

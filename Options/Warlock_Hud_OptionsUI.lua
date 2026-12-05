@@ -66,6 +66,9 @@ local function Changed(cfg)
     elseif context.MarkChanged then
         context.MarkChanged(cfg.rebuild)
     end
+    if WarlockHudSettingsWindow and WarlockHudSettingsWindow.UpdatePreview then
+        WarlockHudSettingsWindow.UpdatePreview()
+    end
 end
 
 local function Set(cfg, value)

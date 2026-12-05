@@ -17,6 +17,11 @@ local pagesByKey = {}
 local groups = {}
 local frame, contentHost, scrollFrame, scrollBar
 local activeKey
+-- Live previews: a band above the page that does not scroll, as in
+-- EllesmereUI. previews[key] = { height, build(frame, width), update(frame) }.
+local previews = {}
+local previewHost
+local viewHeight = PAGE_HEIGHT
 
 -- Pages keep their 720x560 canvas; anything placed below it scrolls. The
 -- page's real height is the lowest shown widget on it.
@@ -48,7 +53,7 @@ local function UpdateScroll()
         end
     end
     contentHost:SetHeight(height)
-    local range = math.max(0, height - PAGE_HEIGHT)
+    local range = math.max(0, height - viewHeight)
     scrollBar:SetMinMaxValues(0, range)
     scrollBar:SetShown(range > 0)
     if scrollBar:GetValue() > range then scrollBar:SetValue(range) end
@@ -132,6 +137,52 @@ local function PageVisible(page)
     return not page.visible or page.visible() ~= false
 end
 
+-- Builds (once) and shows the active page's preview, and moves the page
+-- below it.
+local function LayoutPreview()
+    if not scrollFrame then return end
+    local spec = activeKey and previews[activeKey]
+    for _, other in pairs(previews) do
+        if other ~= spec and other.frame then other.frame:Hide() end
+    end
+    local height = 0
+    if spec and previewHost then
+        if not spec.frame then
+            spec.frame = CreateFrame("Frame", nil, previewHost)
+            spec.frame:SetAllPoints(previewHost)
+            local ok, err = pcall(spec.build, spec.frame, PAGE_WIDTH)
+            if not ok then geterrorhandler()(err) end
+        end
+        height = spec.height
+        spec.frame:Show()
+        local ok, err = pcall(spec.update, spec.frame)
+        if not ok then geterrorhandler()(err) end
+    end
+    if previewHost then
+        previewHost:SetHeight(math.max(1, height))
+        previewHost:SetShown(height > 0)
+    end
+    viewHeight = PAGE_HEIGHT - height
+    scrollFrame:ClearAllPoints()
+    scrollFrame:SetPoint("TOPLEFT", frame, "TOPLEFT",
+        SIDEBAR_WIDTH + PADDING, -(TITLE_HEIGHT + PADDING + height))
+    scrollFrame:SetSize(PAGE_WIDTH, viewHeight)
+end
+
+-- Register a page's preview; see previews above.
+function Window.SetPreview(key, spec)
+    previews[key] = spec
+    if frame and frame:IsShown() and key == activeKey then LayoutPreview() end
+end
+
+-- Redraws the shown preview after a setting changes.
+function Window.UpdatePreview()
+    local spec = activeKey and previews[activeKey]
+    if not spec or not spec.frame or not frame or not frame:IsShown() then return end
+    local ok, err = pcall(spec.update, spec.frame)
+    if not ok then geterrorhandler()(err) end
+end
+
 local function SelectPage(key)
     local page = pagesByKey[key] or pages[1]
     if page and not PageVisible(page) then
@@ -150,6 +201,7 @@ local function SelectPage(key)
     panel:SetPoint("TOPLEFT", contentHost, "TOPLEFT", 0, 0)
     panel:SetSize(PAGE_WIDTH, PAGE_HEIGHT)
     panel:Show()
+    LayoutPreview()
     if scrollBar then scrollBar:SetValue(0) end
     UpdateScroll()
     -- Widgets placed on show settle a frame later.
@@ -308,6 +360,24 @@ local function CreateWindow()
     contentHost = CreateFrame("Frame", nil, scrollFrame)
     contentHost:SetSize(PAGE_WIDTH, PAGE_HEIGHT)
     scrollFrame:SetScrollChild(contentHost)
+
+    previewHost = CreateFrame("Frame", nil, frame)
+    previewHost:SetPoint("TOPLEFT", frame, "TOPLEFT",
+        SIDEBAR_WIDTH + PADDING, -(TITLE_HEIGHT + PADDING))
+    previewHost:SetSize(PAGE_WIDTH, 1)
+    previewHost:SetClipsChildren(true)
+    local previewBack = previewHost:CreateTexture(nil, "BACKGROUND")
+    previewBack:SetAllPoints(previewHost)
+    previewBack:SetColorTexture(0, 0, 0, 0.35)
+    local previewLine = previewHost:CreateTexture(nil, "ARTWORK")
+    previewLine:SetHeight(1)
+    previewLine:SetPoint("BOTTOMLEFT", previewHost, "BOTTOMLEFT", 0, 0)
+    previewLine:SetPoint("BOTTOMRIGHT", previewHost, "BOTTOMRIGHT", 0, 0)
+    previewLine:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.35)
+    local previewLabel = previewHost:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    previewLabel:SetPoint("TOPLEFT", previewHost, "TOPLEFT", 8, -6)
+    previewLabel:SetText("PREVIEW")
+    previewHost:Hide()
 
     scrollBar = CreateFrame("Slider", nil, frame)
     scrollBar:SetOrientation("VERTICAL")

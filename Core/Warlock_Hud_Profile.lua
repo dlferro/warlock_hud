@@ -328,7 +328,7 @@ function WarlockHudProfile.CreateNormalizer(keys)
         p.missingBarOrder = NormalizeOrder(p.missingBarOrder, barDefaults)
         -- Utility bar button order.
         p.utilityBarOrder = NormalizeOrder(p.utilityBarOrder,
-            { "ubshards", "ubdemon", "ubbuffs", "ubstones" })
+            { "ubshards", "ubdemon", "ubbuffs", "ubstones", "ubsacrifice" })
         -- Where each combined-bar item may show: "group" (party or raid) or
         -- "raid". Missing or unknown values mean always.
         if type(p.missingBarScope) ~= "table" then p.missingBarScope = {} end

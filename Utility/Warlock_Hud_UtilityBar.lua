@@ -333,10 +333,12 @@ function bar.Refresh()
     if not shown then return end
     -- Saved order; a tile's checkmark on the Utility Bar page hides it.
     local visible = 0
-    for _, orderKey in ipairs(p.utilityBarOrder or { "ubshards", "ubdemon", "ubbuffs", "ubstones" }) do
+    for _, orderKey in ipairs(p.utilityBarOrder or { "ubshards", "ubdemon", "ubbuffs", "ubstones", "ubsacrifice" }) do
         local button = buttons[orderKey:sub(3)]
         if button then
+            -- Demonic Sacrifice shows only when talented.
             local on = p.enabled[orderKey] ~= false
+                and (orderKey ~= "ubsacrifice" or SpellAction({ "Demonic Sacrifice" }) ~= nil)
             button:SetShown(on)
             if on then
                 button:SetSize(Size(), Size())
@@ -350,6 +352,7 @@ function bar.Refresh()
     Apply(buttons.demon, api.MissingBarAction("demon"))
     Apply(buttons.buffs, SpellAction({ "Fel Armor", "Demon Armor", "Demon Skin" }))
     Apply(buttons.stones, api.MissingBarAction("healthstone"))
+    Apply(buttons.sacrifice, SpellAction({ "Demonic Sacrifice" }))
     for _, key in ipairs({ "demon", "buffs", "stones" }) do
         local popup = buttons[key].popup
         if popup and popup:IsShown() then popup.Refresh() end
@@ -382,15 +385,16 @@ local function Build()
     anchor:SetClampedToScreen(true)
     PlaceAnchor()
 
-    local order = { "shards", "demon", "buffs", "stones" }
+    local order = { "shards", "demon", "buffs", "stones", "sacrifice" }
     local fallbacks = {
         shards = C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(SHARD_ID),
         demon = C_Spell.GetSpellTexture(688),
         buffs = C_Spell.GetSpellTexture(706) or C_Spell.GetSpellTexture(687),
         stones = C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(5512),
+        sacrifice = C_Spell.GetSpellTexture(18788),
     }
     local titles = { shards = "Soul Shards", demon = "Summon demon",
-        buffs = "Warlock buffs", stones = "Stones" }
+        buffs = "Warlock buffs", stones = "Stones", sacrifice = "Demonic Sacrifice" }
     for index, key in ipairs(order) do
         local button = MakeIconButton(anchor, key ~= "shards", fallbacks[key])
         button:SetPoint("LEFT", anchor, "LEFT", (index - 1) * (Size() + SPACING), 0)
@@ -479,7 +483,7 @@ events:SetScript("OnEvent", function(_, event)
     end
     if event == "SPELL_UPDATE_COOLDOWN" then
         -- Cooldown swipes are display only and safe to update in combat.
-        for _, key in ipairs({ "demon", "buffs", "stones" }) do
+        for _, key in ipairs({ "demon", "buffs", "stones", "sacrifice" }) do
             local button = buttons[key]
             if button then
                 bar.UpdateCooldown(button)

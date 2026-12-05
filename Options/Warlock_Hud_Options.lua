@@ -12,7 +12,7 @@ local LABELS = {
     immolate = "Immolate", siphonlife = "Siphon Life", demonicbrand = "Demonic Brand",
     healthstone = "Healthstone", soulstone = "Soulstone", fear = "Fear",
     ubshards = "Soul Shards", ubdemon = "Summon demon", ubbuffs = "Warlock buffs",
-    ubstones = "Stones",
+    ubstones = "Stones", ubsacrifice = "Demonic Sacrifice",
     banish = "Banish",
     conflagrate = "Conflagrate",
     deathcoil = "Death Coil", shadowward = "Shadow Ward",
@@ -49,7 +49,8 @@ local TILE_LABELS = { motw = "Wild", breath = "Breath",
     wickedregen = "Wicked Regen", greaterfortitude = "Greater Fortitude",
     phalanx = "Phalanx", whale = "Whale",
     demonicbrand = "Brand", demon = "Missing Demon",
-    ubshards = "Shards", ubdemon = "Demon", ubbuffs = "Buffs", ubstones = "Stones" }
+    ubshards = "Shards", ubdemon = "Demon", ubbuffs = "Buffs", ubstones = "Stones",
+    ubsacrifice = "Sacrifice" }
 
 local ICON_HELP = {
     corruption = "Target DoT. Shows its active aura countdown.",
@@ -337,7 +338,7 @@ local function IconForKey(key)
         touchoffire = 18791, felenergy = 18792, soullink = 19028,
         fort = 1243, motw = 1126, int = 1459,
         spirit = 14752, kings = 20217, salv = 1038,
-        thorns = 467, breath = 5697, ubdemon = 688, ubbuffs = 706,
+        thorns = 467, breath = 5697, ubdemon = 688, ubbuffs = 706, ubsacrifice = 18788,
         powerinfusion = 10060, nightfall = 17941, soulharvest = 1242853,
     }
     local itemIDs = {
@@ -1355,11 +1356,11 @@ Check(utilityPanel, 20, -75, "Show the utility bar",
         if WarlockHudUtilityBar then WarlockHudUtilityBar.Refresh() end
     end, "Its Shards button replaces the standalone Soul Shards icon.")
 OrderSection(utilityPanel, "Buttons", "utilityBarOrder",
-    { "ubshards", "ubdemon", "ubbuffs", "ubstones" }, -120, 4, function()
-        Profile().utilityBarOrder = { "ubshards", "ubdemon", "ubbuffs", "ubstones" }
+    { "ubshards", "ubdemon", "ubbuffs", "ubstones", "ubsacrifice" }, -120, 5, function()
+        Profile().utilityBarOrder = { "ubshards", "ubdemon", "ubbuffs", "ubstones", "ubsacrifice" }
         for _, key in ipairs(Profile().utilityBarOrder) do Profile().enabled[key] = nil end
         MarkChanged(false)
-    end, 202, 68, true, true, 80, 76)
+    end, 162, 68, true, true, 80, 76)
 Text(utilityPanel, "Drag the gold grips to reorder. The checkmark shows or hides a button.",
     20, -230, "GameFontHighlightSmall")
 Text(utilityPanel, "Shards: click trims one shard above your keep count (see Soul Shards).",

@@ -27,9 +27,27 @@ function WarlockHudOptionsBlock.Build(context)
             { type = "slider", text = "Y offset", key = yKey, default = 0, min = -50, max = 50, onChange = Restyle },
         }
     end
+    -- Text sizes left unset follow the bar height, as the bars draw them.
+    local function AutoCastSize()
+        local p = Profile()
+        return math.max(8, math.min(16, ((p and p.castBarHeight) or 21) - 6))
+    end
+    local function AutoManaSize()
+        local p = Profile()
+        return math.max(9, math.min(16, ((p and p.manaBarHeight) or 9) + 3))
+    end
+    local function SizeSlider(text, key, auto, tooltip)
+        return { type = "slider", text = text, min = 6, max = 24, tooltip = tooltip,
+            get = function()
+                local p = Profile()
+                return p and p[key] or auto()
+            end,
+            set = function(value) Profile()[key] = value end,
+            onChange = Restyle }
+    end
     local function TextCog(title, sizeKey, xKey, yKey, sizeDefault)
-        local rows = { { type = "slider", text = "Text size", key = sizeKey, default = sizeDefault,
-            min = 6, max = 24, onChange = Restyle } }
+        local auto = sizeKey == "manaBarFontSize" and AutoManaSize or AutoCastSize
+        local rows = { SizeSlider("Text size", sizeKey, auto) }
         for _, row in ipairs(Offsets(xKey, yKey)) do rows[#rows + 1] = row end
         return { title = title, rows = rows }
     end
@@ -80,7 +98,8 @@ function WarlockHudOptionsBlock.Build(context)
                cog = TextCog("Mana text", "manaBarFontSize", "manaBarTextX", "manaBarTextY", 12) }))
     b:Row(Mana({ type = "font", text = "Font", key = "manaBarFontFace", global = true,
                  tooltip = "Font for the mana value. Global follows the font on the General page." }),
-          { type = "spacer" })
+          Mana(SizeSlider("Font size", "manaBarFontSize", AutoManaSize,
+              "Size of the mana value. Until you change it, it follows the bar height.")))
 
     b:Section("Cast bar")
     b:Row(
@@ -119,6 +138,11 @@ function WarlockHudOptionsBlock.Build(context)
                tooltip = "On: elapsed / total (1.2 / 2.5). Off: time left (1.3)." }),
         Cast({ type = "font", text = "Font", key = "castBarFontFace", global = true,
                tooltip = "Font for the spell name, time and latency. Global follows the font on the General page." }))
+    b:Row(
+        Cast(SizeSlider("Spell text size", "castBarFontSize", AutoCastSize,
+            "Size of the spell name. Until you change it, it follows the bar height.")),
+        Cast(SizeSlider("Duration text size", "castBarTimeFontSize", AutoCastSize,
+            "Size of the cast time. Until you change it, it follows the bar height.")))
 
     b:Section("Latency")
     b:Row(

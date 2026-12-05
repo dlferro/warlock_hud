@@ -4105,6 +4105,11 @@ SlashCmdList.WARLOCKHUD = function(message)
         end
         return
     end
+    if (message == "tapstats" or message == "tapstats reset") and WarlockHudTapWise then
+        if message == "tapstats reset" then WarlockHudTapWise.ResetStats() end
+        Report("TapWise: " .. WarlockHudTapWise.StatsText())
+        return
+    end
     if message == "resetwindow" and WarlockHudSettingsWindow then
         WarlockHudSettingsWindow.ResetPosition()
         WarlockHudSettingsWindow.Open()

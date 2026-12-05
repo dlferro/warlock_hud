@@ -294,7 +294,7 @@ function WarlockHudOptionsRows.BuildProcs(context)
     local overlay = WarlockHudProcOverlay
     if overlay then
         context.Text(procLayout, "Overlay graphics", 20, -412, "GameFontNormal")
-        context.Text(procLayout, "Arrows change the graphic (shift: 10 at a time); Show previews it.",
+        context.Text(procLayout, "Arrows change the graphic or move it (shift: 10 / 25 at a time); Show previews it.",
             140, -416, "GameFontHighlightSmall")
         local names = { nightfall = "Shadow Trance", decimation = "Decimation",
             powerinfusion = "Power Infusion", soulharvest = "Soul Harvest" }
@@ -315,7 +315,7 @@ function WarlockHudOptionsRows.BuildProcs(context)
         end
         for index, key in ipairs(order) do
             local x = 20 + ((index - 1) % 2) * 345
-            local y = -440 - math.floor((index - 1) / 2) * 36
+            local y = -440 - math.floor((index - 1) / 2) * 70
             context.Text(procLayout, names[key], x, y - 7, "GameFontHighlight")
             local swatch = procLayout:CreateTexture(nil, "ARTWORK")
             swatch:SetSize(30, 30)
@@ -348,6 +348,38 @@ function WarlockHudOptionsRows.BuildProcs(context)
                     WarlockHudPreview.ProcOverlay(key)
                 end
             end)
+            -- Position offsets: move this proc's art left/right and up/down.
+            local offsetLabels = {}
+            for axisIndex, axis in ipairs({ "X", "Y" }) do
+                local field = axis == "X" and "procArtX" or "procArtY"
+                local ax = x + 70 + (axisIndex - 1) * 100
+                context.Text(procLayout, axis, ax, y - 39, "GameFontHighlight")
+                offsetLabels[axis] = context.Text(procLayout, "", ax + 40, y - 39, "GameFontHighlight")
+                local function Move(delta)
+                    local p = context.Profile()
+                    local value = (tonumber(p[field][key]) or 0) + delta
+                    value = math.max(-400, math.min(400, value))
+                    p[field][key] = value ~= 0 and value or nil
+                    Changed()
+                end
+                context.Button(procLayout, "<", ax + 14, y - 34, 22, function()
+                    Move(IsShiftKeyDown() and -25 or -5)
+                end)
+                context.Button(procLayout, ">", ax + 72, y - 34, 22, function()
+                    Move(IsShiftKeyDown() and 25 or 5)
+                end)
+            end
+            context.Button(procLayout, "Reset", x + 290, y - 34, 46, function()
+                local p = context.Profile()
+                p.procArtX[key], p.procArtY[key] = nil, nil
+                Changed()
+            end)
+            context.Text(procLayout, "Position", x, y - 39, "GameFontDisableSmall")
+            context.refreshers[#context.refreshers + 1] = function()
+                local p = context.Profile()
+                offsetLabels.X:SetText(tostring(tonumber(p.procArtX[key]) or 0))
+                offsetLabels.Y:SetText(tostring(tonumber(p.procArtY[key]) or 0))
+            end
             context.refreshers[#context.refreshers + 1] = function()
                 local layer = overlay.Layers(key)[1]
                 swatch:SetTexture(overlay.ArtPath .. layer.art)

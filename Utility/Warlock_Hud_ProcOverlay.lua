@@ -57,18 +57,23 @@ end
 overlay.ColorByKey = ColorByKey
 
 -- The design to draw: the default, with the player's picks from the Procs
--- page (graphic number and colour) applied to its main layer.
+-- page (graphic number and colour) applied to its main layer, and the
+-- player's position offsets applied to every layer.
 function overlay.Layers(key)
     local layers = overlay.Designs[key]
     if not layers then return nil end
     local profile = WarlockHudAPI and WarlockHudAPI.GetProfile and WarlockHudAPI.GetProfile()
     local art = profile and profile.procArt and tonumber(profile.procArt[key])
     local colorKey = profile and profile.procArtColor and profile.procArtColor[key]
-    if not art and not colorKey then return layers end
+    local offsetX = profile and profile.procArtX and tonumber(profile.procArtX[key]) or 0
+    local offsetY = profile and profile.procArtY and tonumber(profile.procArtY[key]) or 0
+    if not art and not colorKey and offsetX == 0 and offsetY == 0 then return layers end
     local result = {}
     for index, layer in ipairs(layers) do
         local copy = {}
         for field, value in pairs(layer) do copy[field] = value end
+        copy.x = (layer.x or 0) + offsetX
+        copy.y = (layer.y or 0) + offsetY
         if index == 1 then
             if art and art >= 1 and art <= overlay.ArtCount then copy.art = math.floor(art) end
             local color = ColorByKey(colorKey)
@@ -148,7 +153,8 @@ function overlay.Init(button, key)
     overlay.Decorate(button, key)
     -- Time left, written by the engine (works in combat), at the top centre
     -- of the design.
-    local layer = overlay.Designs[key] and overlay.Designs[key][1]
+    local layers = overlay.Layers(key)
+    local layer = layers and layers[1]
     if layer and button.SetDurationText then
         local scale = Scale()
         local text = button:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")

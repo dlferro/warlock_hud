@@ -15,8 +15,45 @@ local GOLD = { 1, 0.82, 0.2 }
 local pages = {}
 local pagesByKey = {}
 local groups = {}
-local frame, contentHost
+local frame, contentHost, scrollFrame, scrollBar
 local activeKey
+
+-- Pages keep their 720x560 canvas; anything placed below it scrolls. The
+-- page's real height is the lowest shown widget on it.
+local function LowestBottom(object, lowest, depth)
+    if depth > 4 then return lowest end
+    local function Check(item)
+        if item.IsShown and not item:IsShown() then return end
+        local bottom = item.GetBottom and item:GetBottom()
+        if bottom and (not lowest or bottom < lowest) then lowest = bottom end
+    end
+    for _, region in ipairs({ object:GetRegions() }) do Check(region) end
+    for _, child in ipairs({ object:GetChildren() }) do
+        if child:IsShown() then
+            Check(child)
+            lowest = LowestBottom(child, lowest, depth + 1)
+        end
+    end
+    return lowest
+end
+
+local function UpdateScroll()
+    if not scrollFrame or not contentHost then return end
+    local height = PAGE_HEIGHT
+    local top = contentHost:GetTop()
+    for _, page in ipairs(pages) do
+        if page.key == activeKey and top then
+            local lowest = LowestBottom(page.panel, nil, 1)
+            if lowest then height = math.max(PAGE_HEIGHT, math.ceil(top - lowest + 16)) end
+        end
+    end
+    contentHost:SetHeight(height)
+    local range = math.max(0, height - PAGE_HEIGHT)
+    scrollBar:SetMinMaxValues(0, range)
+    scrollBar:SetShown(range > 0)
+    if scrollBar:GetValue() > range then scrollBar:SetValue(range) end
+    scrollFrame:SetVerticalScroll(math.min(scrollBar:GetValue(), range))
+end
 
 local function State()
     if type(WarlockHudDB) ~= "table" then return nil end
@@ -113,6 +150,10 @@ local function SelectPage(key)
     panel:SetPoint("TOPLEFT", contentHost, "TOPLEFT", 0, 0)
     panel:SetSize(PAGE_WIDTH, PAGE_HEIGHT)
     panel:Show()
+    if scrollBar then scrollBar:SetValue(0) end
+    UpdateScroll()
+    -- Widgets placed on show settle a frame later.
+    if C_Timer and C_Timer.After then C_Timer.After(0, UpdateScroll) end
     for _, button in ipairs(navButtons) do
         StyleNav(button, button.key == activeKey, button:IsMouseOver())
     end
@@ -258,10 +299,41 @@ local function CreateWindow()
     hint:SetJustifyH("LEFT")
     hint:SetText("Changes save immediately.\n/whud toggles this window.")
 
-    contentHost = CreateFrame("Frame", nil, frame)
-    contentHost:SetPoint("TOPLEFT", frame, "TOPLEFT",
+    -- Pages scroll with the mouse wheel or the bar on the right when they
+    -- are taller than the window.
+    scrollFrame = CreateFrame("ScrollFrame", nil, frame)
+    scrollFrame:SetPoint("TOPLEFT", frame, "TOPLEFT",
         SIDEBAR_WIDTH + PADDING, -(TITLE_HEIGHT + PADDING))
+    scrollFrame:SetSize(PAGE_WIDTH, PAGE_HEIGHT)
+    contentHost = CreateFrame("Frame", nil, scrollFrame)
     contentHost:SetSize(PAGE_WIDTH, PAGE_HEIGHT)
+    scrollFrame:SetScrollChild(contentHost)
+
+    scrollBar = CreateFrame("Slider", nil, frame)
+    scrollBar:SetOrientation("VERTICAL")
+    scrollBar:SetPoint("TOPLEFT", scrollFrame, "TOPRIGHT", 1, 0)
+    scrollBar:SetPoint("BOTTOMLEFT", scrollFrame, "BOTTOMRIGHT", 1, 0)
+    scrollBar:SetWidth(6)
+    scrollBar:SetMinMaxValues(0, 0)
+    scrollBar:SetValueStep(1)
+    scrollBar:SetObeyStepOnDrag(true)
+    local track = scrollBar:CreateTexture(nil, "BACKGROUND")
+    track:SetAllPoints(scrollBar)
+    track:SetColorTexture(0, 0, 0, 0.5)
+    local thumb = scrollBar:CreateTexture(nil, "ARTWORK")
+    thumb:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.7)
+    thumb:SetSize(6, 60)
+    scrollBar:SetThumbTexture(thumb)
+    scrollBar:SetScript("OnValueChanged", function(_, value)
+        scrollFrame:SetVerticalScroll(value)
+    end)
+    scrollBar:Hide()
+    scrollFrame:EnableMouseWheel(true)
+    scrollFrame:SetScript("OnMouseWheel", function(_, delta)
+        local _, maximum = scrollBar:GetMinMaxValues()
+        if maximum <= 0 then return end
+        scrollBar:SetValue(math.max(0, math.min(maximum, scrollBar:GetValue() - delta * 50)))
+    end)
 
     frame:SetScript("OnShow", function()
         if PlaySound and SOUNDKIT and SOUNDKIT.IG_MAINMENU_OPEN then
@@ -313,6 +385,7 @@ end
 function Window.Refresh()
     if not frame then return end
     Window.Rebuild()
+    UpdateScroll()
     local active = activeKey and pagesByKey[activeKey]
     if active and not PageVisible(active) and frame:IsShown() then
         SelectPage(activeKey)

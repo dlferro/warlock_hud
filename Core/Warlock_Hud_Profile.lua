@@ -220,6 +220,9 @@ function WarlockHudProfile.CreateNormalizer(keys)
         -- Per-proc overlay graphic (Power Auras number) and colour picks.
         if type(p.procArt) ~= "table" then p.procArt = {} end
         if type(p.procArtColor) ~= "table" then p.procArtColor = {} end
+        -- Per-proc position offsets for the overlay art, in pixels at full size.
+        if type(p.procArtX) ~= "table" then p.procArtX = {} end
+        if type(p.procArtY) ~= "table" then p.procArtY = {} end
         p.procOverlayScale = math.max(0.5, math.min(2, tonumber(p.procOverlayScale) or 1))
         p.utilityBarSize = math.max(16, math.min(64, tonumber(p.utilityBarSize) or 32))
         -- Reagent restocking at vendors: off unless turned on.

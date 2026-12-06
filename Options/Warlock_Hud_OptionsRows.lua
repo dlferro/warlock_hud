@@ -21,11 +21,12 @@ function WarlockHudOptionsRows.BuildBuffs(context)
     local UI = WarlockHudUI
     local function Combined() return WarlockHudOptionsModes.Combined() end
     local function Separate() return not Combined() end
+    local function OrbOn() return WarlockHudOptionsModes.OrbFixits() end
 
     local buffLayout = Panel("Warlock HUD - Buffs & Consumes")
     local b = UI.Builder(buffLayout, -50)
     buffLayout.whudBuilder = b
-    b:Note("Drag the grips to reorder; the corner check shows or hides a tracker. Move the rows in Edit Mode.")
+    b:Note("Which buffs and consumes to track. With the shard orb's buff row on (General, the default), what's missing or running out shows under the orb, and only these still apply: the check on each icon (track it or not), right-click on an icon (always, party or raid, raid only) and Show consumes. The greyed settings style the old bar, which stays empty while the orb's row is on. Drag the grips to reorder.")
 
     b:Section("Display", nil, { { text = "Test bar", width = 90, onClick = function()
         if not api.TestMissingBar then return end
@@ -36,7 +37,8 @@ function WarlockHudOptionsRows.BuildBuffs(context)
     b:Row({ type = "toggle", text = "One missing-only bar", key = "combinedMissingBar", default = true,
             tooltip = "On: one bar shows only your missing self-cast buffs (Demon Armor / Skin, Soul Link) and missing consumes, packed left to right. Group buffs from other players are not shown. Off: separate Buffs and Consumes rows with active timers. While auras are restricted in combat, the bar keeps the last readable state. With the shard orb's fix-it pop-outs on (General), the same items show in a row under the orb instead." },
         { type = "slider", text = "Icon size", key = "buffSize", min = 16, max = 64,
-            tooltip = "Buffs row, and the combined bar." })
+            disabled = function() return Combined() and OrbOn() end,
+            tooltip = "Buffs row, and the combined bar. Not used by the orb's buff row." })
     b:Row({ type = "toggle", text = "Buffs row", key = "buffsEnabled", default = true, rebuild = false,
             disabled = Combined,
             tooltip = "Separate rows only. The row stays available in Edit Mode when hidden.",
@@ -79,6 +81,7 @@ function WarlockHudOptionsRows.BuildConsumes(context)
     local page = context.page
     local b = page.whudBuilder
     local function Combined() return WarlockHudOptionsModes.Combined() end
+    local function OrbOn() return WarlockHudOptionsModes.OrbFixits() end
     local function ResetConsumes()
         local defaults = DefaultProfile()
         ResetRowValues("consumeSize", "consumeOrder", api.ConsumeKeys, defaults)
@@ -100,12 +103,12 @@ function WarlockHudOptionsRows.BuildConsumes(context)
                 MarkChanged(false)
                 if api.RefreshRowVisibility then api.RefreshRowVisibility() end
             end },
-        { type = "toggle", text = "Colour when active",
-            tooltip = "On (default): colour when active, grey when missing. Off reverses the colours.",
+        { type = "toggle", text = "Colour when active", disabled = OrbOn,
+            tooltip = "Bar and rows only. On (default): colour when active, grey when missing. Off reverses the colours.",
             get = function() return Profile().colorActiveConsumes ~= false end,
             set = function(value) Profile().colorActiveConsumes = (not value) and false or nil end })
 
-    b:Section("Flash when missing", "These control flashing alerts only. The tile checks below (or in the combined bar's icons) control which trackers show. A reminder flashes only when its tracker is on and the effect is confirmed missing.")
+    b:Section("Flash when missing", "Bar and rows only (greyed while the orb's buff row is on): these control flashing alerts. The icon checks control which trackers show. A reminder flashes only when its tracker is on and the effect is confirmed missing.")
     local reminders = {
         { "wellfed", "Well Fed" }, { "flask", "Flask" },
         { "spelldamage", "Spell Damage" }, { "shadow", "Shadow Damage" },
@@ -118,7 +121,7 @@ function WarlockHudOptionsRows.BuildConsumes(context)
     local cfgs = {}
     for _, option in ipairs(reminders) do
         local key = option[1]
-        cfgs[#cfgs + 1] = { type = "toggle", text = option[2], rebuild = false,
+        cfgs[#cfgs + 1] = { type = "toggle", text = option[2], rebuild = false, disabled = OrbOn,
             get = function() return Profile().consumeReminders[key] == true end,
             set = function(value) Profile().consumeReminders[key] = value end,
             onChange = function()

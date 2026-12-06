@@ -99,9 +99,12 @@ function expiring.Scan()
     ends.wizardoil, ends.weaponoil = weapon, weapon
 end
 
--- Only what the Buffs & Consumes page tracks (its checks pick consumes).
+-- Only what the Buffs & Consumes page tracks: the checks on its icons
+-- (the same list the missing items come from) and Show consumes.
 local function Tracked(p, key)
     if key == "armor" then return true end
+    local states = WarlockHudAPI and WarlockHudAPI.MissingStates and WarlockHudAPI.MissingStates()
+    if states then return states[key] ~= nil and p.consumesEnabled ~= false end
     local reminders = type(p.consumeReminders) == "table" and p.consumeReminders or {}
     if key == "wellfed" then return reminders.wellfed ~= false end
     return reminders[key] and true or false

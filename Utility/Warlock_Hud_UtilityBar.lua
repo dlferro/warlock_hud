@@ -1,11 +1,11 @@
 -- Utility bar: clickable warlock tools, either as an always-visible row or
 -- (utilityBarStyle "orb", the default) as a ring that fans out around the
--- shard orb (Utility/Warlock_Hud_Launcher.lua). Buttons are round; a gold
--- dot marks one with a drawer. Shards trims one extra shard; Demon, Buffs
--- and Stones each cast their main action on click and open a drawer of
--- choices on right-click (secure snippets show the drawer, so it works in
--- combat). The drawer slides out away from the orb with the current pick
--- ringed; the pick becomes the button's main action. Pinned buttons sit in
+-- shard orb (Utility/Warlock_Hud_Launcher.lua). Buttons are round. Shards
+-- trims one extra shard. Demon, Buffs and Stones are flyouts (a small gold
+-- arrow): left-click opens a list of icons and names on the side away from
+-- the orb, a click on a name casts it and makes it your favorite, and
+-- right-click casts the favorite straight away (secure snippets show the
+-- list, so it works in combat). Pinned buttons sit in
 -- a row under the orb and stay out while the ring is closed. Actions come
 -- from the combined-bar code in Warlock_Hud.lua through WarlockHudAPI.
 local api = WarlockHudAPI
@@ -29,6 +29,7 @@ local anchor, mover, header, pinned
 local buttons = {}
 local MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local GOLD = { 1, 0.82, 0.2 }
+local FEL = { 0.58, 0.51, 0.79 }
 local RIM = { 0.17, 0.13, 0.2 }
 -- Buttons that can be pinned under the orb, and their key bindings.
 bar.PinnableKeys = { "demon", "buffs", "stones", "sacrifice", "summon" }
@@ -155,10 +156,14 @@ local function ShowTooltip(button, title, besideFrame)
         shown = pcall(GameTooltip.SetItemByID, GameTooltip, action.itemID)
     end
     if not shown then GameTooltip:SetText(title) end
-    GameTooltip:AddLine(action and ("Click: " .. action.label)
-        or "Nothing to click: not learned or none in your bags.", 0.4, 1, 0.4, true)
-    if button.popup then
-        GameTooltip:AddLine("Right-click: more choices. Your pick becomes the click.", 0.4, 1, 0.4, true)
+    if button.popup and (button.popup.count or 0) > 0 then
+        GameTooltip:AddDoubleLine("Click", "Open the list", 0.4, 1, 0.4, 1, 1, 1)
+        GameTooltip:AddDoubleLine("Right-click", action and action.label or "Nothing",
+            0.4, 1, 0.4, 1, 1, 1)
+        GameTooltip:AddLine("A name you click in the list becomes your right-click.", 0.7, 0.7, 0.7, true)
+    else
+        GameTooltip:AddLine(action and ("Click: " .. action.label)
+            or "Nothing to click: not learned or none in your bags.", 0.4, 1, 0.4, true)
     end
     GameTooltip:Show()
 end
@@ -212,45 +217,123 @@ end
 -- { action, title } for the choices that are available right now.
 local popups = {}
 
--- Out of combat: where the drawer sits for its owner's current place.
+local ROW_H, ROW_W, ROW_PAD = 28, 190, 4
+local STAR = "Interface\\Common\\ReputationStar"
+
+-- A list row: round icon, spell name, a star on your favorite. It carries
+-- icon, rim and cooldown like MakeIconButton, so Apply and the cooldown
+-- updates treat it the same.
+local function MakeRow(parent)
+    local row = CreateFrame("Button", nil, parent, "SecureActionButtonTemplate")
+    row:RegisterForClicks("AnyUp", "AnyDown")
+    row:SetSize(ROW_W, ROW_H)
+    local highlight = row:CreateTexture(nil, "HIGHLIGHT")
+    highlight:SetAllPoints(row)
+    highlight:SetColorTexture(FEL[1], FEL[2], FEL[3], 0.25)
+    row.pickShade = row:CreateTexture(nil, "BACKGROUND", nil, 2)
+    row.pickShade:SetAllPoints(row)
+    row.pickShade:SetColorTexture(FEL[1], FEL[2], FEL[3], 0.18)
+    local iconSize = ROW_H - 4
+    local holder = CreateFrame("Frame", nil, row)
+    holder:SetSize(iconSize, iconSize)
+    holder:SetPoint("LEFT", row, "LEFT", 3, 0)
+    local rim = row:CreateTexture(nil, "BORDER")
+    rim:SetPoint("TOPLEFT", holder, "TOPLEFT", -2, 2)
+    rim:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", 2, -2)
+    rim:SetTexture(MASK)
+    rim:SetVertexColor(RIM[1], RIM[2], RIM[3], 1)
+    row.rim = rim
+    local icon = row:CreateTexture(nil, "ARTWORK")
+    icon:SetAllPoints(holder)
+    icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    Round(icon, row)
+    row.icon = icon
+    local cooldown = CreateFrame("Cooldown", nil, holder, "CooldownFrameTemplate")
+    cooldown:SetAllPoints(holder)
+    cooldown:SetDrawBling(false)
+    cooldown:SetDrawEdge(false)
+    if cooldown.SetSwipeTexture then cooldown:SetSwipeTexture(MASK) end
+    if cooldown.SetHideCountdownNumbers then cooldown:SetHideCountdownNumbers(false) end
+    row.cooldown = cooldown
+    row.label = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    row.label:SetPoint("LEFT", holder, "RIGHT", 8, 0)
+    row.label:SetPoint("RIGHT", row, "RIGHT", -22, 0)
+    row.label:SetJustifyH("LEFT")
+    row.label:SetWordWrap(false)
+    row.star = row:CreateTexture(nil, "OVERLAY")
+    row.star:SetSize(14, 14)
+    row.star:SetPoint("RIGHT", row, "RIGHT", -5, 0)
+    row.star:SetTexture(STAR)
+    row.star:SetTexCoord(0, 0.5, 0, 0.5)
+    row.star:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 1)
+    return row
+end
+
+-- Small flyout arrow on the side the list opens to.
+local ARROW_ROTATION = { UP = 0, LEFT = math.pi / 2, DOWN = math.pi, RIGHT = -math.pi / 2 }
+local function MakeArrow(owner)
+    local holder = CreateFrame("Frame", nil, owner)
+    holder:SetAllPoints(owner)
+    holder:SetFrameLevel(owner:GetFrameLevel() + 4)
+    local arrow = holder:CreateTexture(nil, "OVERLAY", nil, 7)
+    arrow:SetSize(12, 7)
+    local ok = arrow.SetAtlas and pcall(arrow.SetAtlas, arrow, "UI-HUD-ActionBar-Flyout")
+    if not ok or not arrow:GetAtlas() then
+        arrow:SetTexture("Interface\\Buttons\\ActionBarFlyoutButton")
+        arrow:SetTexCoord(0.625, 0.984375, 0.7421875, 0.828125)
+    end
+    arrow:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 1)
+    holder.arrow = arrow
+    function holder.Point(side)
+        arrow:ClearAllPoints()
+        if side == "RIGHT" then arrow:SetPoint("CENTER", owner, "RIGHT", 4, 0)
+        elseif side == "LEFT" then arrow:SetPoint("CENTER", owner, "LEFT", -4, 0)
+        elseif side == "DOWN" then arrow:SetPoint("CENTER", owner, "BOTTOM", 0, -4)
+        else arrow:SetPoint("CENTER", owner, "TOP", 0, 4) end
+        arrow:SetRotation(ARROW_ROTATION[side] or 0)
+    end
+    return holder
+end
+
+-- Out of combat: where the list sits for its owner's current place, on the
+-- side away from the orb.
 local function PlacePopup(popup, owner)
     popup:ClearAllPoints()
     local side = Outward(owner)
-    if side == "DOWN" then popup:SetPoint("TOP", owner, "BOTTOM", 0, -1)
-    elseif side == "LEFT" then popup:SetPoint("RIGHT", owner, "LEFT", -1, 0)
-    elseif side == "RIGHT" then popup:SetPoint("LEFT", owner, "RIGHT", 1, 0)
-    else popup:SetPoint("BOTTOM", owner, "TOP", 0, 1) end
+    if side == "DOWN" then popup:SetPoint("TOP", owner, "BOTTOM", 0, -8)
+    elseif side == "LEFT" then popup:SetPoint("RIGHT", owner, "LEFT", -10, 0)
+    elseif side == "RIGHT" then popup:SetPoint("LEFT", owner, "RIGHT", 10, 0)
+    else popup:SetPoint("BOTTOM", owner, "TOP", 0, 8) end
+    if owner.flyoutArrow then owner.flyoutArrow.Point(side) end
 end
 
-local DRAWER_GAP, DRAWER_PAD = 4, 5
 local function MakePopup(owner, entries, onPick, currentPick)
-    -- Protected, so the right-click snippet can show it in combat.
+    -- Protected, so the owner's click snippet can show it in combat.
     local popup = CreateFrame("Frame", nil, owner, "SecureHandlerBaseTemplate")
-    popup:SetPoint("BOTTOM", owner, "TOP", 0, 1)
+    popup:SetPoint("LEFT", owner, "RIGHT", 10, 0)
     popup:SetFrameStrata("DIALOG")
-    -- A dark strip with a thin gold edge.
     local edge = popup:CreateTexture(nil, "BACKGROUND")
     edge:SetAllPoints(popup)
-    edge:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.55)
+    edge:SetColorTexture(FEL[1], FEL[2], FEL[3], 0.8)
     local background = popup:CreateTexture(nil, "BACKGROUND", nil, 1)
     background:SetPoint("TOPLEFT", popup, "TOPLEFT", 1, -1)
     background:SetPoint("BOTTOMRIGHT", popup, "BOTTOMRIGHT", -1, 1)
-    background:SetColorTexture(0.05, 0.04, 0.06, 0.94)
+    background:SetColorTexture(0.05, 0.04, 0.06, 0.95)
     popup.choices = {}
     function popup.Refresh()
         local list = entries()
         for index = #popup.choices + 1, #list do
-            local choice = MakeIconButton(popup, true)
+            local choice = MakeRow(popup)
             choice:SetScript("OnEnter", function(self) ShowTooltip(self, self.title or "", popup) end)
             choice:SetScript("OnLeave", function() GameTooltip:Hide() end)
             choice:SetScript("PostClick", function(self)
                 if onPick then onPick(self) end
                 if self.keepOpen then return end
-                -- The secure wrap below closes the drawer (and the ring);
-                -- the new pick is applied now, or after combat.
+                -- The secure wrap below closes the list (and the ring);
+                -- the new favorite is applied now, or after combat.
                 bar.Refresh()
             end)
-            -- Closes the drawer after a cast, in combat too; also the ring
+            -- Closes the list after a cast, in combat too; also the ring
             -- when "Close after a cast" is on.
             SecureHandlerWrapScript(choice, "OnClick", header, [[ return nil, true ]], [[
                 if down then return end
@@ -264,7 +347,6 @@ local function MakePopup(owner, entries, onPick, currentPick)
             ]])
             popup.choices[index] = choice
         end
-        local size = Size() - 2
         local picked = currentPick and currentPick()
         for index, choice in ipairs(popup.choices) do
             local entry = list[index]
@@ -274,59 +356,46 @@ local function MakePopup(owner, entries, onPick, currentPick)
                 choice.keepOpen = entry.keepOpen
                 choice:SetAttribute("whudkeepopen", entry.keepOpen and true or nil)
                 Apply(choice, entry.action)
-                -- Your current pick wears a gold rim.
+                choice.label:SetText(entry.title)
+                -- Your favorite (the right-click) wears a star and a gold rim.
                 local isPick = picked ~= nil and entry.pick == picked
                 local c = isPick and GOLD or RIM
                 choice.rim:SetVertexColor(c[1], c[2], c[3], 1)
+                choice.star:SetShown(isPick)
+                choice.pickShade:SetShown(isPick)
                 choice:ClearAllPoints()
-                choice:SetSize(size, size)
-                choice:SetPoint("LEFT", popup, "LEFT", DRAWER_PAD + (index - 1) * (size + DRAWER_GAP), 0)
+                choice:SetPoint("TOPLEFT", popup, "TOPLEFT", ROW_PAD, -ROW_PAD - (index - 1) * ROW_H)
                 choice:Show()
             else
                 choice:Hide()
             end
         end
-        popup:SetSize(math.max(1, #list) * (size + DRAWER_GAP) - DRAWER_GAP + 2 * DRAWER_PAD,
-            size + 2 * DRAWER_PAD)
+        popup:SetSize(ROW_W + 2 * ROW_PAD, math.max(1, #list) * ROW_H + 2 * ROW_PAD)
         popup.count = #list
         PlacePopup(popup, owner)
     end
-    -- Opens only on right-click and stays until a pick, another right-click,
-    -- or the ring closing.
+    -- Opens on left-click and stays until a pick, another click on its
+    -- button, Esc or the ring closing.
     popup:Hide()
     popups[#popups + 1] = popup
     header:SetFrameRef("popup" .. #popups, popup)
     SecureHandlerSetFrameRef(owner, "popup", popup)
-    -- Right-click opens or closes this drawer (and closes the others), in
-    -- combat too; the click itself casts nothing.
+    -- Left-click opens or closes this list (and closes the others), in
+    -- combat too; that click casts nothing. Right-click falls through and
+    -- casts your favorite. With nothing to list, left-click casts too.
     SecureHandlerWrapScript(owner, "OnClick", header, [[
-        if button ~= "RightButton" then return end
+        if button ~= "LeftButton" or not self:GetAttribute("whudhasdrawer") then return end
         if not down then
             local popup = self:GetFrameRef("popup")
             for index = 1, 3 do
                 local other = owner:GetFrameRef("popup" .. index)
                 if other and other ~= popup then other:Hide() end
             end
-            if popup:IsShown() then popup:Hide()
-            elseif self:GetAttribute("whudhasdrawer") then popup:Show() end
+            if popup:IsShown() then popup:Hide() else popup:Show() end
         end
         return false
     ]])
-    -- A small gold dot on the rim says "right-click for more".
-    local dotHolder = CreateFrame("Frame", nil, owner)
-    dotHolder:SetAllPoints(owner)
-    dotHolder:SetFrameLevel(owner:GetFrameLevel() + 4)
-    local dotEdge = dotHolder:CreateTexture(nil, "OVERLAY", nil, 6)
-    dotEdge:SetSize(9, 9)
-    dotEdge:SetPoint("CENTER", owner, "TOPRIGHT", -3, -3)
-    dotEdge:SetTexture(MASK)
-    dotEdge:SetVertexColor(0, 0, 0, 1)
-    local dot = dotHolder:CreateTexture(nil, "OVERLAY", nil, 7)
-    dot:SetSize(6, 6)
-    dot:SetPoint("CENTER", dotEdge, "CENTER")
-    dot:SetTexture(MASK)
-    dot:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 1)
-    owner.drawerDot = dotHolder
+    owner.flyoutArrow = MakeArrow(owner)
     owner.popup = popup
     return popup
 end
@@ -603,10 +672,14 @@ local function Build()
         button:SetScript("OnLeave", function() GameTooltip:Hide() end)
         buttons[key] = button
         -- In the ring, a cast closes the ring when "Close after a cast" is
-        -- on (secure, so it works in combat). Right-clicks open drawers.
+        -- on (secure, so it works in combat). A left-click on a flyout
+        -- only opens its list; Summon's right-click opens the queue.
         if key ~= "shards" and key ~= "windows" then
             SecureHandlerWrapScript(button, "OnClick", header, [[ return nil, true ]], [[
-                if down or button == "RightButton" then return end
+                if down then return end
+                if self:GetAttribute("whudhasdrawer") then
+                    if button == "LeftButton" then return end
+                elseif button == "RightButton" then return end
                 local ring = owner:GetFrameRef("ring")
                 if ring and owner:GetAttribute("closeaftercast") then
                     ring:Hide()

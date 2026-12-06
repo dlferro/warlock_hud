@@ -514,7 +514,7 @@ local function Create()
 
     -- Optional close timer (Utility Bar page, 0 = off): out of combat the
     -- ring closes that many seconds after the pointer leaves the orb, the
-    -- ring and its drawers.
+    -- ring and its lists.
     local away, check = 0, 0
     orb:SetScript("OnUpdate", function(self, elapsed)
         check = check + elapsed

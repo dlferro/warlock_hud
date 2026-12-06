@@ -56,6 +56,45 @@ bar.AlwaysOpen = AlwaysOpen
 
 local function Profile() return api and api.GetProfile and api.GetProfile() end
 
+-- Summoning-circle art behind the ring: the outer polygon through the
+-- buttons in shadow purple, and a fel star inside it (a pentagram with five
+-- buttons). Plain lines on a frame under the orb; laid out out of combat.
+local art, artLines = nil, {}
+local function ArtLine(index)
+    local line = artLines[index]
+    if not line then
+        line = art:CreateLine(nil, "BACKGROUND")
+        artLines[index] = line
+    end
+    return line
+end
+local function DrawArt(orb, positions)
+    if not art then return end
+    for _, line in ipairs(artLines) do line:Hide() end
+    local n = #positions
+    if n < 3 or not art.CreateLine then art:Hide(); return end
+    art:SetFrameLevel(math.max(0, orb:GetFrameLevel() - 1))
+    local used = 0
+    local function Draw(a, b, r, g, bl, alpha, thick)
+        used = used + 1
+        local line = ArtLine(used)
+        line:SetColorTexture(r, g, bl, alpha)
+        line:SetThickness(thick)
+        line:SetStartPoint("CENTER", art, a[1], a[2])
+        line:SetEndPoint("CENTER", art, b[1], b[2])
+        line:Show()
+    end
+    for i = 1, n do
+        Draw(positions[i], positions[i % n + 1], 0.58, 0.42, 0.86, 0.45, 2)
+    end
+    if n >= 5 then
+        for i = 1, n do
+            Draw(positions[i], positions[(i + 1) % n + 1], 0.52, 0.94, 0.34, 0.35, 1.5)
+        end
+    end
+    art:Show()
+end
+
 -- Button size from the Utility Bar page (16-64 px, default 32).
 local function Size()
     local p = Profile()
@@ -573,14 +612,17 @@ function bar.Refresh()
         local span = 2 * radius + size + 4
         anchor:SetSize(span, span)
         anchor:SetPoint("CENTER", orb, "CENTER", 0, 0)
+        local positions = {}
         for index, button in ipairs(list) do
             local angle = math.pi / 2 - (index - 1) * 2 * math.pi / math.max(1, #list)
             local dx, dy = math.cos(angle) * radius, math.sin(angle) * radius
+            positions[index] = { dx, dy }
             button:SetSize(size, size)
             button:ClearAllPoints()
             button:SetPoint("CENTER", anchor, "CENTER", dx, dy)
             button.outward = dx >= -0.5 and "RIGHT" or "LEFT"
         end
+        DrawArt(orb, positions)
         -- Pinned row: under the orb (above it near the screen bottom), with
         -- a thin divider line.
         local _, orbY = orb:GetCenter()
@@ -607,6 +649,7 @@ function bar.Refresh()
     else
         pinned:Hide()
         pinned.count = 0
+        if art then art:Hide() end
         PlaceAnchor()
         for index, button in ipairs(list) do
             button.outward = nil
@@ -656,6 +699,10 @@ local function Build()
     pinned = CreateFrame("Frame", "WarlockHudUtilityPinnedFrame", UIParent, "SecureHandlerBaseTemplate")
     pinned:SetFrameStrata("MEDIUM")
     pinned:Hide()
+    art = CreateFrame("Frame", nil, anchor)
+    art:SetFrameStrata("MEDIUM")
+    art:SetAllPoints(anchor)
+    art:Hide()
     pinned.line = pinned:CreateTexture(nil, "BACKGROUND")
     pinned.line:SetColorTexture(0.58, 0.51, 0.79, 0.7)
     pinned.count = 0

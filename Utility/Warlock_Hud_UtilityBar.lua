@@ -292,112 +292,6 @@ local function StoneEntries()
     return list
 end
 
----------------------------------------------------------------------------
--- Water, food, bandages and potions: the best one in your bags. Items are
--- sorted by what they do (their use spell is Drink, Food, First Aid,
--- Restore Mana or Healing Potion), then by
--- item level, the best you can use first. Secure buttons can only change
--- out of combat, so the pick is refreshed on every bag change outside it;
--- in combat a button keeps the item it had.
----------------------------------------------------------------------------
-local CONSUMABLE_KINDS = { water = "Drink", food = "Food", bandage = "First Aid",
-    manapot = "Restore Mana", healthpot = "Healing Potion" }
-local consumablePick = {}
-
-local function ItemKinds(itemID)
-    local getSpell = (C_Item and C_Item.GetItemSpell) or GetItemSpell
-    if not getSpell then return nil end
-    local ok, spellName = pcall(getSpell, itemID)
-    if not ok or type(spellName) ~= "string" then return nil end
-    -- "Food & Drink" style items count as both.
-    local kinds = {}
-    for kind, word in pairs(CONSUMABLE_KINDS) do
-        if spellName == word or spellName:find(word, 1, true) then kinds[kind] = true end
-    end
-    if spellName == "Refreshment" then kinds.water, kinds.food = true, true end
-    return next(kinds) and kinds or nil
-end
-
-local function ItemRank(itemID)
-    local getInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
-    if not getInfo then return 0, 0 end
-    local ok, name, _, _, itemLevel, minLevel = pcall(getInfo, itemID)
-    if not ok then return 0, 0 end
-    return tonumber(itemLevel) or 0, tonumber(minLevel) or 0, name
-end
-
-local function ScanConsumables()
-    local best = {}
-    if not C_Container or not C_Container.GetContainerNumSlots then return best end
-    local playerLevel = UnitLevel("player") or 0
-    local seen = {}
-    for bag = 0, (NUM_BAG_SLOTS or 4) do
-        for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
-            local itemID = C_Container.GetContainerItemID(bag, slot)
-            if itemID and not seen[itemID] then
-                seen[itemID] = true
-                local kinds = ItemKinds(itemID)
-                if kinds then
-                    local itemLevel, minLevel, name = ItemRank(itemID)
-                    if minLevel <= playerLevel then
-                        for kind in pairs(kinds) do
-                            local current = best[kind]
-                            if not current or itemLevel > current.level
-                                or (itemLevel == current.level and minLevel > current.minLevel) then
-                                best[kind] = { itemID = itemID, level = itemLevel,
-                                    minLevel = minLevel, name = name }
-                            end
-                        end
-                    end
-                end
-            end
-        end
-    end
-    return best
-end
-
-local function ConsumableAction(kind)
-    local pick = consumablePick[kind]
-    if not pick then return nil end
-    local name = pick.name or ("item " .. pick.itemID)
-    return { type = "item", item = "item:" .. pick.itemID, itemID = pick.itemID,
-        label = "Use " .. name .. (kind == "bandage" and " on yourself" or "") }
-end
-
-local function ItemCount(itemID)
-    if not itemID then return 0 end
-    local getCount = (C_Item and C_Item.GetItemCount) or GetItemCount
-    local ok, count = pcall(getCount, itemID)
-    return ok and tonumber(count) or 0
-end
-
-local function UpdateConsumableCounts()
-    for kind in pairs(CONSUMABLE_KINDS) do
-        local button = buttons[kind]
-        if button and button.count then
-            local action = button.action
-            local count = action and ItemCount(action.itemID) or 0
-            button.count:SetText(count > 0 and count or "")
-            button.icon:SetDesaturated(count == 0)
-        end
-    end
-end
-
-local function UpdateItemCooldown(button)
-    local action = button and button.action
-    if not (action and action.itemID and button.cooldown) then return end
-    local getCooldown = (C_Container and C_Container.GetItemCooldown) or GetItemCooldown
-    if not getCooldown then return end
-    local ok, start, duration, enable = pcall(getCooldown, action.itemID)
-    if ok and type(start) == "number" and type(duration) == "number"
-        and not (issecretvalue and (issecretvalue(start) or issecretvalue(duration)))
-        and duration > 0 and enable ~= 0 then
-        button.cooldown:SetCooldown(start, duration)
-    else
-        button.cooldown:Clear()
-    end
-end
-
 local function UpdateShardCount()
     local button = buttons.shards
     if not button then return end
@@ -439,7 +333,6 @@ end
 function bar.Refresh()
     if not anchor then return end
     UpdateShardCount()
-    UpdateConsumableCounts()
     UpdateArrows(InCombatLockdown())
     if InCombatLockdown() then
         pendingRefresh = true
@@ -453,7 +346,7 @@ function bar.Refresh()
     if not shown then return end
     -- Saved order; a tile's checkmark on the Utility Bar page hides it.
     local visible = 0
-    for _, orderKey in ipairs(p.utilityBarOrder or { "ubshards", "ubdemon", "ubbuffs", "ubstones", "ubsacrifice", "ubsummon", "ubwater", "ubfood", "ubbandage", "ubmanapot", "ubhealthpot" }) do
+    for _, orderKey in ipairs(p.utilityBarOrder or { "ubshards", "ubdemon", "ubbuffs", "ubstones", "ubsacrifice", "ubsummon" }) do
         local button = buttons[orderKey:sub(3)]
         if button then
             -- Demonic Sacrifice shows only when talented.
@@ -477,12 +370,6 @@ function bar.Refresh()
     local summon = SpellAction({ "Ritual of Summoning" })
     if summon then summon.label = "Cast Ritual of Summoning on your target" end
     Apply(buttons.summon, summon)
-    consumablePick = ScanConsumables()
-    for kind in pairs(CONSUMABLE_KINDS) do
-        Apply(buttons[kind], ConsumableAction(kind))
-        UpdateItemCooldown(buttons[kind])
-    end
-    UpdateConsumableCounts()
     for _, key in ipairs({ "demon", "buffs", "stones" }) do
         local popup = buttons[key].popup
         if popup and popup:IsShown() then popup.Refresh() end
@@ -515,8 +402,7 @@ local function Build()
     anchor:SetClampedToScreen(true)
     PlaceAnchor()
 
-    local order = { "shards", "demon", "buffs", "stones", "sacrifice", "summon",
-        "water", "food", "bandage", "manapot", "healthpot" }
+    local order = { "shards", "demon", "buffs", "stones", "sacrifice", "summon" }
     local fallbacks = {
         shards = C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(SHARD_ID),
         demon = C_Spell.GetSpellTexture(688),
@@ -524,16 +410,10 @@ local function Build()
         stones = C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(5512),
         sacrifice = C_Spell.GetSpellTexture(18788),
         summon = C_Spell.GetSpellTexture(698),
-        water = C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(8079),
-        food = C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(8952),
-        bandage = C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(14530),
-        manapot = C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(13444),
-        healthpot = C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(13446),
     }
     local titles = { shards = "Soul Shards", demon = "Summon demon",
         buffs = "Warlock buffs", stones = "Stones", sacrifice = "Demonic Sacrifice",
-        summon = "Ritual of Summoning", water = "Water", food = "Food",
-        bandage = "Bandage", manapot = "Mana potion", healthpot = "Health potion" }
+        summon = "Ritual of Summoning" }
     for index, key in ipairs(order) do
         local button = MakeIconButton(anchor, key ~= "shards", fallbacks[key])
         button:SetPoint("LEFT", anchor, "LEFT", (index - 1) * (Size() + SPACING), 0)
@@ -569,14 +449,6 @@ local function Build()
     end)
     MakePopup(buttons.buffs, BuffEntries)
     MakePopup(buttons.stones, StoneEntries)
-
-    -- Water, food and bandage: item count in the corner; bandages go on you.
-    for kind in pairs(CONSUMABLE_KINDS) do
-        local button = buttons[kind]
-        button.count = button:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
-        button.count:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -2, 2)
-        if kind == "bandage" then button:SetAttribute("unit", "player") end
-    end
 
     -- Summon: left-click casts Ritual of Summoning on your target; right-click
     -- opens the summon queue (an unknown secure type does nothing itself).
@@ -634,8 +506,7 @@ bar.Build = Build
 local events = CreateFrame("Frame")
 for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED",
     "BAG_UPDATE_DELAYED", "SPELLS_CHANGED", "UNIT_PET", "GROUP_ROSTER_UPDATE",
-    "SPELL_UPDATE_COOLDOWN", "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_TALENT_UPDATE",
-    "BAG_UPDATE_COOLDOWN", "GET_ITEM_INFO_RECEIVED", "PLAYER_LEVEL_UP" }) do
+    "SPELL_UPDATE_COOLDOWN", "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_TALENT_UPDATE" }) do
     events:RegisterEvent(event)
 end
 events:SetScript("OnEvent", function(_, event)
@@ -645,10 +516,6 @@ events:SetScript("OnEvent", function(_, event)
     end
     if event == "PLAYER_REGEN_DISABLED" then
         UpdateArrows(true)
-        return
-    end
-    if event == "BAG_UPDATE_COOLDOWN" then
-        for kind in pairs(CONSUMABLE_KINDS) do UpdateItemCooldown(buttons[kind]) end
         return
     end
     if event == "SPELL_UPDATE_COOLDOWN" then

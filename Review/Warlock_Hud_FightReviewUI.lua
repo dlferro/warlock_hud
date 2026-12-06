@@ -82,6 +82,14 @@ local function Rect(x, y, w, h, r, g, b, a, layer)
     return box
 end
 
+-- "Hogger · Dec 06 03:58 · B" for the fight picker.
+local function FightLabel(fight, withGrade)
+    local bits = { fight.title or "Fight" }
+    if date and type(fight.at) == "number" and fight.at > 0 then bits[#bits + 1] = date("%b %d %H:%M", fight.at) end
+    if withGrade and fight.grade then bits[#bits + 1] = fight.grade end
+    return table.concat(bits, " · ")
+end
+
 local function Render()
     if not window then return end
     ResetPools()
@@ -89,20 +97,9 @@ local function Render()
     local report = list[index]
     local p = Profile()
     local showGrade = p == nil or p.reviewShowGrade ~= false
-    window.nav:SetText(#list > 0 and ("Fight " .. index .. " of " .. #list) or "")
-    -- The list of saved fights: hover the counter for who and when.
-    window.navHover:SetScript("OnEnter", function(self)
-        if #list == 0 then return end
-        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-        GameTooltip:SetText("Saved fights")
-        for i, fight in ipairs(list) do
-            local when = date and type(fight.at) == "number" and fight.at > 0 and date("%b %d, %H:%M", fight.at) or ""
-            local c = i == index and GOLD or { 1, 1, 1 }
-            GameTooltip:AddDoubleLine(i .. ". " .. (fight.title or "Fight") .. "  " .. review.Clock(fight.duration or 0),
-                when, c[1], c[2], c[3], 0.62, 0.6, 0.56)
-        end
-        GameTooltip:Show()
-    end)
+    window.picker.label:SetText(report and FightLabel(report, showGrade) or "No fights yet")
+    window.picker:SetEnabled(#list > 0)
+    window.pickList:Hide()
     window.prev:SetEnabled(index < #list)
     window.next:SetEnabled(index > 1)
     window.copy:SetEnabled(report ~= nil)
@@ -356,16 +353,88 @@ local function Build()
         index = math.max(1, index - 1); Render()
     end)
     window.next:SetPoint("TOPRIGHT", window, "TOPRIGHT", -30, -3)
-    window.nav = window:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    window.nav:SetPoint("RIGHT", window.next, "LEFT", -6, 0)
-    window.navHover = CreateFrame("Frame", nil, window)
-    window.navHover:SetAllPoints(window.nav)
-    window.navHover:EnableMouse(true)
-    window.navHover:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    -- Fight picker: the shown fight (enemy, date, grade); click for the
+    -- list of saved fights, newest first. The arrows step older / newer.
+    local picker = SmallButton(window, "", 250, nil)
+    picker.text:Hide()
+    picker.label = picker:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    picker.label:SetPoint("LEFT", picker, "LEFT", 8, 0)
+    picker.label:SetPoint("RIGHT", picker, "RIGHT", -18, 0)
+    picker.label:SetJustifyH("LEFT")
+    picker.label:SetWordWrap(false)
+    local caret = picker:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    caret:SetPoint("RIGHT", picker, "RIGHT", -6, 0)
+    caret:SetText("v")
+    picker:SetPoint("RIGHT", window.next, "LEFT", -4, 0)
+    window.picker = picker
+    local pickList = CreateFrame("Frame", nil, window)
+    pickList:SetFrameStrata("FULLSCREEN_DIALOG")
+    pickList:SetPoint("TOPLEFT", picker, "BOTTOMLEFT", 0, -2)
+    pickList:SetWidth(250)
+    pickList:EnableMouse(true)
+    pickList:Hide()
+    local listBack = pickList:CreateTexture(nil, "BACKGROUND")
+    listBack:SetAllPoints()
+    listBack:SetColorTexture(0.06, 0.05, 0.08, 0.98)
+    local listEdge = pickList:CreateTexture(nil, "BORDER")
+    listEdge:SetPoint("TOPLEFT", -1, 1)
+    listEdge:SetPoint("BOTTOMRIGHT", 1, -1)
+    listEdge:SetColorTexture(FEL[1], FEL[2], FEL[3], 0.6)
+    listBack:SetDrawLayer("ARTWORK", -8)
+    pickList.rows = {}
+    window.pickList = pickList
+    picker:SetScript("OnClick", function()
+        if pickList:IsShown() then pickList:Hide(); return end
+        local list = review.History()
+        local p = Profile()
+        local showGrade = p == nil or p.reviewShowGrade ~= false
+        for _, row in ipairs(pickList.rows) do row:Hide() end
+        for i, fight in ipairs(list) do
+            local row = pickList.rows[i]
+            if not row then
+                row = CreateFrame("Button", nil, pickList)
+                row:SetSize(246, 20)
+                row:SetPoint("TOPLEFT", pickList, "TOPLEFT", 2, -2 - (i - 1) * 20)
+                local hover = row:CreateTexture(nil, "HIGHLIGHT")
+                hover:SetAllPoints()
+                hover:SetColorTexture(FEL[1], FEL[2], FEL[3], 0.25)
+                row.text = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                row.text:SetPoint("LEFT", row, "LEFT", 6, 0)
+                row.text:SetPoint("RIGHT", row, "RIGHT", -6, 0)
+                row.text:SetJustifyH("LEFT")
+                row.text:SetWordWrap(false)
+                pickList.rows[i] = row
+            end
+            row.text:SetText(FightLabel(fight, showGrade) .. "  |cff9e9a8f" .. review.Clock(fight.duration or 0) .. "|r")
+            local c = i == index and GOLD or { 1, 1, 1 }
+            row.text:SetTextColor(c[1], c[2], c[3])
+            row:SetScript("OnClick", function()
+                index = i
+                pickList:Hide()
+                Render()
+            end)
+            row:Show()
+        end
+        pickList:SetHeight(4 + #list * 20)
+        pickList:Show()
+    end)
+    -- A click anywhere else closes the list.
+    pickList:RegisterEvent("GLOBAL_MOUSE_DOWN")
+    pickList:SetScript("OnEvent", function(self)
+        if self:IsShown() and not self:IsMouseOver() and not picker:IsMouseOver() then self:Hide() end
+    end)
     window.prev = SmallButton(window, "<", 22, function()
         index = math.min(#review.History(), index + 1); Render()
     end)
-    window.prev:SetPoint("RIGHT", window.nav, "LEFT", -6, 0)
+    window.prev:SetPoint("RIGHT", picker, "LEFT", -4, 0)
+    window.prev:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM"); GameTooltip:SetText("Older fight"); GameTooltip:Show()
+    end)
+    window.prev:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    window.next:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM"); GameTooltip:SetText("Newer fight"); GameTooltip:Show()
+    end)
+    window.next:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     -- Grade badge.
     local grade = CreateFrame("Frame", nil, window.body)

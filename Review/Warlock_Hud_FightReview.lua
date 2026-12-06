@@ -103,7 +103,8 @@ local function NoteTarget()
     current.targetKey = key
     if key then
         current.lastSeen[key] = nil
-        if not current.names[key] then
+        -- Only enemies name the fight (not a friend you targeted).
+        if not current.names[key] and Read(UnitCanAttack, "player", "target") == true then
             current.names[key] = Read(UnitName, "target")
         end
         local level = Read(UnitLevel, "target")
@@ -228,6 +229,28 @@ local function Analyze(fight, finishedAt)
         end
         if best then report.title = fight.names[best] end
     end
+    -- Who you fought: every enemy you targeted or put a DoT on, same names
+    -- counted together, the one that names the fight first.
+    local seen, enemies = {}, {}
+    for _, name in pairs(fight.names) do
+        if type(name) == "string" and name ~= "" then
+            if not seen[name] then
+                seen[name] = { name = name, count = 0 }
+                enemies[#enemies + 1] = seen[name]
+            end
+            seen[name].count = seen[name].count + 1
+        end
+    end
+    if fight.bossName and not seen[fight.bossName] then
+        seen[fight.bossName] = { name = fight.bossName, count = 1 }
+        enemies[#enemies + 1] = seen[fight.bossName]
+    end
+    table.sort(enemies, function(a, b)
+        if (a.name == report.title) ~= (b.name == report.title) then return a.name == report.title end
+        if a.count ~= b.count then return a.count > b.count end
+        return a.name < b.name
+    end)
+    report.enemies = enemies
     for _, at in ipairs(fight.oom) do report.oom[#report.oom + 1] = at - fight.start end
 
     -- Idle: time in the fight not covered by a cast, channel, GCD or wand.
@@ -381,6 +404,9 @@ function review.Summary(report)
     if not report then return "" end
     local p = Profile()
     local parts = { report.title .. " " .. Clock(report.duration) }
+    if date and type(report.at) == "number" and report.at > 0 then
+        parts[#parts + 1] = date("%b %d %H:%M", report.at)
+    end
     if p == nil or p.reviewShowGrade ~= false then parts[#parts + 1] = "grade " .. report.grade end
     if report.dotUptime then parts[#parts + 1] = "DoT uptime " .. math.floor(report.dotUptime * 100 + 0.5) .. "% (est.)" end
     parts[#parts + 1] = "idle " .. math.floor(report.idlePct * 100 + 0.5) .. "%"

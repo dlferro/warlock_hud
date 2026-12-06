@@ -4,6 +4,7 @@
 -- settings page, or by itself after a fight when that setting is on.
 local review = WarlockHudFightReview
 local WIDTH = 560
+local HEIGHT = 520
 local PAD = 14
 local GOLD = { 1, 0.82, 0.2 }
 local FEL = { 0.58, 0.51, 0.79 }
@@ -89,6 +90,19 @@ local function Render()
     local p = Profile()
     local showGrade = p == nil or p.reviewShowGrade ~= false
     window.nav:SetText(#list > 0 and ("Fight " .. index .. " of " .. #list) or "")
+    -- The list of saved fights: hover the counter for who and when.
+    window.navHover:SetScript("OnEnter", function(self)
+        if #list == 0 then return end
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:SetText("Saved fights")
+        for i, fight in ipairs(list) do
+            local when = date and type(fight.at) == "number" and fight.at > 0 and date("%b %d, %H:%M", fight.at) or ""
+            local c = i == index and GOLD or { 1, 1, 1 }
+            GameTooltip:AddDoubleLine(i .. ". " .. (fight.title or "Fight") .. "  " .. review.Clock(fight.duration or 0),
+                when, c[1], c[2], c[3], 0.62, 0.6, 0.56)
+        end
+        GameTooltip:Show()
+    end)
     window.prev:SetEnabled(index < #list)
     window.next:SetEnabled(index > 1)
     window.copy:SetEnabled(report ~= nil)
@@ -100,7 +114,8 @@ local function Render()
         text:SetText("No fights recorded yet. Fights longer than " .. (p and p.reviewMinSeconds or 20)
             .. " seconds are kept here (the last 10). Fight something, then open this again.")
         window.grade:Hide()
-        window:SetHeight(140)
+        window.body:SetHeight(120)
+        window.scroll:SetVerticalScroll(0)
         return
     end
 
@@ -124,6 +139,10 @@ local function Render()
     detail:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
     detail:SetWidth(WIDTH - textX - PAD - 70)
     local bits = {}
+    -- When it happened (date and time on this computer's clock).
+    if date and type(report.at) == "number" and report.at > 0 then
+        bits[#bits + 1] = date("%b %d, %H:%M", report.at)
+    end
     if report.zone and report.zone ~= "" then bits[#bits + 1] = report.zone end
     if report.spec then bits[#bits + 1] = report.spec end
     bits[#bits + 1] = report.casts .. " casts"
@@ -131,6 +150,22 @@ local function Render()
     if showGrade then bits[#bits + 1] = "score " .. report.score end
     detail:SetText(table.concat(bits, " · "))
     detail:SetTextColor(0.62, 0.6, 0.56)
+    -- Who you fought (older reports have no list).
+    local enemies = report.enemies or {}
+    if #enemies > 0 then
+        local names = {}
+        for i = 1, math.min(5, #enemies) do
+            local enemy = enemies[i]
+            names[i] = enemy.name .. (enemy.count > 1 and (" x" .. enemy.count) or "")
+        end
+        if #enemies > 5 then names[#names + 1] = "+" .. (#enemies - 5) .. " more" end
+        local against = Text("GameFontHighlightSmall")
+        against:SetPoint("TOPLEFT", detail, "BOTTOMLEFT", 0, -3)
+        against:SetWidth(WIDTH - textX - PAD - 70)
+        against:SetText("|cff9482c9Fought:|r " .. table.concat(names, ", "))
+        against:SetTextColor(0.85, 0.83, 0.78)
+        y = y - math.max(0, against:GetStringHeight() - 4)
+    end
     -- Trend: this fight's score next to earlier fights with the same name.
     local scores = {}
     for i = #list, 1, -1 do
@@ -257,7 +292,9 @@ local function Render()
     note:SetText("Built from your own casts: Forever doesn't let addons read the combat log, so "
         .. "uptime and clips are estimates from base durations.")
     y = y - note:GetStringHeight() - 8
-    window:SetHeight(-y + 30 + 34)
+    -- Fixed window: the content scrolls.
+    window.body:SetHeight(-y)
+    window.scroll:SetVerticalScroll(0)
 end
 
 local function ShowCopy()
@@ -292,7 +329,7 @@ end
 
 local function Build()
     window = CreateFrame("Frame", "WarlockHudFightReviewFrame", UIParent)
-    window:SetSize(WIDTH, 400)
+    window:SetSize(WIDTH + 26, HEIGHT)
     window:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
     window:SetFrameStrata("DIALOG")
     window:SetClampedToScreen(true)
@@ -305,9 +342,15 @@ local function Build()
     WarlockHudWindowChrome.Apply(window, "Warlock HUD · Fight Review", function() window:Hide() end, 0.96)
     if UISpecialFrames then table.insert(UISpecialFrames, "WarlockHudFightReviewFrame") end
 
-    window.body = CreateFrame("Frame", nil, window)
-    window.body:SetPoint("TOPLEFT", window, "TOPLEFT", 0, -30)
-    window.body:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", 0, 34)
+    -- The window keeps its size; the report scrolls inside it (mouse wheel
+    -- or the scroll bar).
+    local scroll = CreateFrame("ScrollFrame", nil, window, "UIPanelScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT", window, "TOPLEFT", 0, -30)
+    scroll:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", -24, 34)
+    window.scroll = scroll
+    window.body = CreateFrame("Frame", nil, scroll)
+    window.body:SetSize(WIDTH, 100)
+    scroll:SetScrollChild(window.body)
 
     window.next = SmallButton(window, ">", 22, function()
         index = math.max(1, index - 1); Render()
@@ -315,6 +358,10 @@ local function Build()
     window.next:SetPoint("TOPRIGHT", window, "TOPRIGHT", -30, -3)
     window.nav = window:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     window.nav:SetPoint("RIGHT", window.next, "LEFT", -6, 0)
+    window.navHover = CreateFrame("Frame", nil, window)
+    window.navHover:SetAllPoints(window.nav)
+    window.navHover:EnableMouse(true)
+    window.navHover:SetScript("OnLeave", function() GameTooltip:Hide() end)
     window.prev = SmallButton(window, "<", 22, function()
         index = math.min(#review.History(), index + 1); Render()
     end)

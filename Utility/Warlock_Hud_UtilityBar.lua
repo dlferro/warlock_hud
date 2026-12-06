@@ -423,6 +423,7 @@ local function MakePopup(owner, entries, onPick, currentPick)
     -- Opens on right-click and stays until a pick, another click on its
     -- button, Esc or the ring closing.
     popup:Hide()
+    popup.owner = owner
     popups[#popups + 1] = popup
     header:SetFrameRef("popup" .. #popups, popup)
     SecureHandlerSetFrameRef(owner, "popup", popup)
@@ -445,6 +446,21 @@ local function MakePopup(owner, entries, onPick, currentPick)
     owner.popup = popup
     return popup
 end
+
+-- A click anywhere else closes an open list. The lists are protected, so
+-- this works out of combat only; in combat a list closes when you pick a
+-- name or right-click its button again.
+local outside = CreateFrame("Frame")
+outside:RegisterEvent("GLOBAL_MOUSE_DOWN")
+outside:SetScript("OnEvent", function()
+    if InCombatLockdown() then return end
+    for _, popup in ipairs(popups) do
+        if popup:IsShown() and not popup:IsMouseOver()
+            and not (popup.owner and popup.owner:IsMouseOver()) then
+            popup:Hide()
+        end
+    end
+end)
 
 local function DemonEntries()
     local list = {}

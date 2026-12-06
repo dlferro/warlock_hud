@@ -169,6 +169,13 @@ local function BuildMenu()
         if self.away > 1.2 then self:Hide() end
     end)
     menu:SetScript("OnShow", function(self) self.away = 0 end)
+    -- A click anywhere else closes it (a plain frame, so in combat too).
+    menu:RegisterEvent("GLOBAL_MOUSE_DOWN")
+    menu:SetScript("OnEvent", function(self)
+        if self:IsShown() and not self:IsMouseOver() and not (orb and orb:IsMouseOver()) then
+            self:Hide()
+        end
+    end)
     if UISpecialFrames then table.insert(UISpecialFrames, "WarlockHudLauncherMenu") end
 end
 

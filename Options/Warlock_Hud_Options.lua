@@ -13,7 +13,7 @@ local LABELS = {
     immolate = "Immolate", siphonlife = "Siphon Life", demonicbrand = "Demonic Brand",
     healthstone = "Healthstone", soulstone = "Soulstone", fear = "Fear",
     ubshards = "Soul Shards", ubdemon = "Summon demon", ubbuffs = "Warlock buffs",
-    ubstones = "Stones", ubsacrifice = "Demonic Sacrifice", ubsummon = "Ritual of Summoning",
+    ubstones = "Stones", ubsacrifice = "Demonic Sacrifice", ubsummon = "Ritual of Summoning", ubwindows = "Windows",
     banish = "Banish",
     conflagrate = "Conflagrate",
     deathcoil = "Death Coil", shadowward = "Shadow Ward",
@@ -51,7 +51,7 @@ local TILE_LABELS = { motw = "Wild", breath = "Breath",
     phalanx = "Phalanx", whale = "Whale",
     demonicbrand = "Brand", demon = "Missing Demon",
     ubshards = "Shards", ubdemon = "Demon", ubbuffs = "Buffs", ubstones = "Stones",
-    ubsacrifice = "Sacrifice", ubsummon = "Summon" }
+    ubsacrifice = "Sacrifice", ubsummon = "Summon", ubwindows = "Windows" }
 
 local ICON_HELP = {
     corruption = "Target DoT. Shows its active aura countdown.",
@@ -370,6 +370,7 @@ local function IconForKey(key)
             end
         end
     end
+    if key == "ubwindows" then return "Interface\\Icons\\INV_Misc_Book_09" end
     if key == "wizardoil" then
         return C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(5522)
             or "Interface\\Icons\\INV_Stone_04"
@@ -1288,8 +1289,8 @@ Check(utilityPanel, 20, -75, "Show the utility bar",
         if WarlockHudUtilityBar then WarlockHudUtilityBar.Refresh() end
     end, "Its Shards button replaces the standalone Soul Shards icon.")
 OrderSection(utilityPanel, "Buttons", "utilityBarOrder",
-    { "ubshards", "ubdemon", "ubbuffs", "ubstones", "ubsacrifice", "ubsummon" }, -120, 5, function()
-        Profile().utilityBarOrder = { "ubshards", "ubdemon", "ubbuffs", "ubstones", "ubsacrifice", "ubsummon" }
+    { "ubshards", "ubdemon", "ubbuffs", "ubstones", "ubsacrifice", "ubsummon", "ubwindows" }, -120, 5, function()
+        Profile().utilityBarOrder = { "ubshards", "ubdemon", "ubbuffs", "ubstones", "ubsacrifice", "ubsummon", "ubwindows" }
         for _, key in ipairs(Profile().utilityBarOrder) do Profile().enabled[key] = nil end
         MarkChanged(false)
     end, 162, 68, true, true, 80, 76)
@@ -1301,10 +1302,12 @@ Text(utilityPanel, "Demon: click summons your last pick. Buffs: click casts your
     20, -278, "GameFontHighlightSmall")
 Text(utilityPanel, "Stones: click uses or creates a Healthstone; hover for Soulstone and weapon stone.",
     20, -296, "GameFontHighlightSmall")
-Text(utilityPanel, "Icon size", 20, -330, "GameFontNormal")
-SizeSlider(utilityPanel, "Utility button size", "utilityBarSize", 16, 64, 20, -355)
+Text(utilityPanel, "Windows: click opens the summon queue; right-click shows or hides the Multi-Target DoTs window.",
+    20, -314, "GameFontHighlightSmall")
+Text(utilityPanel, "Icon size", 20, -342, "GameFontNormal")
+SizeSlider(utilityPanel, "Utility button size", "utilityBarSize", 16, 64, 20, -367)
 do
-    local demons = WarlockHudUI.Builder(utilityPanel, -385)
+    local demons = WarlockHudUI.Builder(utilityPanel, -397)
     demons:Section("Demons")
     demons:Row({ type = "dropdown", text = "Sayaad", key = "sayaadPick", default = "Succubus",
         tooltip = "Succubus and Incubus have separate summon spells and abilities. When you know both, every demon summon (Utility Bar, missing-demon icon, Demonic Sacrifice steps) uses this one.",

@@ -371,6 +371,11 @@ end
 
 local function RestoreCastColor()
     local color = cast.color or { 0.64, 0.64, 0.68 }
+    local profile = Profile()
+    if cast.channel and profile and profile.castBarChannelColor then
+        local r, g, b = bars.ParseColor(profile.castBarChannelColor, bars.DefaultCastColor)
+        color = { r, g, b }
+    end
     cast.bar:SetStatusBarColor(color[1], color[2], color[3], 1)
 end
 

@@ -348,7 +348,8 @@ function WarlockHudProfile.CreateNormalizer(keys)
         end
         p.castBarTicks = p.castBarTicks ~= false
         p.castBarLastTick = p.castBarLastTick ~= false
-        for _, key in ipairs({ "manaBarColor", "castBarColor", "castBarTickColor" }) do
+        for _, key in ipairs({ "manaBarColor", "castBarColor", "castBarTickColor",
+            "castBarChannelColor" }) do
             if type(p[key]) ~= "string" or not p[key]:match("^%x%x%x%x%x%x$") then
                 p[key] = nil
             end
@@ -478,7 +479,7 @@ function WarlockHudProfile.CreateNormalizer(keys)
         p.missingBarOrder = NormalizeOrder(p.missingBarOrder, barDefaults)
         -- Utility bar button order.
         p.utilityBarOrder = NormalizeOrder(p.utilityBarOrder,
-            { "ubshards", "ubdemon", "ubbuffs", "ubstones", "ubsacrifice", "ubsummon" })
+            { "ubshards", "ubdemon", "ubbuffs", "ubstones", "ubsacrifice", "ubsummon", "ubwindows" })
         -- Where each combined-bar item may show: "group" (party or raid) or
         -- "raid". Missing or unknown values mean always.
         if type(p.missingBarScope) ~= "table" then p.missingBarScope = {} end

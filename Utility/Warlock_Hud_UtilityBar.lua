@@ -346,7 +346,7 @@ function bar.Refresh()
     if not shown then return end
     -- Saved order; a tile's checkmark on the Utility Bar page hides it.
     local visible = 0
-    for _, orderKey in ipairs(p.utilityBarOrder or { "ubshards", "ubdemon", "ubbuffs", "ubstones", "ubsacrifice", "ubsummon" }) do
+    for _, orderKey in ipairs(p.utilityBarOrder or { "ubshards", "ubdemon", "ubbuffs", "ubstones", "ubsacrifice", "ubsummon", "ubwindows" }) do
         local button = buttons[orderKey:sub(3)]
         if button then
             -- Demonic Sacrifice shows only when talented.
@@ -402,7 +402,7 @@ local function Build()
     anchor:SetClampedToScreen(true)
     PlaceAnchor()
 
-    local order = { "shards", "demon", "buffs", "stones", "sacrifice", "summon" }
+    local order = { "shards", "demon", "buffs", "stones", "sacrifice", "summon", "windows" }
     local fallbacks = {
         shards = C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(SHARD_ID),
         demon = C_Spell.GetSpellTexture(688),
@@ -410,12 +410,13 @@ local function Build()
         stones = C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(5512),
         sacrifice = C_Spell.GetSpellTexture(18788),
         summon = C_Spell.GetSpellTexture(698),
+        windows = "Interface\\Icons\\INV_Misc_Book_09",
     }
     local titles = { shards = "Soul Shards", demon = "Summon demon",
         buffs = "Warlock buffs", stones = "Stones", sacrifice = "Demonic Sacrifice",
-        summon = "Ritual of Summoning" }
+        summon = "Ritual of Summoning", windows = "Windows" }
     for index, key in ipairs(order) do
-        local button = MakeIconButton(anchor, key ~= "shards", fallbacks[key])
+        local button = MakeIconButton(anchor, key ~= "shards" and key ~= "windows", fallbacks[key])
         button:SetPoint("LEFT", anchor, "LEFT", (index - 1) * (Size() + SPACING), 0)
         button:SetScript("OnEnter", function(self) ShowTooltip(self, titles[key]) end)
         button:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -449,6 +450,30 @@ local function Build()
     end)
     MakePopup(buttons.buffs, BuffEntries)
     MakePopup(buttons.stones, StoneEntries)
+
+    -- Windows: left-click opens the summon queue, right-click shows or hides
+    -- the Multi-Target DoTs window (out of combat: it has secure rows).
+    local windows = buttons.windows
+    windows:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    windows:SetScript("OnClick", function(_, mouseButton)
+        if mouseButton == "RightButton" then
+            if InCombatLockdown() then
+                print("|cffff7a7aWarlock HUD:|r The Multi-Target window can be shown or hidden after combat.")
+            elseif WarlockHudMultiTarget and WarlockHudMultiTarget.Toggle then
+                WarlockHudMultiTarget.Toggle()
+            end
+        elseif WarlockHudOpenSummonQueue then
+            WarlockHudOpenSummonQueue()
+        end
+    end)
+    windows:SetScript("OnEnter", function(self)
+        PlaceTooltip(self, anchor or self)
+        GameTooltip:SetText("Windows")
+        GameTooltip:AddLine("Click: open the summon queue.", 0.4, 1, 0.4, true)
+        GameTooltip:AddLine("Right-click: show or hide the Multi-Target DoTs window (out of combat).",
+            0.4, 1, 0.4, true)
+        GameTooltip:Show()
+    end)
 
     -- Summon: left-click casts Ritual of Summoning on your target; right-click
     -- opens the summon queue (an unknown secure type does nothing itself).

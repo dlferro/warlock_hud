@@ -112,6 +112,11 @@ function WarlockHudOptionsBlock.Build(context)
           } } },
         Cast({ type = "slider", text = "Height", key = "castBarHeight", default = 21, min = 10, max = 40 }))
     b:Row(
+        Cast({ type = "color", text = "Cast colour", key = "castBarColor", fallback = bars.DefaultCastColor,
+               tooltip = "Colour of the bar while you cast. Right-click the square for the default." }),
+        Cast({ type = "color", text = "Channel colour", key = "castBarChannelColor", fallback = bars.DefaultCastColor,
+               tooltip = "Colour of the bar while you channel (Drain Life, Hellfire...). Until you pick one, channels use the cast colour." }))
+    b:Row(
         Cast({ type = "toggle", text = "Match block width", key = "castBarMatchWidth", default = true,
                tooltip = "On: the cast bar is as wide as Target DoTs. Off: use the Width setting." }),
         Cast({ type = "slider", text = "Width", key = "castBarWidth", default = 240, min = 80, max = 600,
@@ -180,6 +185,7 @@ function WarlockHudOptionsBlock.Build(context)
             p.castBarMatchWidth, p.castBarWidth, p.castBarIcon, p.castBarTotalTime = true, 240, true, true
             p.castBarSpellText, p.castBarTimeText = nil, nil
             p.castBarTicks, p.castBarLastTick, p.castBarTickColor = true, true, nil
+            p.castBarChannelColor = nil
             p.manaBarTexture, p.castBarTexture, p.manaBarColor, p.castBarColor = nil, nil, nil, nil
             p.manaBarFontFace, p.castBarFontFace = nil, nil
             for _, key in ipairs({ "manaBarFontSize", "castBarFontSize", "castBarTimeFontSize",

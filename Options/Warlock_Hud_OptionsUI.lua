@@ -6,7 +6,7 @@
 --
 -- Row settings (cfg):
 --   type     "toggle", "slider", "dropdown", "font", "texture", "button",
---            "label" or "spacer"
+--            "color" (key, fallback hex), "label" or "spacer"
 --   text     label; tooltip: hover text for the label
 --   key      profile key to read and write, or get / set functions
 --   default  value shown while the key is nil
@@ -590,6 +590,13 @@ BuildHalf = function(region, cfg, inPopup)
     elseif kind == "font" then control = FontDropdown(region, cfg)
     elseif kind == "texture" then control = TextureDropdown(region, cfg)
     elseif kind == "button" then control = ButtonControl(region, cfg)
+    elseif kind == "color" then
+        -- A colour square on its own: cfg.key, cfg.fallback, cfg.onChange.
+        local right = CreateFrame("Frame", nil, region)
+        right:SetSize(1, 1)
+        right:SetPoint("RIGHT", region, "RIGHT", -6, 0)
+        control = Swatch(region, right, { key = cfg.key, fallback = cfg.fallback,
+            title = cfg.text, onChange = cfg.onChange })
     end
     -- Dropdown art starts about 16 px inside the template frame.
     local anchor = control

@@ -1581,86 +1581,6 @@ local function RefreshMissingBarActions()
     end
 end
 
--- Hovering the demon icon pops out one summon button per known demon. The
--- pick is remembered for the icon's own click. Secure buttons cannot show
--- or hide in combat, so the popup only opens and closes out of combat.
-function missingBar.MakeDemonPopup(owner)
-    local demons = KnownDemons()
-    if #demons < 2 then return end
-    local size = BUFF_ICON_SIZE
-    local popup = CreateFrame("Frame", nil, owner)
-    popup:SetSize(#demons * (size + 2) + 2, size + 4)
-    popup:SetPoint("BOTTOM", owner, "TOP", 0, 1)
-    popup:SetFrameStrata("DIALOG")
-    local background = popup:CreateTexture(nil, "BACKGROUND")
-    background:SetAllPoints(popup)
-    background:SetColorTexture(0, 0, 0, 0.75)
-    for index, name in ipairs(demons) do
-        local spell = "Summon " .. name
-        local choice = CreateFrame("Button", nil, popup, "SecureActionButtonTemplate")
-        choice:SetSize(size, size)
-        choice:SetPoint("LEFT", popup, "LEFT", 2 + (index - 1) * (size + 2), 0)
-        choice:RegisterForClicks("AnyUp", "AnyDown")
-        choice:SetAttribute("type", "spell")
-        choice:SetAttribute("spell", spell)
-        local icon = choice:CreateTexture(nil, "ARTWORK")
-        icon:SetAllPoints(choice)
-        local spellID = C_Spell.GetSpellIDForSpellIdentifier(spell)
-        icon:SetTexture(spellID and C_Spell.GetSpellTexture(spellID)
-            or "Interface\\Icons\\INV_Misc_QuestionMark")
-        icon:SetTexCoord(ICON_CROP, 1 - ICON_CROP, ICON_CROP, 1 - ICON_CROP)
-        choice:SetScript("PostClick", function()
-            if profile then
-                -- The pick applies to the step the icon is on.
-                local stage = groupBuffIcons.demonStage
-                if KnownSpellID(18788) == true then
-                    if type(profile.missingBarDemonPicks) ~= "table" then
-                        profile.missingBarDemonPicks = {}
-                    end
-                    profile.missingBarDemonPicks[missingBar.DemonPickKey(
-                        stage == "summon_sacrifice")] = name
-                else
-                    profile.missingBarDemon = name
-                end
-            end
-            if not InCombatLockdown() then
-                popup:Hide()
-                RefreshMissingBarActions()
-            end
-        end)
-        choice:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            if spellID and GameTooltip.SetSpellByID then
-                GameTooltip:SetSpellByID(spellID)
-            else
-                GameTooltip:SetText(spell)
-            end
-            GameTooltip:AddLine("Click: summon and remember for the demon icon.",
-                0.4, 1, 0.4, true)
-            GameTooltip:Show()
-        end)
-        choice:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    end
-    -- Stay open while the cursor crosses the gap to the popup: the check
-    -- uses a padded area and only closes after the mouse has been away
-    -- from both for a moment.
-    local awayFor = 0
-    popup:SetScript("OnShow", function() awayFor = 0 end)
-    popup:SetScript("OnUpdate", function(self, elapsed)
-        if InCombatLockdown() then return end
-        if owner:IsMouseOver(8, -4, -4, 4) or self:IsMouseOver(8, -8, -8, 8) then
-            awayFor = 0
-            return
-        end
-        awayFor = awayFor + elapsed
-        if awayFor > 0.4 then self:Hide() end
-    end)
-    popup:Hide()
-    owner:HookScript("OnEnter", function()
-        if not InCombatLockdown() then popup:Show() end
-    end)
-end
-
 local function MakeMissingBarButton(holder, key)
     local button = CreateFrame("Button", nil, holder, "SecureActionButtonTemplate")
     button:SetAllPoints(holder)
@@ -1692,7 +1612,6 @@ local function MakeMissingBarButton(holder, key)
     button:SetScript("OnLeave", function() GameTooltip:Hide() end)
     missingBar.buttons = missingBar.buttons or {}
     missingBar.buttons[key] = button
-    if key == "demon" then missingBar.MakeDemonPopup(button) end
     return button
 end
 missingBar.MakeMissingBarButton = MakeMissingBarButton

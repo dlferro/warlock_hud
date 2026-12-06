@@ -1249,7 +1249,7 @@ SettingsWindow.AddPage("bars", "HUD Block", "HUD", WarlockHudOptionsBlock.Build(
 local utilityPanel = Panel("Warlock HUD - Utility Bar")
 do
     local b = WarlockHudUI.Builder(utilityPanel, -50)
-    b:Note("Clickable warlock tools. Demon, Buffs and Stones are flyouts (small gold arrow): right-click to open a list with names, click a name to cast it. The name you click becomes your favorite, which a plain click casts straight away. Both work in combat. Key bindings for the ring and each tool are in Game Menu > Options > Keybindings > Warlock HUD.")
+    b:Note("Clickable warlock tools. Demon, Buffs and Stones are flyouts (small gold arrow): right-click to open a list with names, click a name to cast it. Shift+click a name to make it your favorite (a gold star marks it) without casting; a plain click on the tool casts your favorite straight away. All of this works in combat. Key bindings for the ring and each tool are in Game Menu > Options > Keybindings > Warlock HUD.")
     local function RefreshBar()
         if WarlockHudLauncher and WarlockHudLauncher.Refresh then WarlockHudLauncher.Refresh() end
         if WarlockHudUtilityBar then WarlockHudUtilityBar.Refresh() end

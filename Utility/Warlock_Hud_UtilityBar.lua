@@ -3,7 +3,8 @@
 -- shard orb (Utility/Warlock_Hud_Launcher.lua). Buttons are round. Shards
 -- trims one extra shard. Demon, Buffs and Stones are flyouts (a small gold
 -- arrow): right-click opens a list of icons and names on the side away from
--- the orb, a click on a name casts it and makes it your favorite, and
+-- the orb, a click on a name casts it, Shift+click on a name makes it your
+-- favorite (marked with a star) without casting, and
 -- left-click casts the favorite straight away (secure snippets show the
 -- list, so it works in combat). Pinned buttons sit in
 -- a row under the orb and stay out while the ring is closed. Actions come
@@ -206,7 +207,8 @@ local function ShowTooltip(button, title, besideFrame)
         GameTooltip:AddDoubleLine("Click", action and action.label or "Nothing",
             0.4, 1, 0.4, 1, 1, 1)
         GameTooltip:AddDoubleLine("Right-click", "Open the list", 0.4, 1, 0.4, 1, 1, 1)
-        GameTooltip:AddLine("A name you click in the list becomes your click.", 0.7, 0.7, 0.7, true)
+        GameTooltip:AddLine("Shift+click a name in the list to make it your click (a star marks it).",
+            0.7, 0.7, 0.7, true)
     else
         GameTooltip:AddLine(action and ("Click: " .. action.label)
             or "Nothing to click: not learned or none in your bags.", 0.4, 1, 0.4, true)
@@ -366,22 +368,46 @@ local function MakePopup(owner, entries, onPick, currentPick)
     background:SetPoint("BOTTOMRIGHT", popup, "BOTTOMRIGHT", -1, 1)
     background:SetColorTexture(0.05, 0.04, 0.06, 0.95)
     popup.choices = {}
+    -- Your favorite (the button's plain click) wears a star and a gold rim.
+    -- Only textures change, so this also works in combat.
+    function popup.MarkPick()
+        local picked = currentPick and currentPick()
+        for _, choice in ipairs(popup.choices) do
+            local isPick = picked ~= nil and choice.pick ~= nil and choice.pick == picked
+            local c = isPick and GOLD or RIM
+            choice.rim:SetVertexColor(c[1], c[2], c[3], 1)
+            choice.star:SetShown(isPick)
+            choice.pickShade:SetShown(isPick)
+        end
+    end
     function popup.Refresh()
         local list = entries()
         for index = #popup.choices + 1, #list do
             local choice = MakeRow(popup)
             choice:SetScript("OnEnter", function(self) ShowTooltip(self, self.title or "", popup) end)
             choice:SetScript("OnLeave", function() GameTooltip:Hide() end)
-            choice:SetScript("PostClick", function(self)
+            -- Shift+click makes this name your favorite: the star moves now,
+            -- and the button's click is updated now or after combat.
+            choice:SetScript("PreClick", function(self)
+                if not (IsShiftKeyDown() and self.pick ~= nil) then return end
                 if onPick then onPick(self) end
-                if self.keepOpen then return end
-                -- The secure wrap below closes the list (and the ring);
-                -- the new favorite is applied now, or after combat.
+                popup.MarkPick()
                 bar.Refresh()
             end)
-            -- Closes the list after a cast, in combat too; also the ring
-            -- when "Close after a cast" is on.
-            SecureHandlerWrapScript(choice, "OnClick", header, [[ return nil, true ]], [[
+            choice:SetScript("PostClick", function(self)
+                if IsShiftKeyDown() and self.pick ~= nil then return end
+                if self.keepOpen then return end
+                -- The secure wrap below closes the list (and the ring).
+                bar.Refresh()
+            end)
+            -- Shift+click on a name that can be your favorite casts nothing
+            -- and keeps the list open. Any other click casts, then closes
+            -- the list, in combat too; also the ring when "Close after a
+            -- cast" is on.
+            SecureHandlerWrapScript(choice, "OnClick", header, [[
+                if IsShiftKeyDown() and self:GetAttribute("whudcanpick") then return false end
+                return nil, true
+            ]], [[
                 if down then return end
                 if self:GetAttribute("whudkeepopen") then return end
                 self:GetParent():Hide()
@@ -393,7 +419,6 @@ local function MakePopup(owner, entries, onPick, currentPick)
             ]])
             popup.choices[index] = choice
         end
-        local picked = currentPick and currentPick()
         for index, choice in ipairs(popup.choices) do
             local entry = list[index]
             if entry then
@@ -401,14 +426,9 @@ local function MakePopup(owner, entries, onPick, currentPick)
                 choice.pick = entry.pick
                 choice.keepOpen = entry.keepOpen
                 choice:SetAttribute("whudkeepopen", entry.keepOpen and true or nil)
+                choice:SetAttribute("whudcanpick", entry.pick ~= nil or nil)
                 Apply(choice, entry.action)
                 choice.label:SetText(entry.title)
-                -- Your favorite (the left-click) wears a star and a gold rim.
-                local isPick = picked ~= nil and entry.pick == picked
-                local c = isPick and GOLD or RIM
-                choice.rim:SetVertexColor(c[1], c[2], c[3], 1)
-                choice.star:SetShown(isPick)
-                choice.pickShade:SetShown(isPick)
                 choice:ClearAllPoints()
                 choice:SetPoint("TOPLEFT", popup, "TOPLEFT", ROW_PAD, -ROW_PAD - (index - 1) * ROW_H)
                 choice:Show()
@@ -416,6 +436,7 @@ local function MakePopup(owner, entries, onPick, currentPick)
                 choice:Hide()
             end
         end
+        popup.MarkPick()
         popup:SetSize(ROW_W + 2 * ROW_PAD, math.max(1, #list) * ROW_H + 2 * ROW_PAD)
         popup.count = #list
         PlacePopup(popup, owner)

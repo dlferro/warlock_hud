@@ -38,7 +38,7 @@ end
 local function ShowFinish()
     welcome:Hide()
     finish:Show()
-    window.TitleText:SetText("Warlock HUD")
+    window.TitleText:SetText("Grimoire")
     window:Show()
 end
 
@@ -50,14 +50,14 @@ local function Apply(preset, expectedProfile)
     end
     local db = api.GetDB()
     if not db or db.activeProfile ~= expectedProfile or not db.profiles[expectedProfile] then
-        print("|cffff7a7aWarlock HUD:|r Active profile changed. Reopen Getting Started and review the preset.")
+        print("|cffff7a7aGrimoire:|r Active profile changed. Reopen Getting Started and review the preset.")
         return
     end
     local keys = { main = api.MainKeys, cooldown = api.CooldownKeys,
         buff = api.BuffKeys, proc = api.ProcKeys }
     local ok, staged = pcall(state.Preset, db.profiles[expectedProfile], preset, keys)
     if not ok or not staged then
-        print("|cffff7a7aWarlock HUD:|r Preset could not be applied.")
+        print("|cffff7a7aGrimoire:|r Preset could not be applied.")
         return
     end
     local original = db.profiles[expectedProfile]
@@ -66,14 +66,14 @@ local function Apply(preset, expectedProfile)
     if not initialized then
         db.profiles[expectedProfile] = original
         api.InitializeProfiles()
-        print("|cffff7a7aWarlock HUD:|r Preset could not be applied.")
+        print("|cffff7a7aGrimoire:|r Preset could not be applied.")
         return
     end
     local rebuilt, visualReady = pcall(api.Rebuild)
     if not rebuilt then
         db.profiles[expectedProfile] = original
         api.InitializeProfiles()
-        print("|cffff7a7aWarlock HUD:|r Preset could not be applied.")
+        print("|cffff7a7aGrimoire:|r Preset could not be applied.")
         return
     end
     db.onboarding = { schemaVersion = 2, completed = true,
@@ -196,7 +196,7 @@ local function MakeWindow()
     window:RegisterForDrag("LeftButton")
     window:SetScript("OnDragStart", function(self) self:StartMoving() end)
     window:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
-    window.TitleText:SetText("Welcome to Warlock HUD")
+    window.TitleText:SetText("Welcome to Grimoire")
     window:Hide()
     table.insert(UISpecialFrames, "WarlockHudWelcomeFrame")
     window:SetScript("OnHide", function()
@@ -247,11 +247,11 @@ local function MakeWindow()
     local ready = Label(finish, "You're ready to go!", 22, -62, 606,
         "GameFontNormalLarge")
     ready:SetJustifyH("CENTER")
-    local configured = Label(finish, "Warlock HUD is configured and ready.",
+    local configured = Label(finish, "Grimoire is configured and ready.",
         22, -104, 606)
     configured:SetJustifyH("CENTER")
     Label(finish, "Customize", 120, -174, 125, "GameFontNormal")
-    Label(finish, "/whud opens Settings", 245, -174, 285)
+    Label(finish, "/grim opens Settings", 245, -174, 285)
     Label(finish, "Rearrange", 120, -211, 125, "GameFontNormal")
     Label(finish, "Move your HUD in Edit Mode", 245, -211, 285)
     Label(finish, "Share", 120, -248, 125, "GameFontNormal")
@@ -266,11 +266,11 @@ end
 
 function WarlockHudOpenGettingStarted(automatic)
     if InCombatLockdown() then
-        print("|cffff7a7aWarlock HUD:|r Open Getting Started after combat.")
+        print("|cffff7a7aGrimoire:|r Open Getting Started after combat.")
         return
     end
     MakeWindow()
-    window.TitleText:SetText("Welcome to Warlock HUD")
+    window.TitleText:SetText("Welcome to Grimoire")
     manualFlow = automatic ~= true
     selected = "basic"
     welcome.basic:Refresh()

@@ -11,7 +11,7 @@ local function Public(value)
 end
 
 local function Report(message)
-    print("|cff9482c9Warlock HUD assignment probe:|r " .. message)
+    print("|cff9482c9Grimoire assignment probe:|r " .. message)
 end
 
 local function FullName(unit)

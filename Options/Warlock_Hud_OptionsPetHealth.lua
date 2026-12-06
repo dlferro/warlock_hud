@@ -4,7 +4,7 @@ WarlockHudOptionsPetHealth = {}
 function WarlockHudOptionsPetHealth.Build(context)
     local Panel, Profile, MarkChanged = context.Panel, context.Profile, context.MarkChanged
     local UI = WarlockHudUI
-    local panel = Panel("Warlock HUD - Pet Health Alert")
+    local panel = Panel("Grimoire - Pet Health Alert")
     local b = UI.Builder(panel, -50)
 
     local function Changed()

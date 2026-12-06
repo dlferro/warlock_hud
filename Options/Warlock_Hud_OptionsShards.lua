@@ -7,7 +7,7 @@ function WarlockHudOptionsShards.Build(context)
     local Profile, DefaultProfile, MarkChanged = context.Profile, context.DefaultProfile, context.MarkChanged
     local UI = WarlockHudUI
 
-    local shards = Panel("Warlock HUD - Soul Shards")
+    local shards = Panel("Grimoire - Soul Shards")
     local b = UI.Builder(shards, -50)
     local function RefreshShardWarning()
         MarkChanged(false)
@@ -55,14 +55,14 @@ function WarlockHudOptionsShards.Build(context)
 
     -- Trim while casting: a macro line or key binding is the press the game
     -- requires for each delete.
-    b:Section("Trim while you cast", "Life Tap works in the macro too. Or bind a key: Key Bindings > Warlock HUD > Trim one Soul Shard.")
+    b:Section("Trim while you cast", "Life Tap works in the macro too. Or bind a key: Key Bindings > Grimoire > Trim one Soul Shard.")
     local box = b:Custom(52)
     local label = box:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     label:SetPoint("TOPLEFT", box, "TOPLEFT", 14, -8)
     label:SetText("Copy into a macro")
     local hint = box:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     hint:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -6)
-    hint:SetText("or bind Key Bindings > Warlock HUD > Trim one Soul Shard")
+    hint:SetText("or bind Key Bindings > Grimoire > Trim one Soul Shard")
     local macroFrame = CreateFrame("Frame", nil, box)
     macroFrame:SetSize(220, 44)
     macroFrame:SetPoint("TOPRIGHT", box, "TOPRIGHT", -12, -4)

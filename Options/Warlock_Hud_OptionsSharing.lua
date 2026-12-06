@@ -6,7 +6,7 @@ function WarlockHudOptionsSharing.Build(context)
     local Panel, Text, Button = context.Panel, context.Text, context.Button
     local MarkChanged = context.MarkChanged
 
-    local sharingPanel = Panel("Warlock HUD - Share Settings")
+    local sharingPanel = Panel("Grimoire - Share Settings")
     Text(sharingPanel, "Choose sections, then export. Paste a code and press Check code to see what it holds before importing.",
         20, -50, "GameFontHighlightSmall")
     local share = WarlockHudSharing

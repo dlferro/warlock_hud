@@ -49,7 +49,7 @@ local function SpellTexture(id)
 end
 
 local function Say(message)
-    print("|cff9482c9Warlock HUD:|r " .. message)
+    print("|cff9482c9Grimoire:|r " .. message)
 end
 
 local function InGroup()

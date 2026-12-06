@@ -201,7 +201,7 @@ local function ObserveSoulstone(unit)
         state.observed = false
         TraceSoulstone("OUTCOME", state.status)
         if StoneOptions().notifySoulstoneLoss == true then
-            print("|cffff7a7aWarlock HUD:|r Soulstone on "
+            print("|cffff7a7aGrimoire:|r Soulstone on "
                 .. (state.recipientName or "recipient") .. " " .. state.status .. ".")
         end
     end
@@ -252,7 +252,7 @@ function WarlockHudSoulstoneText()
             state.status = "EXPIRED (EST.)"
             state.statusAt = time()
             if StoneOptions().notifySoulstoneLoss == true then
-                print("|cffff7a7aWarlock HUD:|r Soulstone on "
+                print("|cffff7a7aGrimoire:|r Soulstone on "
                     .. (state.recipientName or "recipient") .. " expired (estimated).")
             end
         else
@@ -327,14 +327,14 @@ end
 function WarlockHudShowStones()
     local state = SuppliedPlayers()
     if not state then return end
-    print("|cffff7a7aWarlock HUD:|r Healthstone distribution round " .. state.round)
+    print("|cffff7a7aGrimoire:|r Healthstone distribution round " .. state.round)
     local count = 0
     for _, player in pairs(state.players) do
         count = count + 1
-        print("|cffff7a7aWarlock HUD:|r " .. player.name .. " (" .. (player.class or "class unknown")
+        print("|cffff7a7aGrimoire:|r " .. player.name .. " (" .. (player.class or "class unknown")
             .. ") supplied " .. date("%Y-%m-%d %H:%M", player.suppliedAt))
     end
-    if count == 0 then print("|cffff7a7aWarlock HUD:|r No completed Healthstone trades recorded.") end
+    if count == 0 then print("|cffff7a7aGrimoire:|r No completed Healthstone trades recorded.") end
 end
 
 function WarlockHudDistributionSummary()
@@ -425,7 +425,7 @@ local function OpenTradeWindow()
         background:SetColorTexture(0.06, 0.06, 0.08, 0.96)
         local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
         title:SetPoint("TOPLEFT", 16, -14)
-        title:SetText("Warlock HUD debug trace")
+        title:SetText("Grimoire debug trace")
         tradeStatus = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         tradeStatus:SetPoint("TOPRIGHT", -42, -18)
         local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
@@ -735,7 +735,7 @@ local function Notify(key, message, groupMessage, kind, whisperName)
         if channel == "SELF" then channel = nil end
         if channel and SendTo(message, channel, whisperName) then return end
         if channel == "RAID_WARNING" and GroupChannel() and SendTo(message, GroupChannel()) then return end
-        print("|cffff7a7aWarlock HUD:|r " .. message)
+        print("|cffff7a7aGrimoire:|r " .. message)
         return
     end
     if (groupMessage or profile.notificationChannel == "GROUP") and IsInGroup()
@@ -744,7 +744,7 @@ local function Notify(key, message, groupMessage, kind, whisperName)
             or IsInRaid() and "RAID" or "PARTY"
         if pcall(C_ChatInfo.SendChatMessage, message, channel) then return end
     end
-    print("|cffff7a7aWarlock HUD:|r " .. message)
+    print("|cffff7a7aGrimoire:|r " .. message)
 end
 
 local function IsSoulstoneCast(spellID)

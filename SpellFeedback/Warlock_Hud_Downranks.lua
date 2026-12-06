@@ -124,12 +124,12 @@ local function CheckActionBars()
     for key, entry in pairs(found) do
         current[key] = true
         if not warned[key] and entry.pet then
-            print("|cffffaa33Warlock HUD:|r Your demon's " .. entry.name .. " Rank "
+            print("|cffffaa33Grimoire:|r Your demon's " .. entry.name .. " Rank "
                 .. entry.rank .. " is on its pet bar (slot "
                 .. table.concat(entry.slots, ", ") .. "); Rank " .. entry.best
                 .. " is known. Drag the newer rank from the pet spellbook.")
         elseif not warned[key] then
-            print("|cffffaa33Warlock HUD:|r " .. entry.name .. " Rank "
+            print("|cffffaa33Grimoire:|r " .. entry.name .. " Rank "
                 .. entry.rank .. " is on your action bar (slot "
                 .. table.concat(entry.slots, ", ") .. "); Rank " .. entry.best
                 .. " is known. Replace the button if you want the newer rank.")
@@ -149,7 +149,7 @@ local function CheckCast(unit, _, spellID)
         or not name or not rank then return end
     local best = highestRanks[name]
     if not best or rank >= best then return end
-    print("|cffffaa33Warlock HUD:|r " .. (unit == "pet" and "Your demon cast " or "You cast ")
+    print("|cffffaa33Grimoire:|r " .. (unit == "pet" and "Your demon cast " or "You cast ")
         .. name .. " Rank "
         .. rank .. ", but Rank " .. best .. " is known.")
     if WarlockHudFightReviewNote then

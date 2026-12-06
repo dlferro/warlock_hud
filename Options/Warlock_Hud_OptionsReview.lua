@@ -5,9 +5,9 @@ function WarlockHudOptionsReview.Build(context)
     local Panel, Profile, MarkChanged = context.Panel, context.Profile, context.MarkChanged
     local UI = WarlockHudUI
 
-    local panel = Panel("Warlock HUD - Fight Review")
+    local panel = Panel("Grimoire - Fight Review")
     local b = UI.Builder(panel, -50)
-    b:Note("After each fight Warlock HUD can grade how you played and list the top things to fix: DoT uptime, idle time, mana errors, casts cut short, lower ranks, shards and your demon. Forever doesn't let addons read the combat log, so it works from your own casts; uptime and clips are estimates.")
+    b:Note("After each fight Grimoire can grade how you played and list the top things to fix: DoT uptime, idle time, mana errors, casts cut short, lower ranks, shards and your demon. Forever doesn't let addons read the combat log, so it works from your own casts; uptime and clips are estimates.")
 
     b:Section("Fight review", nil, {
         { text = "Open last review", width = 140, onClick = function()
@@ -37,7 +37,7 @@ function WarlockHudOptionsReview.Build(context)
             tooltip = "Deletes this character's saved reviews.",
             onClick = function()
                 if WarlockHudFightReview then WarlockHudFightReview.Clear() end
-                print("|cff9482c9Warlock HUD:|r Fight reviews cleared.")
+                print("|cff9482c9Grimoire:|r Fight reviews cleared.")
             end })
 
     b:Section("How it is graded")

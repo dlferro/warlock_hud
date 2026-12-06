@@ -238,7 +238,7 @@ local function EndFight()
         local p = Profile()
         if p and p.tapwiseFightSummary then
             local msg = string.format(
-                "|cff9482c9Warlock HUD TapWise:|r %d DoTs, %d cut short by deaths, %d clipped, ~%d mana wasted.",
+                "|cff9482c9Grimoire TapWise:|r %d DoTs, %d cut short by deaths, %d clipped, ~%d mana wasted.",
                 fight.dots, fight.cut, fight.clipped, math.floor(fight.wasted + 0.5))
             if fight.worst and fight.worst.lost >= 1 then
                 msg = msg .. string.format(" Worst: %s on %s (%.0fs left).",

@@ -5,7 +5,7 @@ function WarlockHudOptionsTapWise.Build(context)
     local Panel, Profile, MarkChanged = context.Panel, context.Profile, context.MarkChanged
     local refreshers = context.refreshers
     local UI = WarlockHudUI
-    local panel = Panel("Warlock HUD - TapWise", false)
+    local panel = Panel("Grimoire - TapWise", false)
     local b = UI.Builder(panel, -50)
 
     local function Refresh()

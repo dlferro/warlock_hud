@@ -23,7 +23,7 @@ function WarlockHudOptionsRows.BuildBuffs(context)
     local function Separate() return not Combined() end
     local function OrbOn() return WarlockHudOptionsModes.OrbFixits() end
 
-    local buffLayout = Panel("Warlock HUD - Buffs & Consumes")
+    local buffLayout = Panel("Grimoire - Buffs & Consumes")
     local b = UI.Builder(buffLayout, -50)
     buffLayout.whudBuilder = b
     b:Note("Which buffs and consumes to track. With the shard orb's buff row on (General, the default), what's missing or running out shows under the orb, and only these still apply: the check on each icon (track it or not), right-click on an icon (always, party or raid, raid only) and Show consumes. The greyed settings style the old bar, which stays empty while the orb's row is on. Drag the grips to reorder.")
@@ -31,7 +31,7 @@ function WarlockHudOptionsRows.BuildBuffs(context)
     b:Section("Display", nil, { { text = "Test bar", width = 90, onClick = function()
         if not api.TestMissingBar then return end
         if not api.TestMissingBar(15) then
-            print("|cffff7a7aWarlock HUD:|r Turn on the combined bar first. The HUD must be built (out of combat).")
+            print("|cffff7a7aGrimoire:|r Turn on the combined bar first. The HUD must be built (out of combat).")
         end
     end, tooltip = "Shows Demon Armor / Skin, Soul Link, and every tracked consume in the combined bar as missing for 15 seconds. Click again to stop. Also: /whud testbar" } })
     b:Row({ type = "toggle", text = "One missing-only bar", key = "combinedMissingBar", default = true,
@@ -157,7 +157,7 @@ function WarlockHudOptionsRows.BuildProcs(context)
     local function OverlayMode() return Profile().procStyle ~= "icons" end
     local function IconMode() return not OverlayMode() end
 
-    local procLayout = Panel("Warlock HUD - Procs")
+    local procLayout = Panel("Grimoire - Procs")
     local b = UI.Builder(procLayout, -50)
     b:Note("Procs show only while active. Turn one off to never show it.")
 
@@ -186,7 +186,7 @@ function WarlockHudOptionsRows.BuildProcs(context)
 
     b:Section("Display", nil, { { text = "Test procs", width = 100, onClick = function()
         if not (WarlockHudPreview and WarlockHudPreview.Procs()) then
-            print("|cffff7a7aWarlock HUD:|r The HUD must be built and a proc enabled to preview.")
+            print("|cffff7a7aGrimoire:|r The HUD must be built and a proc enabled to preview.")
         end
     end, tooltip = "Plays each enabled proc in turn, as it will appear." } })
     b:Row({ type = "toggle", text = "Overlays around your character",

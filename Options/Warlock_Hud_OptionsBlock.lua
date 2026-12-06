@@ -8,7 +8,7 @@ function WarlockHudOptionsBlock.Build(context)
     local bars = WarlockHudBars
     local UI = WarlockHudUI
 
-    local panel = Panel("Warlock HUD - HUD Block")
+    local panel = Panel("Grimoire - HUD Block")
     local b = UI.Builder(panel, -50)
 
     -- Bar looks restyle at once, without a HUD rebuild, so they also apply

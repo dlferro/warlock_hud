@@ -838,7 +838,7 @@ local function Build()
     windows:SetScript("OnClick", function(_, mouseButton)
         if mouseButton == "RightButton" then
             if InCombatLockdown() then
-                print("|cffff7a7aWarlock HUD:|r The Multi-Target window can be shown or hidden after combat.")
+                print("|cffff7a7aGrimoire:|r The Multi-Target window can be shown or hidden after combat.")
             elseif WarlockHudMultiTarget and WarlockHudMultiTarget.Toggle then
                 WarlockHudMultiTarget.Toggle()
             end
@@ -902,7 +902,7 @@ local function Build()
     shade:SetColorTexture(0, 0.65, 0.85, 0.25)
     local label = mover:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     label:SetPoint("BOTTOM", mover, "TOP", 0, 5)
-    label:SetText("Warlock HUD Utility Bar")
+    label:SetText("Grimoire Utility Bar")
     mover:SetScript("OnDragStart", function()
         if not InCombatLockdown() then anchor:StartMoving() end
     end)

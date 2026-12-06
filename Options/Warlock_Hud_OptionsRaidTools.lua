@@ -5,7 +5,7 @@ function WarlockHudOptionsRaidTools.Build(context)
     local Panel, Profile, MarkChanged = context.Panel, context.Profile, context.MarkChanged
     local refreshers = context.refreshers
     local UI = WarlockHudUI
-    local panel = Panel("Warlock HUD - Raid Tools")
+    local panel = Panel("Grimoire - Raid Tools")
     local raid = WarlockHudRaidTools
     local b = UI.Builder(panel, -50)
 
@@ -24,13 +24,13 @@ function WarlockHudOptionsRaidTools.Build(context)
     end
 
     -- Curse assignment ------------------------------------------------------
-    b:Section("Curse assignment", "The same choice as the Curse column in Group Assignments, so other Warlocks using Warlock HUD see it too.")
+    b:Section("Curse assignment", "The same choice as the Curse column in Group Assignments, so other Warlocks using Grimoire see it too.")
     local curseValues = {}
     for _, choice in ipairs(raid and raid.Curses or {}) do
         curseValues[#curseValues + 1] = { key = choice[1], label = choice[2] }
     end
     b:Row({ type = "dropdown", text = "My raid curse", values = curseValues,
-            tooltip = "Your raid curse. Other Warlocks using Warlock HUD see it in Group Assignments.",
+            tooltip = "Your raid curse. Other Warlocks using Grimoire see it in Group Assignments.",
             disabled = function() return Profile().assignmentsEnabled == false end,
             get = function() return raid and raid.CurseKey() or "NONE" end,
             set = function(key) if raid then raid.SetCurse(key) end end,

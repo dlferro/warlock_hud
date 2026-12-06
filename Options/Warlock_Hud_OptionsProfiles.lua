@@ -7,7 +7,7 @@ function WarlockHudOptionsProfiles.Build(context)
     local Profile, MarkChanged = context.Profile, context.MarkChanged
     local refreshers = context.refreshers
 
-    local profiles = Panel("Warlock HUD - Profiles")
+    local profiles = Panel("Grimoire - Profiles")
     Text(profiles, "Profiles keep row sizes, order, visibility, and Edit Mode positions together.",
         20, -50, "GameFontHighlightSmall")
     Text(profiles, "Active profile", 20, -85, "GameFontNormal")

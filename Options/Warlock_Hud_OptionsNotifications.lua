@@ -5,7 +5,7 @@ function WarlockHudOptionsNotifications.Build(context)
     local Panel, Profile, MarkChanged = context.Panel, context.Profile, context.MarkChanged
     local UI = WarlockHudUI
 
-    local notifications = Panel("Warlock HUD - Notifications")
+    local notifications = Panel("Grimoire - Notifications")
     local b = UI.Builder(notifications, -50)
     b:Note("Choose which Warlock actions post a chat line. Hover a setting for an example.")
 
@@ -50,7 +50,7 @@ function WarlockHudOptionsNotifications.Build(context)
             { text = "Test", width = 70, tooltip = "Prints a sample line in your chat window only.",
               onClick = function()
                   if WarlockHudAnnouncementPreview then
-                      print("|cffff7a7aWarlock HUD (test):|r " .. WarlockHudAnnouncementPreview(kind))
+                      print("|cffff7a7aGrimoire (test):|r " .. WarlockHudAnnouncementPreview(kind))
                   end
               end },
         })

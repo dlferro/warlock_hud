@@ -8,7 +8,7 @@
 --     until you click the orb again, press its key binding, press Esc (out
 --     of combat), or the optional close timer runs out. With the Utility Bar
 --     set to "row" or turned off, left-click does nothing.
---   Right-click: menu of Warlock HUD windows (menus open on right-click
+--   Right-click: menu of Grimoire windows (menus open on right-click
 --     everywhere, like the flyouts).
 --   Drag: move (out of combat, unless locked in General settings).
 -- Fix-it pop-outs sit in one row under the orb and its ring: one button
@@ -38,7 +38,7 @@ local function Profile()
 end
 
 local function Print(text)
-    print("|cff9482c9Warlock HUD:|r " .. text)
+    print("|cff9482c9Grimoire:|r " .. text)
 end
 
 local function RingOn()
@@ -135,7 +135,7 @@ local function BuildMenu()
     end
     local title = menu:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     title:SetPoint("TOPLEFT", menu, "TOPLEFT", 10, -8)
-    title:SetText("WARLOCK HUD")
+    title:SetText("GRIMOIRE")
     title:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
     local width, y = 170, -26
     for _, item in ipairs(ITEMS) do

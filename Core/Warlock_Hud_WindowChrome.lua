@@ -1,7 +1,7 @@
--- Shared dark window shell used by the auxiliary Warlock HUD windows.
+-- Shared dark window shell used by the auxiliary Grimoire windows.
 WarlockHudWindowChrome = {}
 
--- Warlock palette for every Warlock HUD window: fel green for accents
+-- Warlock palette for every Grimoire window: fel green for accents
 -- (switches, headings, selected items), shadow purple for borders, hover
 -- and selection, on a near-black violet body.
 WarlockHudTheme = {

@@ -336,7 +336,7 @@ local function Build()
     window:SetScript("OnDragStart", window.StartMoving)
     window:SetScript("OnDragStop", window.StopMovingOrSizing)
     window:Hide()
-    WarlockHudWindowChrome.Apply(window, "Warlock HUD · Fight Review", function() window:Hide() end, 0.96)
+    WarlockHudWindowChrome.Apply(window, "Grimoire · Fight Review", function() window:Hide() end, 0.96)
     if UISpecialFrames then table.insert(UISpecialFrames, "WarlockHudFightReviewFrame") end
 
     -- The window keeps its size; the report scrolls inside it (mouse wheel
@@ -487,7 +487,7 @@ function review.OnNewReport(report)
     local p = Profile()
     if window and window:IsShown() then index = 1; Render() end
     if p and p.reviewChatLine then
-        print("|cff9482c9Warlock HUD:|r " .. review.Summary(report) .. " (/whud review)")
+        print("|cff9482c9Grimoire:|r " .. review.Summary(report) .. " (/whud review)")
     end
     local mode = p and p.reviewOpen or "MANUAL"
     if mode == "ALL" or (mode == "BOSS" and report.boss) then review.Open(1) end

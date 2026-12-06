@@ -115,11 +115,11 @@ end)
 -- /whud procgate: how each gate reads its spell right now.
 function gate.Debug()
     if #containers == 0 then
-        print("|cffff7a7aWarlock HUD:|r no gated procs built (Decimation not tracked?)")
+        print("|cffff7a7aGrimoire:|r no gated procs built (Decimation not tracked?)")
     end
     for _, entry in ipairs(containers) do
         local state, how = OnCooldown(entry.spell)
-        print("|cffff7a7aWarlock HUD:|r " .. entry.spell .. " on cooldown: " .. tostring(state)
+        print("|cffff7a7aGrimoire:|r " .. entry.spell .. " on cooldown: " .. tostring(state)
             .. " (" .. tostring(how) .. "), last used: " .. tostring(entry.how)
             .. ", proc alpha: " .. tostring(entry.frame:GetAlpha()))
     end

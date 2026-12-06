@@ -198,7 +198,7 @@ local function CreateRow(index)
     summon:HookScript("PostClick", function()
         local current = rows[index]
         if current and current.demo then
-            print("|cffff7a7aWarlock HUD:|r Demo request; no summon was cast.")
+            print("|cffff7a7aGrimoire:|r Demo request; no summon was cast.")
             return
         end
         if not current or not current.guid or not current.unit then return end
@@ -258,7 +258,7 @@ local function MakeWindow()
         if settings then settings.open = false end
         if InCombatLockdown() then
             pendingRefresh = true
-            print("|cffff7a7aWarlock HUD:|r Summon window will close after combat.")
+            print("|cffff7a7aGrimoire:|r Summon window will close after combat.")
         else
             frame:Hide()
         end
@@ -271,12 +271,12 @@ local function MakeWindow()
     WarlockHudWindowChrome.StyleButton(announce)
     announce:SetScript("OnClick", function()
         if demoEntries then
-            print("|cffff7a7aWarlock HUD:|r Demo request; no chat message was sent.")
+            print("|cffff7a7aGrimoire:|r Demo request; no chat message was sent.")
             return
         end
         if not IsInGroup() and not (LE_PARTY_CATEGORY_INSTANCE
             and IsInGroup(LE_PARTY_CATEGORY_INSTANCE)) then
-            print("|cffff7a7aWarlock HUD:|r Join a group before announcing summons.")
+            print("|cffff7a7aGrimoire:|r Join a group before announcing summons.")
             return
         end
         if not C_ChatInfo or not C_ChatInfo.SendChatMessage then return end
@@ -292,7 +292,7 @@ local function MakeWindow()
             "Summons available! Type " .. keywords
                 .. " here or whisper me to request one." .. shardText, channel)
         if not ok then
-            print("|cffff7a7aWarlock HUD:|r Could not send the summon announcement.")
+            print("|cffff7a7aGrimoire:|r Could not send the summon announcement.")
         end
     end)
     local grip = CreateFrame("Button", nil, frame)
@@ -498,7 +498,7 @@ end
 
 function WarlockHudOpenSummonQueueDemo()
     if InCombatLockdown() then
-        print("|cffff7a7aWarlock HUD:|r Open the summon demo after combat.")
+        print("|cffff7a7aGrimoire:|r Open the summon demo after combat.")
         return
     end
     demoEntries = MakeDemoEntries()

@@ -1,7 +1,7 @@
 ## Interface: 16001
-## Title: Warlock HUD
-## Notes: Configurable Warlock aura and cooldown HUD with profiles
-## Version: 1.2.0-bars62
+## Title: Grimoire
+## Notes: Warlock HUD: auras, cooldowns, Soul Shards and tools, with profiles
+## Version: 1.2.0-bars63
 ## SavedVariables: WarlockHudDB
 ## IconTexture: 626007
 

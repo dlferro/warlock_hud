@@ -235,7 +235,7 @@ local function RetryHudUpdate()
     if not dirty then return end
     if not CanRebuild() then return end
     if not api.Rebuild() then
-        print("|cffff7a7aWarlock HUD:|r HUD update is still pending.")
+        print("|cffff7a7aGrimoire:|r HUD update is still pending.")
         return
     end
     dirty = false
@@ -409,12 +409,12 @@ local function ShowIconDemo()
         return
     end
     if not CanRebuild() then
-        print("|cffff7a7aWarlock HUD:|r Start the HUD test after combat.")
+        print("|cffff7a7aGrimoire:|r Start the HUD test after combat.")
         return
     end
     local anchors = api.GetDemoAnchors and api.GetDemoAnchors()
     if not anchors then
-        print("|cffff7a7aWarlock HUD:|r Enable Warlock HUD to preview its bars on screen.")
+        print("|cffff7a7aGrimoire:|r Enable Grimoire to preview its bars on screen.")
         return
     end
     if iconDemo and iconDemo:GetParent() ~= anchors.root then iconDemo = nil end
@@ -1041,9 +1041,9 @@ local function ResetPageButton(parent, pageName, reset, x, y)
     end)
 end
 
-local general = Panel("Warlock HUD - General", false)
-local assignmentsPanel = Panel("Warlock HUD - Assignments", false)
-local multiDotPanel = Panel("Warlock HUD - Multi-Target DoTs", false)
+local general = Panel("Grimoire - General", false)
+local assignmentsPanel = Panel("Grimoire - Assignments", false)
+local multiDotPanel = Panel("Grimoire - Multi-Target DoTs", false)
 WarlockHudOptionsMultiTarget.Build({
     multiDotPanel = multiDotPanel,
     Text = Text,
@@ -1246,10 +1246,10 @@ SettingsWindow.AddPage("bars", "HUD Block", "HUD", WarlockHudOptionsBlock.Build(
 }))
 
 -- Utility Bar page: show it, and order or hide its buttons.
-local utilityPanel = Panel("Warlock HUD - Utility Bar")
+local utilityPanel = Panel("Grimoire - Utility Bar")
 do
     local b = WarlockHudUI.Builder(utilityPanel, -50)
-    b:Note("Clickable warlock tools. Demon, Buffs and Stones are flyouts (small gold arrow): right-click to open a list with names, click a name to cast it. Shift+click a name to make it your favorite (a gold star marks it) without casting; a plain click on the tool casts your favorite straight away. All of this works in combat. Key bindings for the ring and each tool are in Game Menu > Options > Keybindings > Warlock HUD.")
+    b:Note("Clickable warlock tools. Demon, Buffs and Stones are flyouts (small gold arrow): right-click to open a list with names, click a name to cast it. Shift+click a name to make it your favorite (a gold star marks it) without casting; a plain click on the tool casts your favorite straight away. All of this works in combat. Key bindings for the ring and each tool are in Game Menu > Options > Keybindings > Grimoire.")
     local function RefreshBar()
         if WarlockHudLauncher and WarlockHudLauncher.Refresh then WarlockHudLauncher.Refresh() end
         if WarlockHudUtilityBar then WarlockHudUtilityBar.Refresh() end
@@ -1347,10 +1347,10 @@ SettingsWindow.AddPage("review", "Fight Review", "Warlock", WarlockHudOptionsRev
 }))
 
 -- Reagents page: auto-buy targets used when a vendor opens.
-local reagentsPanel = Panel("Warlock HUD - Reagents")
+local reagentsPanel = Panel("Grimoire - Reagents")
 do
     local b = WarlockHudUI.Builder(reagentsPanel, -50)
-    b:Note("When you open a vendor that sells these, Warlock HUD buys up to your target count.")
+    b:Note("When you open a vendor that sells these, Grimoire buys up to your target count.")
     b:Section("Restock")
     b:Row({ type = "toggle", text = "Restock at vendors", key = "restockEnabled", default = false, rebuild = false,
             tooltip = "Buys only what is missing up to each target, never more than the gold cap per visit, and prints what it bought." },
@@ -1378,13 +1378,13 @@ SettingsWindow.AddPage("profiles", "Profiles", "Profiles", profiles)
 SettingsWindow.AddPage("sharing", "Share Settings", "Profiles", sharingPanel)
 
 -- Blizzard's AddOns list keeps one launcher entry; every page lives in the
--- Warlock HUD settings window.
+-- Grimoire settings window.
 local launcher = CreateFrame("Frame")
 launcher:SetSize(720, 560)
-Text(launcher, "Warlock HUD", 20, -20, "GameFontNormalLarge")
-Text(launcher, "Warlock HUD settings now open in their own window.",
+Text(launcher, "Grimoire", 20, -20, "GameFontNormalLarge")
+Text(launcher, "Grimoire settings now open in their own window.",
     20, -55, "GameFontHighlight")
-Text(launcher, "Open it any time with /whud, the minimap button, or a key binding.",
+Text(launcher, "Open it any time with /grim (or /whud), the minimap button, or a key binding.",
     20, -78, "GameFontHighlightSmall")
 Button(launcher, "Open settings", 20, -110, 160, function()
     WarlockHudSettingsWindow.Open()
@@ -1415,7 +1415,7 @@ registration:SetScript("OnEvent", function(_, event)
     api.InitializeProfiles()
     RefreshAll()
     if Settings and Settings.RegisterCanvasLayoutCategory then
-        category = Settings.RegisterCanvasLayoutCategory(launcher, "Warlock HUD")
+        category = Settings.RegisterCanvasLayoutCategory(launcher, "Grimoire")
         Settings.RegisterAddOnCategory(category)
     end
 end)

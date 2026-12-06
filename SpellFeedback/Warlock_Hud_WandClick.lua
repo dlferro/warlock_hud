@@ -62,13 +62,13 @@ button:HookScript("PostClick", function(_, _, down)
     if debugEnabled and down == GetCVarBool("ActionButtonUseKeyDown") then
         local name = UnitName("mouseover")
         if issecretvalue and issecretvalue(name) then name = "?" end
-        print("Warlock HUD wand: click received; mouseover="
+        print("Grimoire wand: click received; mouseover="
             .. tostring(name))
     end
 end)
 driver:HookScript("OnAttributeChanged", function(_, name, value)
     if debugEnabled and name == "state-wand" then
-        print("Warlock HUD wand: state=" .. tostring(value))
+        print("Grimoire wand: state=" .. tostring(value))
     end
 end)
 
@@ -78,7 +78,7 @@ SlashCmdList.WARLOCKHUDWAND = function(message)
         debugEnabled = not debugEnabled
     end
     local itemID = GetInventoryItemID("player", INVSLOT_RANGED)
-    print("Warlock HUD wand: item=" .. tostring(itemID)
+    print("Grimoire wand: item=" .. tostring(itemID)
         .. " spell=" .. tostring(WandSpellName())
         .. " state=" .. tostring(driver:GetAttribute("state-wand"))
         .. " binding=" .. tostring(GetBindingAction("SHIFT-BUTTON2", true))

@@ -8,7 +8,7 @@ function WarlockHudOptionsTrackedAuras.Build(context)
     local LinkedTargetUtilityRows = context.LinkedTargetUtilityRows
     local UI = WarlockHudUI
 
-    local spells = Panel("Warlock HUD - Target DoTs")
+    local spells = Panel("Grimoire - Target DoTs")
     local specAuras = WarlockHudSpecAuras
     local b = UI.Builder(spells, -50)
 
@@ -134,7 +134,7 @@ function WarlockHudOptionsTrackedAuras.Build(context)
     b:Section("Appearance", nil, {
         { text = "Test DoTs", width = 100, onClick = function()
             if not (WarlockHudPreview and WarlockHudPreview.DoTs()) then
-                print("|cffff7a7aWarlock HUD:|r The HUD must be built and a Target DoT enabled to preview.")
+                print("|cffff7a7aGrimoire:|r The HUD must be built and a Target DoT enabled to preview.")
             end
         end, tooltip = "Shows sample DoTs on the Target DoTs row that run out one after another, each pulsing in its refresh window. Nothing real is cast." },
         UI.ResetButton("Target DoTs", function()

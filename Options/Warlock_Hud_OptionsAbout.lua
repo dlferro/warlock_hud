@@ -4,7 +4,7 @@ WarlockHudOptionsAbout = {}
 function WarlockHudOptionsAbout.Build(context)
     local api = context.api
     local Panel, Text, Button = context.Panel, context.Text, context.Button
-    local about = Panel("Warlock HUD", false)
+    local about = Panel("Grimoire", false)
 
     local function Metadata(key)
         local value = C_AddOns and C_AddOns.GetAddOnMetadata
@@ -25,7 +25,7 @@ function WarlockHudOptionsAbout.Build(context)
     Button(about, "Open Edit Mode", 160, -145, 128, function()
         -- Blizzard's Edit Mode moves the HUD rows and the Soul Shards icon.
         if InCombatLockdown() or not EditModeManagerFrame or not ShowUIPanel then
-            print("|cffffc44dWarlock HUD:|r Open Edit Mode (Game Menu > Edit Mode) out of combat to move HUD rows.")
+            print("|cffffc44dGrimoire:|r Open Edit Mode (Game Menu > Edit Mode) out of combat to move HUD rows.")
             return
         end
         ShowUIPanel(EditModeManagerFrame)
@@ -59,7 +59,7 @@ function WarlockHudOptionsAbout.Build(context)
         line:SetJustifyH("LEFT")
         return line
     end
-    HelpLine("Settings: /whud or /whub", -220)
+    HelpLine("Settings: /grim, /grimoire or /whud", -220)
     HelpLine("Move rows and shards in Edit Mode.", -242)
     HelpLine("Bug reports: include the game version", -264)
     HelpLine("and steps to reproduce.", -285)
@@ -78,7 +78,7 @@ function WarlockHudOptionsAbout.Build(context)
         ReloadUI()
     end)
     StaticPopupDialogs.WARLOCKHUD_RESET_ALL = {
-        text = "Reset all Warlock HUD data to defaults?\nThis deletes every profile, setting, and saved character record. Export a share code first if you want a backup. The UI will reload.",
+        text = "Reset all Grimoire data to defaults?\nThis deletes every profile, setting, and saved character record. Export a share code first if you want a backup. The UI will reload.",
         button1 = "Reset Everything",
         button2 = CANCEL,
         OnAccept = function()

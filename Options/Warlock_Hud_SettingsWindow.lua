@@ -28,7 +28,7 @@ local previews = {}
 local previewHost
 local viewHeight = PAGE_HEIGHT
 local hint, retryButton
-local HINT = "Changes save immediately.\n/whud toggles this window."
+local HINT = "Changes save immediately.\n/grim toggles this window."
 
 -- Pages keep their 720x560 canvas; anything placed below it scrolls. The
 -- page's real height is the lowest shown widget on it.
@@ -305,7 +305,7 @@ local function CreateWindow()
 
     local version = AddonVersion()
     WarlockHudWindowChrome.Apply(frame,
-        "Warlock HUD Settings" .. (version and ("  |cff9a9aa0v" .. version .. "|r") or ""),
+        "Grimoire Settings" .. (version and ("  |cff9a9aa0v" .. version .. "|r") or ""),
         function() frame:Hide() end, 0.97, "WarlockHudSettingsFrameClose")
 
     -- Drag by the title bar only, so page widgets keep their own mouse input.
@@ -342,7 +342,7 @@ local function CreateWindow()
     logo:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     local name = sidebar:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     name:SetPoint("TOPLEFT", logo, "TOPRIGHT", 8, -1)
-    name:SetText("Warlock HUD")
+    name:SetText("Grimoire")
     local tagline = sidebar:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     tagline:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -3)
     tagline:SetText(version and ("Version " .. version) or "Settings")
@@ -633,7 +633,7 @@ function Window.CheckOverlaps(report)
 end
 
 -- Key binding (Bindings.xml) and global helpers.
-BINDING_HEADER_WARLOCKHUD = "Warlock HUD"
+BINDING_HEADER_WARLOCKHUD = "Grimoire"
 BINDING_NAME_WARLOCKHUD_TOGGLE_SETTINGS = "Toggle settings window"
 BINDING_NAME_WARLOCKHUD_TRIM_SHARD = "Trim one Soul Shard"
 _G["BINDING_NAME_CLICK WarlockHudLauncherButton:LeftButton"] = "Open or close the tool ring (Keep the ring open off)"

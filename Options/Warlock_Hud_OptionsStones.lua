@@ -5,7 +5,7 @@ function WarlockHudOptionsStones.Build(context)
     local Panel, Profile, RefreshAll = context.Panel, context.Profile, context.RefreshAll
     local UI = WarlockHudUI
 
-    local stones = Panel("Warlock HUD - Stones")
+    local stones = Panel("Grimoire - Stones")
     local b = UI.Builder(stones, -50)
 
     local function Stones()

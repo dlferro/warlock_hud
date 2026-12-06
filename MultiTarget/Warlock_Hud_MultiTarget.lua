@@ -929,7 +929,7 @@ local function GuardedRefresh()
     if ok then return result end
     failed = true
     if root and not InCombatLockdown() then root:Hide() end
-    print("Warlock HUD: Multi-Target window could not initialize: " .. tostring(result))
+    print("Grimoire: Multi-Target window could not initialize: " .. tostring(result))
     return false
 end
 
@@ -965,7 +965,7 @@ WarlockHudMultiTarget = {
         if damageDebug then
             WarlockHudMultiTarget.DamageSnapshot()
         end
-        print("Warlock HUD: Multi-Target ratio debug "
+        print("Grimoire: Multi-Target ratio debug "
             .. (damageDebug and "on" or "off") .. ".")
     end,
     PrintTargets = function()
@@ -1172,7 +1172,7 @@ events:SetScript("OnEvent", function(_, event, unit)
                     local refreshed = pcall(row.auras.UpdateAllAuras, row.auras)
                     if not refreshed and not auraWarning then
                         auraWarning = true
-                        print("Warlock HUD: Multi-Target native aura refresh was blocked; report this with /whub debug.")
+                        print("Grimoire: Multi-Target native aura refresh was blocked; report this with /whub debug.")
                     end
                 end
                 break

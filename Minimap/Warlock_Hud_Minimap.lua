@@ -76,7 +76,7 @@ local function CreateButton()
 
     button:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-        GameTooltip:SetText("Warlock HUD")
+        GameTooltip:SetText("Grimoire")
         GameTooltip:AddLine("Click to open settings. Drag to move around the minimap.",
             1, 1, 1, true)
         GameTooltip:Show()
@@ -106,7 +106,7 @@ local function CreateButton()
     button:SetScript("OnClick", function(self)
         if self.dragged or self.dragging then return end
         if not (WarlockHudToggleSettings and WarlockHudToggleSettings()) then
-            print("|cffff7a7aWarlock HUD:|r Settings are not ready yet. Try /whud.")
+            print("|cffff7a7aGrimoire:|r Settings are not ready yet. Try /grim.")
         end
     end)
     Place(Angle())

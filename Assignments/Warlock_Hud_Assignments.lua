@@ -80,7 +80,7 @@ local function Public(value)
 end
 
 local function Say(message)
-    print("|cff9482c9Warlock HUD:|r " .. message)
+    print("|cff9482c9Grimoire:|r " .. message)
 end
 
 local function Profile()
@@ -645,7 +645,7 @@ local function PlayerStatus()
     if #messages > 0 then return table.concat(messages, "  |  ") end
     if not Channel() then return "Solo choices are saved for this character." end
     if not registered then return "Group sync is unavailable on this client." end
-    return "Any group member using Warlock HUD can edit assignments."
+    return "Any group member using Grimoire can edit assignments."
 end
 
 local function NewButton(parent, label, width, x, y, handler)

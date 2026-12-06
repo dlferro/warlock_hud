@@ -533,7 +533,7 @@ end
 missingBar.MakeBarGlow = MakeBarGlow
 
 local function Report(message)
-    print("|cffff7a7aWarlock HUD:|r " .. message)
+    print("|cffff7a7aGrimoire:|r " .. message)
 end
 
 local GetSoulShardCount = WarlockHudShards.GetCount
@@ -1137,7 +1137,7 @@ end
 
 -- /whud stone: why the bar picks the stone it does.
 function WarlockHudStoneDebug()
-    local function Say(text) print("|cff9482c9Warlock HUD stone:|r " .. text) end
+    local function Say(text) print("|cff9482c9Grimoire stone:|r " .. text) end
     local parts = {}
     if C_SpecializationInfo and C_SpecializationInfo.GetActiveSpecGroup then
         local ok, value = pcall(C_SpecializationInfo.GetActiveSpecGroup)
@@ -2367,7 +2367,7 @@ local function BuildProcAnchor(saved, procOrder)
     procShade:SetColorTexture(0, 0.65, 0.85, 0.25)
     local procLabel = rowFrames.procMover:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     procLabel:SetPoint("BOTTOM", rowFrames.procMover, "TOP", 0, 5)
-    procLabel:SetText("Warlock HUD Procs")
+    procLabel:SetText("Grimoire Procs")
     rowFrames.procMover:SetScript("OnDragStart", function()
         if not InCombatLockdown() then rowFrames.procAnchor:StartMoving() end
     end)
@@ -2430,8 +2430,8 @@ local function BuildBuffAnchor(saved, buffOrder)
     buffShade:SetColorTexture(0, 0.65, 0.85, 0.25)
     local buffLabel = rowFrames.buffMover:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     buffLabel:SetPoint("BOTTOM", rowFrames.buffMover, "TOP", 0, 5)
-    buffLabel:SetText(missingBar.built and "Warlock HUD Missing Buffs"
-        or "Warlock HUD Buffs")
+    buffLabel:SetText(missingBar.built and "Grimoire Missing Buffs"
+        or "Grimoire Buffs")
     rowFrames.buffMover:SetScript("OnDragStart", function()
         if not InCombatLockdown() then rowFrames.buffAnchor:StartMoving() end
     end)
@@ -2504,7 +2504,7 @@ local function BuildConsumeAnchor(saved, consumeOrder)
     consumeShade:SetColorTexture(0, 0.65, 0.85, 0.25)
     local consumeLabel = consumeState.mover:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     consumeLabel:SetPoint("BOTTOM", consumeState.mover, "TOP", 0, 5)
-    consumeLabel:SetText("Warlock HUD Consumes")
+    consumeLabel:SetText("Grimoire Consumes")
     consumeState.mover:SetScript("OnDragStart", function()
         if not InCombatLockdown() then consumeState.anchor:StartMoving() end
     end)
@@ -2570,7 +2570,7 @@ local function BuildCooldownAnchor(saved, cooldownOrder)
     cooldownShade:SetColorTexture(0, 0.65, 0.85, 0.25)
     local cooldownLabel = rowFrames.cooldownMover:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     cooldownLabel:SetPoint("BOTTOM", rowFrames.cooldownMover, "TOP", 0, 5)
-    cooldownLabel:SetText(linked and "" or "Warlock HUD Cooldowns")
+    cooldownLabel:SetText(linked and "" or "Grimoire Cooldowns")
     rowFrames.cooldownMover:SetScript("OnDragStart", function()
         if linked then
             -- Dragging any part of the block moves the whole block.
@@ -2643,7 +2643,7 @@ local function BuildMainAnchor(saved, mainOrder)
     moverShade:SetColorTexture(0, 0.65, 0.85, 0.25)
     local moverLabel = rowFrames.editMover:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     moverLabel:SetPoint("BOTTOM", rowFrames.editMover, "TOP", 0, 5)
-    moverLabel:SetText("Warlock HUD")
+    moverLabel:SetText("Grimoire")
     rowFrames.editMover:SetScript("OnDragStart", function()
         if not InCombatLockdown() then
             rowFrames.hudAnchor:StartMoving()
@@ -3547,7 +3547,7 @@ local function Build()
     WarlockHudPositionAssignmentHighlights()
     if WarlockHudBars then
         local ok, err = pcall(WarlockHudBars.Attach)
-        if not ok then print("|cffff7a7aWarlock HUD:|r Mana bar failed: " .. tostring(err)) end
+        if not ok then print("|cffff7a7aGrimoire:|r Mana bar failed: " .. tostring(err)) end
     end
 end
 
@@ -3857,6 +3857,8 @@ end)
 
 SLASH_WARLOCKHUD1 = "/whud"
 SLASH_WARLOCKHUD2 = "/whub"
+SLASH_WARLOCKHUD3 = "/grim"
+SLASH_WARLOCKHUD4 = "/grimoire"
 local function DebugState()
     local db = WarlockHudDB
     local output = WarlockHudTraceHUD or Report

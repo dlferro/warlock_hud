@@ -89,12 +89,12 @@ end
 function WarlockHudExpiryGlow.Debug(option)
     if option == "bar" then
         if InCombatLockdown() then
-            print("|cffff7a7aWarlock HUD glow:|r toggle the raw bar out of combat.")
+            print("|cffff7a7aGrimoire glow:|r toggle the raw bar out of combat.")
             return
         end
         glowState.rawBar = not glowState.rawBar
         for _, glow in ipairs(glows) do pcall(WarlockHudExpiryGlow.Layout, glow, true) end
-        print("|cffff7a7aWarlock HUD glow:|r raw duration bar "
+        print("|cffff7a7aGrimoire glow:|r raw duration bar "
             .. (glowState.rawBar and "shown (red fill across each DoT icon)" or "hidden"))
         return
     end
@@ -108,7 +108,7 @@ function WarlockHudExpiryGlow.Debug(option)
             glow.needsLayout and "pending" or "done")
     end
     if #lines == 0 then lines[1] = "no DoT icons created yet; cast a DoT first" end
-    for _, line in ipairs(lines) do print("|cffff7a7aWarlock HUD glow:|r " .. line) end
+    for _, line in ipairs(lines) do print("|cffff7a7aGrimoire glow:|r " .. line) end
 end
 
 -- How long the glow takes to appear once the refresh window starts.

@@ -13,7 +13,7 @@ local function Profile()
     return WarlockHudAPI and WarlockHudAPI.GetProfile and WarlockHudAPI.GetProfile()
 end
 
-local function Report(text) print("|cffff7a7aWarlock HUD:|r " .. text) end
+local function Report(text) print("|cffff7a7aGrimoire:|r " .. text) end
 
 function restock.Target(profile, reagent)
     local targets = profile and profile.restockTargets

@@ -6,7 +6,7 @@ function WarlockHudOptionsSummons.Build(context)
     local Panel, Profile, MarkChanged = context.Panel, context.Profile, context.MarkChanged
     local UI = WarlockHudUI
 
-    local summons = Panel("Warlock HUD - Summons")
+    local summons = Panel("Grimoire - Summons")
     local b = UI.Builder(summons, -50)
     b:Note("Players who type a request word in group chat join the summon queue. Open it from the shard orb, the Utility Bar, or /whud summonqueue.")
 
@@ -34,7 +34,7 @@ function WarlockHudOptionsSummons.Build(context)
                 if value then
                     Profile().summonKeywords = value
                 else
-                    print("|cffff7a7aWarlock HUD:|r Enter 1-8 comma-separated words, each 1-16 letters or digits.")
+                    print("|cffff7a7aGrimoire:|r Enter 1-8 comma-separated words, each 1-16 letters or digits.")
                 end
             end, rebuild = false })
 

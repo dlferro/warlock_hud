@@ -285,13 +285,15 @@ local function StoneEntries()
 end
 
 ---------------------------------------------------------------------------
--- Water, food and bandages: the best one in your bags. Items are sorted by
--- what they do (their use spell is Drink, Food or First Aid), then by
+-- Water, food, bandages and potions: the best one in your bags. Items are
+-- sorted by what they do (their use spell is Drink, Food, First Aid,
+-- Restore Mana or Healing Potion), then by
 -- item level, the best you can use first. Secure buttons can only change
 -- out of combat, so the pick is refreshed on every bag change outside it;
 -- in combat a button keeps the item it had.
 ---------------------------------------------------------------------------
-local CONSUMABLE_KINDS = { water = "Drink", food = "Food", bandage = "First Aid" }
+local CONSUMABLE_KINDS = { water = "Drink", food = "Food", bandage = "First Aid",
+    manapot = "Restore Mana", healthpot = "Healing Potion" }
 local consumablePick = {}
 
 local function ItemKinds(itemID)
@@ -443,7 +445,7 @@ function bar.Refresh()
     if not shown then return end
     -- Saved order; a tile's checkmark on the Utility Bar page hides it.
     local visible = 0
-    for _, orderKey in ipairs(p.utilityBarOrder or { "ubshards", "ubdemon", "ubbuffs", "ubstones", "ubsacrifice", "ubsummon", "ubwater", "ubfood", "ubbandage" }) do
+    for _, orderKey in ipairs(p.utilityBarOrder or { "ubshards", "ubdemon", "ubbuffs", "ubstones", "ubsacrifice", "ubsummon", "ubwater", "ubfood", "ubbandage", "ubmanapot", "ubhealthpot" }) do
         local button = buttons[orderKey:sub(3)]
         if button then
             -- Demonic Sacrifice shows only when talented.
@@ -506,7 +508,7 @@ local function Build()
     PlaceAnchor()
 
     local order = { "shards", "demon", "buffs", "stones", "sacrifice", "summon",
-        "water", "food", "bandage" }
+        "water", "food", "bandage", "manapot", "healthpot" }
     local fallbacks = {
         shards = C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(SHARD_ID),
         demon = C_Spell.GetSpellTexture(688),
@@ -517,11 +519,13 @@ local function Build()
         water = C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(8079),
         food = C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(8952),
         bandage = C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(14530),
+        manapot = C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(13444),
+        healthpot = C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(13446),
     }
     local titles = { shards = "Soul Shards", demon = "Summon demon",
         buffs = "Warlock buffs", stones = "Stones", sacrifice = "Demonic Sacrifice",
         summon = "Ritual of Summoning", water = "Water", food = "Food",
-        bandage = "Bandage" }
+        bandage = "Bandage", manapot = "Mana potion", healthpot = "Health potion" }
     for index, key in ipairs(order) do
         local button = MakeIconButton(anchor, key ~= "shards", fallbacks[key])
         button:SetPoint("LEFT", anchor, "LEFT", (index - 1) * (Size() + SPACING), 0)

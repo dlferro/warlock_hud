@@ -15,6 +15,7 @@ local LABELS = {
     ubshards = "Soul Shards", ubdemon = "Summon demon", ubbuffs = "Warlock buffs",
     ubstones = "Stones", ubsacrifice = "Demonic Sacrifice", ubsummon = "Ritual of Summoning",
     ubwater = "Water", ubfood = "Food", ubbandage = "Bandage",
+    ubmanapot = "Mana potion", ubhealthpot = "Health potion",
     banish = "Banish",
     conflagrate = "Conflagrate",
     deathcoil = "Death Coil", shadowward = "Shadow Ward",
@@ -53,7 +54,8 @@ local TILE_LABELS = { motw = "Wild", breath = "Breath",
     demonicbrand = "Brand", demon = "Missing Demon",
     ubshards = "Shards", ubdemon = "Demon", ubbuffs = "Buffs", ubstones = "Stones",
     ubsacrifice = "Sacrifice", ubsummon = "Summon",
-    ubwater = "Water", ubfood = "Food", ubbandage = "Bandage" }
+    ubwater = "Water", ubfood = "Food", ubbandage = "Bandage",
+    ubmanapot = "Mana Pot", ubhealthpot = "Health Pot" }
 
 local ICON_HELP = {
     corruption = "Target DoT. Shows its active aura countdown.",
@@ -358,6 +360,7 @@ local function IconForKey(key)
         phalanx = 250329, whale = 250348,
         ubshards = 6265, ubstones = 5512, weaponoil = 20749,
         ubwater = 8079, ubfood = 8952, ubbandage = 14530,
+        ubmanapot = 13444, ubhealthpot = 13446,
     }
     if itemIDs[key] and C_Item and C_Item.GetItemIconByID then
         local itemIcon = C_Item.GetItemIconByID(itemIDs[key])
@@ -1291,25 +1294,25 @@ Check(utilityPanel, 20, -75, "Show the utility bar",
         if WarlockHudUtilityBar then WarlockHudUtilityBar.Refresh() end
     end, "Its Shards button replaces the standalone Soul Shards icon.")
 OrderSection(utilityPanel, "Buttons", "utilityBarOrder",
-    { "ubshards", "ubdemon", "ubbuffs", "ubstones", "ubsacrifice", "ubsummon", "ubwater", "ubfood", "ubbandage" }, -120, 5, function()
-        Profile().utilityBarOrder = { "ubshards", "ubdemon", "ubbuffs", "ubstones", "ubsacrifice", "ubsummon", "ubwater", "ubfood", "ubbandage" }
+    { "ubshards", "ubdemon", "ubbuffs", "ubstones", "ubsacrifice", "ubsummon", "ubwater", "ubfood", "ubbandage", "ubmanapot", "ubhealthpot" }, -120, 5, function()
+        Profile().utilityBarOrder = { "ubshards", "ubdemon", "ubbuffs", "ubstones", "ubsacrifice", "ubsummon", "ubwater", "ubfood", "ubbandage", "ubmanapot", "ubhealthpot" }
         for _, key in ipairs(Profile().utilityBarOrder) do Profile().enabled[key] = nil end
         MarkChanged(false)
     end, 162, 68, true, true, 80, 76)
 Text(utilityPanel, "Drag the gold grips to reorder. The checkmark shows or hides a button.",
-    20, -300, "GameFontHighlightSmall")
+    20, -368, "GameFontHighlightSmall")
 Text(utilityPanel, "Shards: click trims one shard above your keep count (see Soul Shards).",
-    20, -330, "GameFontHighlightSmall")
+    20, -398, "GameFontHighlightSmall")
 Text(utilityPanel, "Demon: click summons your last pick. Buffs: click casts your armor.",
-    20, -348, "GameFontHighlightSmall")
+    20, -416, "GameFontHighlightSmall")
 Text(utilityPanel, "Stones: click uses or creates a Healthstone; hover for Soulstone and weapon stone.",
-    20, -366, "GameFontHighlightSmall")
-Text(utilityPanel, "Water, Food, Bandage: click uses the best one in your bags (bandages on yourself); the number is how many you have.",
-    20, -384, "GameFontHighlightSmall")
-Text(utilityPanel, "Icon size", 20, -418, "GameFontNormal")
-SizeSlider(utilityPanel, "Utility button size", "utilityBarSize", 16, 64, 20, -443)
+    20, -434, "GameFontHighlightSmall")
+Text(utilityPanel, "Water, Food, Bandage, potions: click uses the best one in your bags (bandages on yourself); the number is how many you have.",
+    20, -452, "GameFontHighlightSmall")
+Text(utilityPanel, "Icon size", 20, -486, "GameFontNormal")
+SizeSlider(utilityPanel, "Utility button size", "utilityBarSize", 16, 64, 20, -511)
 do
-    local demons = WarlockHudUI.Builder(utilityPanel, -473)
+    local demons = WarlockHudUI.Builder(utilityPanel, -541)
     demons:Section("Demons")
     demons:Row({ type = "dropdown", text = "Sayaad", key = "sayaadPick", default = "Succubus",
         tooltip = "Succubus and Incubus have separate summon spells and abilities. When you know both, every demon summon (Utility Bar, missing-demon icon, Demonic Sacrifice steps) uses this one.",

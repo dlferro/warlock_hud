@@ -212,10 +212,13 @@ function WarlockHudProfile.CreateNormalizer(keys)
         -- Raid Tools: curse warnings and Banish/Fear timers.
         for key, default in pairs({ raidCurseWarn = true, raidCurseOther = true,
             raidCurseCombatOnly = true, raidCurseGroupOnly = true,
-            ccEnabled = true, ccLocked = false, ccSound = true, ccScreenWarning = true,
-            ccSoulstone = true }) do
+            ccEnabled = true, ccLocked = false, ccSound = true, ccScreenWarning = true }) do
             if type(p[key]) ~= "boolean" then p[key] = default end
         end
+        -- The Soulstone row left the timer window (its countdown is under the
+        -- Soulstone icon now).
+        p.ccSoulstone = nil
+        if type(WarlockHudDB) == "table" then WarlockHudDB.soulstoneTimer = nil end
         for key, limits in pairs({ ccWarnSeconds = { 5, 1, 15 }, ccScale = { 100, 50, 200 } }) do
             p[key] = math.max(limits[2], math.min(limits[3],
                 math.floor((tonumber(p[key]) or limits[1]) + 0.5)))

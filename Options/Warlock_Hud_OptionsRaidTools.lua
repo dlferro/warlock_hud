@@ -75,7 +75,7 @@ function WarlockHudOptionsRaidTools.Build(context)
     end
 
     -- Banish / Fear --------------------------------------------------------
-    Text(panel, "Banish, Fear and Soulstone timers", 20, -240, "GameFontNormal")
+    Text(panel, "Banish and Fear timers", 20, -240, "GameFontNormal")
     Text(panel, "A bar for your current Banish and Fear target, with its raid marker, and a warning before it ends.",
         20, -262, "GameFontHighlightSmall")
     Toggle(20, -284, "Show Banish / Fear timers", "ccEnabled",
@@ -90,8 +90,6 @@ function WarlockHudOptionsRaidTools.Build(context)
         "Plays the raid warning sound at the warning time, and when a cast is resisted or breaks early.")
     Toggle(370, -312, "Center-screen warning", "ccScreenWarning",
         "Shows a local raid-warning style message. Nothing is sent to chat.")
-    Toggle(20, -340, "Soulstone timer (30 min)", "ccSoulstone",
-        "Adds a bar with the name of the player you put a Soulstone on and the time left on it. It is kept across /reload.")
 
     local function AddSlider(label, key, minimum, maximum, step, y, suffix, tooltip)
         local labelText = Text(panel, label, 20, y, "GameFontHighlight")
@@ -137,24 +135,24 @@ function WarlockHudOptionsRaidTools.Build(context)
             valueText:SetText(value .. suffix)
         end
     end
-    AddSlider("Warn before it ends", "ccWarnSeconds", 1, 15, 1, -378, " sec",
+    AddSlider("Warn before it ends", "ccWarnSeconds", 1, 15, 1, -350, " sec",
         "The bar turns red and pulses, and the warning plays, this many seconds before the timer runs out.")
-    AddSlider("Timer window scale", "ccScale", 50, 200, 10, -413, "%")
+    AddSlider("Timer window scale", "ccScale", 50, 200, 10, -385, "%")
 
-    Button(panel, "Test timers", 20, -448, 140, function()
+    Button(panel, "Test timers", 20, -420, 140, function()
         if raid then raid.Test() end
     end)
-    Button(panel, "Reset position", 170, -446, 140, function()
+    Button(panel, "Reset position", 170, -418, 140, function()
         if raid then raid.ResetPosition() end
     end)
-    local ccStatus = Text(panel, "", 20, -483, "GameFontHighlightSmall")
+    local ccStatus = Text(panel, "", 20, -455, "GameFontHighlightSmall")
     ccStatus:SetWidth(680)
     ccStatus:SetJustifyH("LEFT")
     refreshers[#refreshers + 1] = function()
         ccStatus:SetText(raid and raid.Status and ("Durations: " .. raid.Status()) or "")
     end
     Text(panel, "Fear can break early from damage. Without combat log access the bar shows when it should end, not when it broke.",
-        20, -503, "GameFontDisableSmall")
+        20, -475, "GameFontDisableSmall")
     if raid then
         -- Assignments can change from the group window or another Warlock.
         local previous = WarlockHudRefreshAssignmentIcons

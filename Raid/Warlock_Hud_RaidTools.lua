@@ -279,22 +279,11 @@ local KINDS = {
         ranks = { [710] = 20, [18647] = 30 } },
     { key = "fear", name = "Fear", color = { 0.85, 0.45, 0.15 }, fallback = 20,
         ranks = { [5782] = 10, [6213] = 15, [6215] = 20 } },
-    -- Soulstone on a friend: 30 minutes, from using the stone. It is a
-    -- reminder to put a new one up, so it outlives the target's death, has
-    -- no early warning, and survives a reload.
-    { key = "soulstone", name = "Soulstone", color = { 0.6, 0.3, 0.9 }, fallback = 1800,
-        friendly = true, fixed = true, icon = 136210,
-        ranks = { [20707] = 1800, [20762] = 1800, [20763] = 1800, [20764] = 1800,
-            [20765] = 1800 } },
 }
-KINDS[3].alias = "Soulstone Resurrection"
 local KIND_BY_ID, KIND_BY_NAME = {}, {}
 for _, kind in ipairs(KINDS) do
     KIND_BY_NAME[kind.name] = kind
     for id in pairs(kind.ranks) do KIND_BY_ID[id] = kind end
-end
-for _, kind in ipairs(KINDS) do
-    if kind.alias then KIND_BY_NAME[kind.alias] = kind end
 end
 
 local entries = {}          -- kind.key -> active timer
@@ -306,14 +295,14 @@ local combatLogReadable
 local function LearnDurations()
     if InCombatLockdown() then return end
     for _, kind in ipairs(KINDS) do
-        local id = not kind.fixed and CurrentID(kind.name)
+        local id = CurrentID(kind.name)
         kind.currentID = id or kind.currentID
         local text = id and C_Spell and C_Spell.GetSpellDescription
             and Read(C_Spell.GetSpellDescription, id)
         local seconds = type(text) == "string"
             and tonumber(text:match("up to%s+(%d+)%s+sec") or text:match("(%d+)%s+sec"))
         if seconds and seconds >= 3 and seconds <= 120 then kind.learned = seconds end
-        if id then kind.icon = SpellTexture(id) or kind.icon end
+        kind.icon = SpellTexture(id) or kind.icon
     end
 end
 
@@ -392,31 +381,11 @@ local function Finish(entry, reason)
     end
 end
 
--- The Soulstone timer is kept in saved variables with wall-clock time, so
--- it survives a reload or relog.
-local function SaveSoulstone(entry)
-    if type(WarlockHudDB) ~= "table" then return end
-    if not entry then WarlockHudDB.soulstoneTimer = nil return end
-    WarlockHudDB.soulstoneTimer = { name = entry.name,
-        endsAt = time() + (entry.start + entry.dur - GetTime()) }
-end
-
-local function RestoreSoulstone()
-    local saved = type(WarlockHudDB) == "table" and WarlockHudDB.soulstoneTimer
-    if type(saved) ~= "table" or type(saved.endsAt) ~= "number" then return end
-    local remaining = saved.endsAt - time()
-    if remaining <= 0 then WarlockHudDB.soulstoneTimer = nil return end
-    local kind = KIND_BY_NAME.Soulstone
-    entries.soulstone = { kind = kind, name = saved.name, dur = kind.fallback,
-        start = GetTime() - (kind.fallback - remaining), icon = kind.icon }
-end
-
 local function OnCast(spellID, castGUID)
     local kind = KindFor(spellID)
     if not kind then return end
     local p = Profile()
     if not p or p.ccEnabled == false then return end
-    if kind.friendly and p.ccSoulstone == false then return end
     local target = (castGUID and pendingCasts[castGUID]) or CastTarget(nil) or {}
     if castGUID then pendingCasts[castGUID] = nil end
     local now = GetTime()
@@ -425,10 +394,6 @@ local function OnCast(spellID, castGUID)
         start = now, dur = DurationFor(kind, spellID),
         icon = SpellTexture(spellID) or kind.icon,
     }
-    if kind.friendly then
-        entries[kind.key].guid = nil -- never dropped when the friend dies
-        SaveSoulstone(entries[kind.key])
-    end
     testUntil = nil
 end
 
@@ -547,9 +512,7 @@ local function ShowBar(bar, entry, now, warnSeconds)
         bar.status:SetAlpha(1)
     else
         bar.status:SetValue(entry.dur > 0 and remaining / entry.dur or 0)
-        text = remaining >= 60 and string.format("%d:%02d", math.floor(remaining / 60),
-                math.floor(remaining % 60))
-            or remaining >= 10 and string.format("%d", remaining)
+        text = remaining >= 10 and string.format("%d", remaining)
             or string.format("%.1f", remaining)
         if remaining <= warnSeconds then
             r, g, b = 0.95, 0.15, 0.1
@@ -580,7 +543,6 @@ local function TestEntries(now)
     return {
         { kind = KINDS[1], name = "Test Elemental", marker = 6, start = start, dur = 30 },
         { kind = KINDS[2], name = "Test Hound", marker = 2, start = start + 2, dur = 20 },
-        { kind = KINDS[3], name = "Test Priest", start = now - 300, dur = 1800 },
     }
 end
 
@@ -612,11 +574,7 @@ local function Update()
                     end
                 elseif remaining <= 0 then
                     Finish(entry, "expired")
-                    if kind.friendly then SaveSoulstone(nil) end
-                elseif kind.friendly and p.ccSoulstone == false then
-                    entries[kind.key] = nil
-                    entry = nil
-                elseif remaining <= warnSeconds and not entry.warned and not kind.friendly then
+                elseif remaining <= warnSeconds and not entry.warned then
                     entry.warned = true
                     Warn(kind.name .. " on " .. TargetLabel(entry) .. " ends in "
                         .. math.ceil(remaining) .. " sec!", 1, 0.3, 0.2)
@@ -661,8 +619,8 @@ local function Build()
     WarlockHudWindowChrome.AddBorder(root.chrome)
     root.hint = root:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     root.hint:SetPoint("CENTER", root, "CENTER")
-    root.hint:SetText("Banish / Fear / Soulstone timers - drag to move")
-    bars = { NewBar(1), NewBar(2), NewBar(3) }
+    root.hint:SetText("Banish / Fear timers - drag to move")
+    bars = { NewBar(1), NewBar(2) }
     root:SetScript("OnDragStart", function(self)
         local p = Profile()
         if p and not p.ccLocked and not InCombatLockdown() then self:StartMoving() end
@@ -676,7 +634,7 @@ local function Build()
         local p = Profile()
         if not p or p.ccLocked then return end
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText("Banish / Fear / Soulstone timers")
+        GameTooltip:SetText("Banish / Fear timers")
         GameTooltip:AddLine("Drag to move. Lock it on the Raid Tools settings page.", 1, 1, 1, true)
         GameTooltip:Show()
     end)
@@ -689,7 +647,6 @@ local function Build()
         Update()
     end)
     LearnDurations()
-    RestoreSoulstone()
     Place()
     Update()
 end

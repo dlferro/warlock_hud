@@ -242,8 +242,13 @@ end
 function WarlockHudSoulstoneText()
     if StoneOptions().soulstoneTracker == false then return nil end
     local state = SoulstoneState()
-    if state and state.status == "APPLIED" and state.observed then
-        if state.expiresAt and time() >= state.expiresAt then
+    -- Shown from the cast on, not only once the aura has been seen: the
+    -- aura is often unreadable (combat, out of range). Without a read expiry
+    -- the estimate is 30 minutes from the cast.
+    if state and state.status == "APPLIED" and (state.observed or state.appliedAt) then
+        local expiresAt = state.expiresAt
+            or (type(state.appliedAt) == "number" and state.appliedAt + 1800)
+        if expiresAt and time() >= expiresAt then
             state.status = "EXPIRED (EST.)"
             state.statusAt = time()
             if StoneOptions().notifySoulstoneLoss == true then
@@ -253,8 +258,8 @@ function WarlockHudSoulstoneText()
         else
             local label = StoneOptions().showSoulstoneName == false
                 and "APPLIED" or (state.recipientName or "APPLIED")
-            if StoneOptions().showSoulstoneCountdown ~= false and state.expiresAt then
-                local remaining = math.max(0, state.expiresAt - time())
+            if StoneOptions().showSoulstoneCountdown ~= false and expiresAt then
+                local remaining = math.max(0, expiresAt - time())
                 return label .. " - " .. string.format("%d:%02d", math.floor(remaining / 60), remaining % 60)
             end
             return label
@@ -881,7 +886,11 @@ events:SetScript("OnEvent", function(_, event, ...)
     if not api.IsAddonEnabled() then return end
     if event == "PLAYER_LOGIN" then
         local state = SoulstoneState()
-        if state and state.status == "APPLIED" then
+        local appliedAt = state and tonumber(state.appliedAt)
+        if state and state.status == "APPLIED" and appliedAt and time() < appliedAt + 1800 then
+            -- Still within its 30 minutes: keep the countdown across a reload.
+            state.observed = false
+        elseif state and state.status == "APPLIED" then
             state.status = "LAST APPLIED / UNKNOWN"
             state.statusAt = time()
             state.observed = false

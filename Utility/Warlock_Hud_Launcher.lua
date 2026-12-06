@@ -1,14 +1,29 @@
--- Floating Warlock HUD button: a small icon you can place anywhere on the
--- screen. Left-click opens a menu of Warlock HUD windows, right-click opens
--- the settings, Shift-drag moves it. It does no work until clicked or
--- dragged (no OnUpdate while idle).
+-- Shard orb: a round Soul Shard button you can place anywhere on the
+-- screen. It shows your shard count (red when low, amber when too many) and
+-- a trim badge when you carry more than you keep.
+--   Left-click: fans the Utility Bar out in a ring around the orb (a secure
+--     snippet, so it opens and closes in combat too). With the Utility Bar
+--     set to "row" or turned off, left-click opens the windows menu.
+--   Right-click: menu of Warlock HUD windows.
+--   Shift-drag: move (out of combat).
+-- Fix-it pop-outs sit under the orb while the ring is closed: one button
+-- for each missing armor, demon, Healthstone, Soulstone or Soul Link, and
+-- Ritual of Summoning while someone waits. They are secure buttons updated
+-- out of combat from the combined missing bar's answers (no aura scans).
 WarlockHudLauncher = {}
 
 local launcher = WarlockHudLauncher
 local GOLD = { 1, 0.82, 0.2 }
-local SIZE = 34
+local FEL = { 0.58, 0.51, 0.79 }
 local DEFAULT_X, DEFAULT_Y = -330, -170
-local button, menu
+local MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+local FIXIT_KEYS = { "armor", "demon", "healthstone", "soulstone", "soullink" }
+local FIXIT_TITLES = { armor = "Armor missing", demon = "Demon missing",
+    healthstone = "No Healthstone", soulstone = "No Soulstone", soullink = "Soul Link off",
+    summon = "Summon waiting" }
+local orb, menu, fixits
+local fixitButtons = {}
+local pending = false
 
 local function Profile()
     return WarlockHudAPI and WarlockHudAPI.GetProfile and WarlockHudAPI.GetProfile() or nil
@@ -18,28 +33,42 @@ local function Print(text)
     print("|cff9482c9Warlock HUD:|r " .. text)
 end
 
+local function RingOn()
+    local p = Profile()
+    local bar = WarlockHudUtilityBar
+    return p ~= nil and p.utilityBarStyle ~= "row" and p.utilityBarEnabled ~= false
+        and bar and bar.Anchor and bar.Anchor() ~= nil
+end
+
 local function Place()
     local p = Profile()
     local x = p and tonumber(p.launcherX) or DEFAULT_X
     local y = p and tonumber(p.launcherY) or DEFAULT_Y
-    button:ClearAllPoints()
-    button:SetPoint("CENTER", UIParent, "CENTER", x, y)
+    orb:ClearAllPoints()
+    orb:SetPoint("CENTER", UIParent, "CENTER", x, y)
 end
 
 local function SavePosition()
     local p = Profile()
     if not p then return end
-    local bx, by = button:GetCenter()
+    local bx, by = orb:GetCenter()
     local ux, uy = UIParent:GetCenter()
     if not bx or not ux then return end
-    local scale = button:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    local scale = orb:GetEffectiveScale() / UIParent:GetEffectiveScale()
     p.launcherX = math.floor(bx * scale - ux + 0.5)
     p.launcherY = math.floor(by * scale - uy + 0.5)
     Place()
 end
 
+local function Round(texture, owner)
+    local mask = owner:CreateMaskTexture()
+    mask:SetTexture(MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    mask:SetAllPoints(texture)
+    texture:AddMaskTexture(mask)
+end
+
 ---------------------------------------------------------------------------
--- Menu
+-- Windows menu (right-click)
 ---------------------------------------------------------------------------
 local ITEMS = {
     { text = "Summon queue", run = function()
@@ -111,10 +140,10 @@ local function BuildMenu()
         y = y - 22
     end
     menu:SetSize(width, -y + 6)
-    -- Closes a moment after the pointer leaves it and the button. The
-    -- check runs only while the menu is open.
+    -- Closes a moment after the pointer leaves it and the orb. The check
+    -- runs only while the menu is open.
     menu:SetScript("OnUpdate", function(self, elapsed)
-        if self:IsMouseOver() or (button and button:IsMouseOver()) then
+        if self:IsMouseOver() or (orb and orb:IsMouseOver()) then
             self.away = 0
             return
         end
@@ -133,83 +162,310 @@ local function ToggleMenu()
     end
     GameTooltip:Hide()
     menu:ClearAllPoints()
-    local _, y = button:GetCenter()
+    local _, y = orb:GetCenter()
     local _, height = UIParent:GetCenter()
     if y and height and y > height then
-        menu:SetPoint("TOPLEFT", button, "BOTTOMRIGHT", -4, -2)
+        menu:SetPoint("TOPLEFT", orb, "BOTTOMRIGHT", -4, -2)
     else
-        menu:SetPoint("BOTTOMLEFT", button, "TOPRIGHT", -4, 2)
+        menu:SetPoint("BOTTOMLEFT", orb, "TOPRIGHT", -4, 2)
     end
     menu:Show()
 end
 
 ---------------------------------------------------------------------------
--- Button
+-- Shard count, ring colour and trim badge
+---------------------------------------------------------------------------
+function launcher.UpdateCount()
+    if not orb then return end
+    local p = Profile()
+    local shards = WarlockHudShards
+    local count = shards and shards.GetCount()
+    local state = count and p and shards.WarningState(count, p) or "NORMAL"
+    local color = state == "LOW" and { 1, 0.2, 0.2 } or state == "HIGH" and { 1, 0.72, 0.1 } or FEL
+    orb.border:SetVertexColor(color[1], color[2], color[3], 1)
+    orb.count:SetShown(p == nil or p.orbShowCount ~= false)
+    orb.count:SetText(count and tostring(count) or "")
+    orb.count:SetTextColor(state == "LOW" and 1 or 1, state == "LOW" and 0.35 or state == "HIGH" and 0.85 or 1,
+        state == "LOW" and 0.35 or state == "HIGH" and 0.2 or 1)
+    if state == "NORMAL" then orb.warnPulse:Stop(); orb.warn:Hide()
+    else
+        orb.warn:SetVertexColor(color[1], color[2], color[3], 1)
+        orb.warn:Show()
+        if not orb.warnPulse:IsPlaying() then orb.warnPulse:Play() end
+    end
+    -- Trim badge: more shards than you keep. A plain button child, so it
+    -- can change in combat; the click is the press the game needs to delete.
+    local keep = p and shards and shards.KeepCount(p)
+    local extra = type(count) == "number" and type(keep) == "number" and keep > 0 and count > keep
+    orb.trim:SetAlpha(extra and 1 or 0)
+    orb.trim:EnableMouse(extra and true or false)
+    if extra then orb.trim.text:SetText("-" .. (count - keep)) end
+end
+
+---------------------------------------------------------------------------
+-- Fix-it pop-outs
+---------------------------------------------------------------------------
+local function FixitSize()
+    local p = Profile()
+    return math.max(22, math.floor((p and p.orbSize or 42) * 0.7))
+end
+
+local function MakeFixit(key)
+    local button = CreateFrame("Button", nil, fixits, "SecureActionButtonTemplate")
+    button:RegisterForClicks("AnyUp", "AnyDown")
+    local back = button:CreateTexture(nil, "BACKGROUND")
+    back:SetPoint("TOPLEFT", button, "TOPLEFT", -2, 2)
+    back:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 2, -2)
+    back:SetTexture(MASK)
+    back:SetVertexColor(key == "summon" and 0.3 or 1, key == "summon" and 1 or 0.3,
+        key == "summon" and 0.4 or 0.25, 1)
+    button.icon = button:CreateTexture(nil, "ARTWORK")
+    button.icon:SetAllPoints(button)
+    Round(button.icon, button)
+    local highlight = button:CreateTexture(nil, "HIGHLIGHT")
+    highlight:SetAllPoints(button)
+    highlight:SetTexture(MASK)
+    highlight:SetVertexColor(1, 1, 1, 0.2)
+    button.badge = button:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+    button.badge:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 2, -2)
+    button:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(FIXIT_TITLES[key])
+        GameTooltip:AddLine(self.action and ("Click: " .. (self.action.label or "fix it"))
+            or "Nothing to click.", 0.4, 1, 0.4, true)
+        if key == "summon" then
+            GameTooltip:AddLine("Right-click: open the summon queue.", 0.4, 1, 0.4, true)
+        end
+        GameTooltip:Show()
+    end)
+    button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    if key == "summon" then
+        button:SetAttribute("type2", "whudsummonqueue")
+        local last = 0
+        button:HookScript("PostClick", function(_, mouseButton)
+            if mouseButton ~= "RightButton" or not WarlockHudOpenSummonQueue then return end
+            if GetTime() - last < 0.4 then return end
+            last = GetTime()
+            WarlockHudOpenSummonQueue()
+        end)
+    end
+    button:Hide()
+    fixitButtons[key] = button
+    return button
+end
+
+local function ApplyFixit(button, action)
+    button:SetAttribute("type", action and action.type or nil)
+    button:SetAttribute("spell", action and action.spell or nil)
+    button:SetAttribute("item", action and action.item or nil)
+    button:SetAttribute("macrotext", action and action.macrotext or nil)
+    button.action = action
+    local texture
+    if action and action.itemID and C_Item and C_Item.GetItemIconByID then
+        texture = C_Item.GetItemIconByID(action.itemID)
+    elseif action and action.spell and C_Spell and C_Spell.GetSpellTexture then
+        texture = C_Spell.GetSpellTexture(action.spell)
+    end
+    button.icon:SetTexture(texture or 134400)
+end
+
+local function UpdateFixits()
+    if not orb or not fixits then return end
+    if InCombatLockdown() then
+        pending = true
+        return
+    end
+    local p = Profile()
+    local api = WarlockHudAPI
+    local on = p and p.orbFixits ~= false and orb:IsShown()
+    local header = WarlockHudUtilityBar and WarlockHudUtilityBar.Header and WarlockHudUtilityBar.Header()
+    if header then header:SetAttribute("fixitson", on or nil) end
+    orb:SetAttribute("fixitson", on or nil)
+    local shown = {}
+    if on then
+        local states = api.MissingStates and api.MissingStates() or {}
+        for _, key in ipairs(FIXIT_KEYS) do
+            local action = states[key] and api.MissingBarAction(key)
+            if action then shown[#shown + 1] = { key = key, action = action } end
+        end
+        local queue = WarlockHudGetSummonQueue and WarlockHudGetSummonQueue() or {}
+        local ritual = #queue > 0 and p.summonQueueEnabled ~= false
+            and api.HighestKnownSpell({ "Ritual of Summoning" })
+        if ritual then
+            shown[#shown + 1] = { key = "summon", badge = #queue,
+                action = { type = "spell", spell = ritual, label = "Cast Ritual of Summoning on your target" } }
+        end
+    end
+    for _, button in pairs(fixitButtons) do button:Hide() end
+    -- A row centred under the orb, or above it when the orb is low on the
+    -- screen.
+    local size, gap = FixitSize(), 6
+    local _, y = orb:GetCenter()
+    local below = not y or y > UIParent:GetHeight() * 0.3
+    local total = #shown * size + math.max(0, #shown - 1) * gap
+    fixits:ClearAllPoints()
+    fixits:SetSize(math.max(1, total), size)
+    if below then fixits:SetPoint("TOP", orb, "BOTTOM", 0, -8)
+    else fixits:SetPoint("BOTTOM", orb, "TOP", 0, 8) end
+    for index, entry in ipairs(shown) do
+        local button = fixitButtons[entry.key] or MakeFixit(entry.key)
+        ApplyFixit(button, entry.action)
+        button.badge:SetText(entry.badge or "")
+        button:SetSize(size, size)
+        button:ClearAllPoints()
+        button:SetPoint("LEFT", fixits, "LEFT", (index - 1) * (size + gap), 0)
+        button:Show()
+    end
+    -- Hidden while the ring is open; the orb's click swaps the two.
+    local ring = WarlockHudUtilityBar and WarlockHudUtilityBar.Anchor and WarlockHudUtilityBar.Anchor()
+    local ringOpen = RingOn() and ring and ring:IsShown()
+    fixits:SetShown(on and #shown > 0 and not ringOpen or false)
+end
+WarlockHudFixitsChanged = UpdateFixits
+
+---------------------------------------------------------------------------
+-- Orb
 ---------------------------------------------------------------------------
 local function Create()
-    button = CreateFrame("Button", "WarlockHudLauncherButton", UIParent)
-    button:SetSize(SIZE, SIZE)
-    button:SetFrameStrata("MEDIUM")
-    button:SetClampedToScreen(true)
-    button:SetMovable(true)
-    button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    button:RegisterForDrag("LeftButton")
-    local edge = button:CreateTexture(nil, "BACKGROUND")
-    edge:SetAllPoints(button)
-    edge:SetColorTexture(0, 0, 0, 1)
-    local icon = button:CreateTexture(nil, "ARTWORK")
-    icon:SetPoint("TOPLEFT", button, "TOPLEFT", 2, -2)
-    icon:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -2, 2)
-    icon:SetTexture(626007)
-    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    local ring = {}
-    for _, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
-        local line = button:CreateTexture(nil, "OVERLAY")
-        if side == "TOP" or side == "BOTTOM" then
-            line:SetHeight(1)
-            line:SetPoint(side .. "LEFT", button, side .. "LEFT")
-            line:SetPoint(side .. "RIGHT", button, side .. "RIGHT")
-        else
-            line:SetWidth(1)
-            line:SetPoint("TOP" .. side, button, "TOP" .. side)
-            line:SetPoint("BOTTOM" .. side, button, "BOTTOM" .. side)
-        end
-        ring[#ring + 1] = line
-    end
-    local function Ring(alpha)
-        for _, line in ipairs(ring) do line:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], alpha) end
-    end
-    Ring(0.5)
-    button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    orb = CreateFrame("Button", "WarlockHudLauncherButton", UIParent, "SecureHandlerClickTemplate")
+    orb:SetFrameStrata("MEDIUM")
+    orb:SetClampedToScreen(true)
+    orb:SetMovable(true)
+    orb:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    orb:RegisterForDrag("LeftButton")
 
-    button:SetScript("OnClick", function(_, mouse)
-        if mouse == "RightButton" then
-            HideMenu()
-            if WarlockHudSettingsWindow then WarlockHudSettingsWindow.Toggle() end
+    orb.border = orb:CreateTexture(nil, "BACKGROUND")
+    orb.border:SetPoint("TOPLEFT", orb, "TOPLEFT", -3, 3)
+    orb.border:SetPoint("BOTTOMRIGHT", orb, "BOTTOMRIGHT", 3, -3)
+    orb.border:SetTexture(MASK)
+    local inner = orb:CreateTexture(nil, "BORDER")
+    inner:SetAllPoints(orb)
+    inner:SetTexture(MASK)
+    inner:SetVertexColor(0, 0, 0, 1)
+    orb.icon = orb:CreateTexture(nil, "ARTWORK")
+    orb.icon:SetPoint("TOPLEFT", orb, "TOPLEFT", 1, -1)
+    orb.icon:SetPoint("BOTTOMRIGHT", orb, "BOTTOMRIGHT", -1, 1)
+    orb.icon:SetTexture(C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(6265) or 134075)
+    orb.icon:SetTexCoord(0.06, 0.94, 0.06, 0.94)
+    Round(orb.icon, orb)
+    -- Warning halo: pulses red (low) or amber (too many).
+    orb.warn = orb:CreateTexture(nil, "BACKGROUND", nil, -1)
+    orb.warn:SetPoint("TOPLEFT", orb, "TOPLEFT", -9, 9)
+    orb.warn:SetPoint("BOTTOMRIGHT", orb, "BOTTOMRIGHT", 9, -9)
+    orb.warn:SetTexture(MASK)
+    orb.warn:SetBlendMode("ADD")
+    orb.warn:Hide()
+    orb.warnPulse = orb.warn:CreateAnimationGroup()
+    orb.warnPulse:SetLooping("BOUNCE")
+    local fade = orb.warnPulse:CreateAnimation("Alpha")
+    fade:SetFromAlpha(0.7)
+    fade:SetToAlpha(0.1)
+    fade:SetDuration(0.8)
+    local highlight = orb:CreateTexture(nil, "HIGHLIGHT")
+    highlight:SetAllPoints(orb)
+    highlight:SetTexture(MASK)
+    highlight:SetVertexColor(1, 1, 1, 0.18)
+    orb.count = orb:CreateFontString(nil, "OVERLAY", "NumberFontNormalLarge")
+    orb.count:SetPoint("CENTER", orb, "BOTTOM", 0, 4)
+
+    -- Trim badge (top right).
+    local trim = CreateFrame("Button", nil, orb)
+    trim:SetSize(20, 20)
+    trim:SetPoint("CENTER", orb, "TOPRIGHT", -3, -3)
+    trim:SetFrameLevel(orb:GetFrameLevel() + 5)
+    trim:RegisterForClicks("LeftButtonUp")
+    local trimBack = trim:CreateTexture(nil, "BACKGROUND")
+    trimBack:SetAllPoints(trim)
+    trimBack:SetTexture(MASK)
+    trimBack:SetVertexColor(0.75, 0.12, 0.12, 1)
+    trim.text = trim:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    trim.text:SetPoint("CENTER", trim, "CENTER", 0, 0)
+    trim:SetScript("OnClick", function()
+        if WarlockHudTrimShard then WarlockHudTrimShard() end
+        launcher.UpdateCount()
+    end)
+    trim:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Trim Soul Shards")
+        GameTooltip:AddLine("Click: destroy one shard above your keep count, regular bags first. Works in combat.",
+            1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    trim:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    trim:SetAlpha(0)
+    trim:EnableMouse(false)
+    orb.trim = trim
+
+    -- Fix-its container: protected so the orb's snippet can swap it with
+    -- the ring in combat.
+    fixits = CreateFrame("Frame", nil, UIParent, "SecureHandlerBaseTemplate")
+    fixits:SetFrameStrata("MEDIUM")
+    fixits:SetSize(1, 1)
+    fixits:SetPoint("TOP", orb, "BOTTOM", 0, -8)
+    fixits:Hide()
+    orb:SetFrameRef("fixits", fixits)
+
+    -- Left-click toggles the ring (secure: works in combat).
+    orb:SetAttribute("_onclick", [[
+        if button ~= "LeftButton" or IsShiftKeyDown() then return end
+        local ring = self:GetFrameRef("ring")
+        if not ring or not self:GetAttribute("ringon") then return end
+        local fix = self:GetFrameRef("fixits")
+        if ring:IsShown() then
+            ring:Hide()
+            for index = 1, 3 do
+                local popup = self:GetFrameRef("popup" .. index)
+                if popup then popup:Hide() end
+            end
+            if fix and self:GetAttribute("fixitson") then fix:Show() end
         else
+            ring:Show()
+            if fix then fix:Hide() end
+        end
+    ]])
+    orb:HookScript("OnClick", function(_, mouse)
+        if mouse == "RightButton" then
             ToggleMenu()
+        elseif not orb:GetAttribute("ringon") and not IsShiftKeyDown() then
+            ToggleMenu()
+        else
+            HideMenu()
+            GameTooltip:Hide()
         end
     end)
-    button:SetScript("OnDragStart", function(self)
+    orb:SetScript("OnDragStart", function(self)
         local p = Profile()
-        if p and p.launcherLocked then return end
-        if not IsShiftKeyDown() then return end
+        if InCombatLockdown() or (p and p.launcherLocked) or not IsShiftKeyDown() then return end
         HideMenu()
         GameTooltip:Hide()
         self:StartMoving()
     end)
-    button:SetScript("OnDragStop", function(self)
+    orb:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()
+        if InCombatLockdown() then return end
         SavePosition()
+        if WarlockHudUtilityBar then WarlockHudUtilityBar.Refresh() end
+        UpdateFixits()
     end)
-    button:SetScript("OnEnter", function(self)
-        Ring(0.95)
+    orb:SetScript("OnEnter", function(self)
         if menu and menu:IsShown() then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText("Warlock HUD")
-        GameTooltip:AddLine("Click: summon queue, Multi-Target, assignments, settings.", 1, 1, 1, true)
-        GameTooltip:AddLine("Right-click: settings.", 1, 1, 1, true)
+        GameTooltip:SetText("Soul Shards")
         local p = Profile()
+        local count = WarlockHudShards and WarlockHudShards.GetCount()
+        local keep = p and WarlockHudShards.KeepCount(p)
+        if count then
+            GameTooltip:AddLine(count .. " in your bags" .. (type(keep) == "number" and keep > 0
+                and (", keeping " .. keep) or "") .. ".", 1, 1, 1, true)
+        end
+        if self:GetAttribute("ringon") then
+            GameTooltip:AddLine("Click: open or close the Utility Bar ring (also in combat).", 0.4, 1, 0.4, true)
+            GameTooltip:AddLine("Right-click a ring button for its choices; your pick becomes its click.",
+                0.4, 1, 0.4, true)
+        else
+            GameTooltip:AddLine("Click: summon queue, Multi-Target, assignments, settings.", 0.4, 1, 0.4, true)
+        end
+        GameTooltip:AddLine("Right-click: Warlock HUD windows and settings.", 0.4, 1, 0.4, true)
         if p and p.launcherLocked then
             GameTooltip:AddLine("Position locked (General settings).", 0.6, 0.6, 0.6, true)
         else
@@ -217,24 +473,102 @@ local function Create()
         end
         GameTooltip:Show()
     end)
-    button:SetScript("OnLeave", function()
-        Ring(0.5)
-        GameTooltip:Hide()
+    orb:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+    -- Out of combat the ring closes a moment after the pointer leaves it
+    -- and the orb (in combat a cast or a click on the orb closes it).
+    local away, check = 0, 0
+    orb:SetScript("OnUpdate", function(self, elapsed)
+        check = check + elapsed
+        if check < 0.2 then return end
+        local step = check
+        check = 0
+        if pending and not InCombatLockdown() then
+            pending = false
+            launcher.Refresh()
+        end
+        local ring = WarlockHudUtilityBar and WarlockHudUtilityBar.Anchor and WarlockHudUtilityBar.Anchor()
+        if not ring or not ring:IsShown() or InCombatLockdown() or not self:GetAttribute("ringon") then
+            away = 0
+            return
+        end
+        local over = self:IsMouseOver(6, -6, -6, 6) or ring:IsMouseOver()
+        if not over then
+            for _, child in ipairs({ ring:GetChildren() }) do
+                if child:IsShown() and child:IsMouseOver(4, -4, -4, 4) then over = true; break end
+            end
+        end
+        if over then away = 0; return end
+        away = away + step
+        if away > 1.5 then
+            away = 0
+            launcher.CloseRing()
+        end
     end)
 end
 
+-- Out of combat: close the ring and show the pop-outs again.
+function launcher.CloseRing()
+    if InCombatLockdown() then return end
+    local ring = WarlockHudUtilityBar and WarlockHudUtilityBar.Anchor and WarlockHudUtilityBar.Anchor()
+    if ring and RingOn() then
+        ring:Hide()
+        for _, popup in ipairs(WarlockHudUtilityBar.Popups and WarlockHudUtilityBar.Popups() or {}) do
+            popup:Hide()
+        end
+    end
+    UpdateFixits()
+end
+
+-- The Utility Bar calls this when it enters or leaves ring mode.
+function launcher.RingChanged()
+    if not orb or InCombatLockdown() then
+        pending = true
+        return
+    end
+    local bar = WarlockHudUtilityBar
+    local ring = bar and bar.Anchor and bar.Anchor()
+    local header = bar and bar.Header and bar.Header()
+    if ring then orb:SetFrameRef("ring", ring) end
+    if header then
+        header:SetFrameRef("fixits", fixits)
+        for index, popup in ipairs(bar.Popups and bar.Popups() or {}) do
+            orb:SetFrameRef("popup" .. index, popup)
+        end
+    end
+    orb:SetAttribute("ringon", RingOn() and orb:IsShown() or nil)
+    UpdateFixits()
+end
+
+function launcher.Orb() return orb end
+
 function launcher.Refresh()
+    if InCombatLockdown() then
+        pending = true
+        launcher.UpdateCount()
+        return
+    end
     local p = Profile()
     local show = p and p.launcherEnabled ~= false
         and (not WarlockHudAPI.IsAddonEnabled or WarlockHudAPI.IsAddonEnabled())
     if not show then
-        if button then button:Hide() end
+        if orb then orb:Hide() end
+        if fixits then fixits:Hide() end
         HideMenu()
+        if WarlockHudUtilityBar and WarlockHudUtilityBar.Refresh then WarlockHudUtilityBar.Refresh() end
         return
     end
-    if not button then Create() end
+    if not orb then Create() end
+    local size = p.orbSize or 42
+    orb:SetSize(size, size)
+    orb.count:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", math.max(11, math.floor(size * 0.36)), "OUTLINE")
     Place()
-    button:Show()
+    orb:Show()
+    launcher.UpdateCount()
+    -- The Utility Bar lays its ring out around the orb, then calls
+    -- RingChanged when its mode changes; set the refs either way.
+    if WarlockHudUtilityBar and WarlockHudUtilityBar.Refresh then WarlockHudUtilityBar.Refresh() end
+    launcher.RingChanged()
 end
 
 function launcher.ResetPosition()
@@ -243,8 +577,25 @@ function launcher.ResetPosition()
     launcher.Refresh()
 end
 
+-- Summon queue changes: the pop-out (out of combat) and the Ritual glow.
+function WarlockHudSummonWaitingChanged()
+    if WarlockHudUtilityBar and WarlockHudUtilityBar.UpdateSummonGlow then
+        WarlockHudUtilityBar.UpdateSummonGlow()
+    end
+    UpdateFixits()
+end
+
 local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_LOGIN")
-events:SetScript("OnEvent", function()
-    if C_Timer and C_Timer.After then C_Timer.After(0, launcher.Refresh) else launcher.Refresh() end
+events:RegisterEvent("BAG_UPDATE_DELAYED")
+events:RegisterEvent("PLAYER_REGEN_ENABLED")
+events:SetScript("OnEvent", function(_, event)
+    if event == "PLAYER_LOGIN" then
+        if C_Timer and C_Timer.After then C_Timer.After(0, launcher.Refresh) else launcher.Refresh() end
+    elseif event == "BAG_UPDATE_DELAYED" then
+        launcher.UpdateCount()
+    elseif pending then
+        pending = false
+        launcher.Refresh()
+    end
 end)

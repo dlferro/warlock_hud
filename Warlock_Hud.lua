@@ -1290,8 +1290,11 @@ end
 -- Items the combined bar takes over from the main and utility rows.
 local MOVED_TO_BAR = { demon = true, healthstone = true, soulstone = true }
 function missingBar.UtilityHasShards()
-    return profile ~= nil and profile.utilityBarEnabled ~= false
-        and profile.enabled.ubshards ~= false
+    if profile == nil then return false end
+    -- The shard orb shows the count and trims, so the HUD's shard icon is
+    -- not needed while it is on.
+    if profile.utilityBarStyle ~= "row" and profile.launcherEnabled ~= false then return true end
+    return profile.utilityBarEnabled ~= false and profile.enabled.ubshards ~= false
 end
 
 function missingBar.WithoutDemon(order)
@@ -1749,6 +1752,9 @@ local function LayoutMissingBar()
         Place(holders[key] or consumeHolders[key], states[key] and allowed, key)
     end
     Flush()
+    -- The orb's fix-it pop-outs read the same answers (out of combat only).
+    missingBar.states = states
+    if WarlockHudFixitsChanged then WarlockHudFixitsChanged() end
 end
 
 missingBar.Layout = LayoutMissingBar
@@ -4194,6 +4200,7 @@ WarlockHudAPI = {
     GetProfile = function() return profile end,
     -- Shared with the utility bar.
     MissingBarAction = MissingBarAction,
+    MissingStates = function() return missingBar.built and missingBar.states or nil end,
     HighestKnownSpell = HighestKnownSpell,
     GetDemoAnchors = function()
         if not container or not hudRoot then return nil end

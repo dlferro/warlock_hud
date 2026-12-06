@@ -192,6 +192,7 @@ end
 WarlockHudOptionsModes = {
     Combined = function() return Profile().combinedMissingBar ~= false end,
     UtilityShards = function()
+        if Profile().utilityBarStyle ~= "row" and Profile().launcherEnabled ~= false then return true end
         return Profile().utilityBarEnabled ~= false and Profile().enabled.ubshards ~= false
     end,
 }
@@ -1242,16 +1243,30 @@ SettingsWindow.AddPage("bars", "HUD Block", "HUD", WarlockHudOptionsBlock.Build(
 local utilityPanel = Panel("Warlock HUD - Utility Bar")
 do
     local b = WarlockHudUI.Builder(utilityPanel, -50)
-    b:Note("Clickable warlock tools. Hover Demon, Buffs and Stones out of combat for more choices; move the bar in Edit Mode.")
+    b:Note("Clickable warlock tools. Right-click Demon, Buffs or Stones (also in combat), or hover them out of combat, for more choices; your pick becomes the click.")
+    local function RefreshBar()
+        if WarlockHudLauncher and WarlockHudLauncher.Refresh then WarlockHudLauncher.Refresh() end
+        if WarlockHudUtilityBar then WarlockHudUtilityBar.Refresh() end
+    end
     b:Section("Bar")
     b:Row({ type = "toggle", text = "Show the Utility Bar", rebuild = false,
-            tooltip = "Its Shards button replaces the standalone Soul Shards icon.",
+            tooltip = "As a row, its Shards button replaces the standalone Soul Shards icon. As a ring, the shard orb does.",
             get = function() return Profile().utilityBarEnabled ~= false end,
             set = function(value)
                 Profile().utilityBarEnabled = value
-                if WarlockHudUtilityBar then WarlockHudUtilityBar.Refresh() end
+                RefreshBar()
             end },
         { type = "slider", text = "Button size", key = "utilityBarSize", min = 16, max = 64 })
+    b:Row({ type = "dropdown", text = "Style", menuWidth = 170,
+            values = { { key = "orb", label = "Ring around the orb" }, { key = "row", label = "Row" } },
+            tooltip = "Ring around the orb (default): click the shard orb to fan the buttons out around it, in combat too; Shards and Windows are the orb itself. Needs the shard orb (General). Row: an always-visible row you move in Edit Mode.",
+            get = function() return Profile().utilityBarStyle or "orb" end,
+            set = function(value) Profile().utilityBarStyle = value end,
+            onChange = function() MarkChanged(); RefreshBar() end },
+        { type = "toggle", text = "Close the ring after a cast", key = "orbCloseAfterCast", default = true,
+            rebuild = false, onChange = function() MarkChanged(false); RefreshBar() end,
+            disabled = function() return Profile().utilityBarStyle == "row" end,
+            tooltip = "Ring style: casting from the ring or a drawer closes the ring, in combat too. Out of combat the ring also closes a moment after the pointer leaves it." })
     b:Section("Buttons", "Drag the gold grips to reorder. The checkmark shows or hides a button.")
     b:Custom(185)
     local resetOrder = function()
@@ -1265,10 +1280,10 @@ do
     OrderSection(utilityPanel, "", "utilityBarOrder",
         { "ubshards", "ubdemon", "ubbuffs", "ubstones", "ubsacrifice", "ubsummon", "ubwindows" }, gridY - 10, 5,
         resetOrder, 162, 68, true, true, 80, 76)
-    b:Note("Shards: click trims one shard above your keep count (see Soul Shards).\n"
-        .. "Demon: click summons your last pick. Buffs: click casts your armor.\n"
-        .. "Stones: click uses or creates a Healthstone; hover for Soulstone and weapon stone.\n"
-        .. "Windows: click opens the summon queue; right-click shows or hides the Multi-Target DoTs window.")
+    b:Note("Shards (row only): click trims one shard above your keep count (see Soul Shards).\n"
+        .. "Demon: click summons your last pick. Buffs: click casts your last pick (your armor at first).\n"
+        .. "Stones: click uses or creates your last pick (a Healthstone at first).\n"
+        .. "Windows (row only): click opens the summon queue; right-click shows or hides Multi-Target DoTs.")
     b:Space(8)
     b:Section("Demons")
     b:Row({ type = "dropdown", text = "Sayaad", key = "sayaadPick", default = "Succubus",

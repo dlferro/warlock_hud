@@ -646,9 +646,98 @@ local SOULSTONE_ITEMS = api.Stones[2].ids
 local HEALTHSTONES = {}
 for _, itemID in ipairs(api.Stones[1].ids) do HEALTHSTONES[itemID] = true end
 
-local function Notify(key, message, groupMessage)
+-- Custom announcement text and channel (Notifications page). Templates use
+-- {name}, {zone}, {mark} (the target's raid icon) and {shards}.
+local ANNOUNCE_DEFAULTS = {
+    summon = "Summoning {name}. Please click the portal. {shards} Soul Shards left.",
+    soulstone = "Soulstone cast on {name}.",
+}
+WarlockHudAnnounceDefaults = ANNOUNCE_DEFAULTS
+
+local function FillTemplate(template, values)
+    return (template:gsub("{(%a+)}", function(token)
+        local value = values[token:lower()]
+        if value == nil then return "{" .. token .. "}" end
+        return tostring(value)
+    end):gsub("%s%s+", " "):gsub("^%s+", ""):gsub("%s+$", ""))
+end
+
+local function TargetMark()
+    if not GetRaidTargetIndex then return "" end
+    local ok, index = pcall(GetRaidTargetIndex, "target")
+    if ok and Public(index) and type(index) == "number" then return "{rt" .. index .. "}" end
+    return ""
+end
+
+local function ZoneName()
+    local zone = GetRealZoneText and GetRealZoneText()
+    if Public(zone) and type(zone) == "string" then return zone end
+    return ""
+end
+
+-- kind "summon" or "soulstone": the custom text, or nil to keep the
+-- built-in sentence.
+local function CustomText(kind, values)
+    local profile = api.GetProfile()
+    local template = profile and profile[kind == "summon" and "announceSummonText" or "announceSoulstoneText"]
+    if type(template) ~= "string" or template:match("^%s*$") then return nil end
+    values.zone = values.zone or ZoneName()
+    values.mark = values.mark or TargetMark()
+    return FillTemplate(template, values)
+end
+
+local function SampleName()
+    local ok, name = pcall(UnitName, "target")
+    if ok and Public(name) and type(name) == "string" and name ~= "" then return name end
+    return UnitName("player") or "Player"
+end
+
+-- A sample line for the settings page's Test button, printed locally.
+function WarlockHudAnnouncementPreview(kind)
+    local profile = api.GetProfile()
+    local key = kind == "summon" and "announceSummonText" or "announceSoulstoneText"
+    local template = profile and type(profile[key]) == "string" and not profile[key]:match("^%s*$")
+        and profile[key] or ANNOUNCE_DEFAULTS[kind]
+    local count = api.GetSoulShardCount and api.GetSoulShardCount()
+    return FillTemplate(template, { name = SampleName(),
+        zone = ZoneName(), mark = TargetMark(), shards = count or 12 })
+end
+
+local function SendTo(message, channel, whisperName)
+    if not (C_ChatInfo and C_ChatInfo.SendChatMessage) then return false end
+    if channel == "WHISPER" then
+        if not whisperName or whisperName == "your target" then return false end
+        return pcall(C_ChatInfo.SendChatMessage, message, "WHISPER", nil, whisperName)
+    end
+    return pcall(C_ChatInfo.SendChatMessage, message, channel)
+end
+
+local function GroupChannel()
+    if not IsInGroup() then return nil end
+    return IsInGroup(LE_PARTY_CATEGORY_INSTANCE) and "INSTANCE_CHAT"
+        or IsInRaid() and "RAID" or "PARTY"
+end
+
+local function Notify(key, message, groupMessage, kind, whisperName)
     local profile = api.GetProfile()
     if not profile or profile.enabled[key] == false then return end
+    -- A chosen channel (Notifications page) replaces the automatic one.
+    local choice = kind and profile[kind == "summon" and "announceSummonChannel" or "announceSoulstoneChannel"]
+    if choice and choice ~= "AUTO" then
+        local channel = choice
+        if channel == "PARTY" or channel == "RAID" or channel == "RAID_WARNING" then
+            local group = GroupChannel()
+            if not group then channel = nil
+            elseif channel == "RAID" and group ~= "RAID" then channel = group
+            elseif channel == "PARTY" and group == "RAID" then channel = "PARTY"
+            elseif channel == "RAID_WARNING" and group ~= "RAID" then channel = group end
+        end
+        if channel == "SELF" then channel = nil end
+        if channel and SendTo(message, channel, whisperName) then return end
+        if channel == "RAID_WARNING" and GroupChannel() and SendTo(message, GroupChannel()) then return end
+        print("|cffff7a7aWarlock HUD:|r " .. message)
+        return
+    end
     if (groupMessage or profile.notificationChannel == "GROUP") and IsInGroup()
         and C_ChatInfo and C_ChatInfo.SendChatMessage then
         local channel = IsInGroup(LE_PARTY_CATEGORY_INSTANCE) and "INSTANCE_CHAT"
@@ -704,7 +793,10 @@ local function AnnounceSoulstone(target)
     local now = GetTime()
     if now - lastSoulstoneAt < 2 then return end
     lastSoulstoneAt = now
-    Notify("notifySoulstone", "Soulstone cast on " .. TargetLabel(target) .. ".", true)
+    local label = TargetLabel(target)
+    Notify("notifySoulstone", CustomText("soulstone", { name = label, shards = api.GetSoulShardCount
+        and api.GetSoulShardCount() or "?" }) or ("Soulstone cast on " .. label .. "."), true,
+        "soulstone", label)
 end
 
 local function IsHealthstoneInTrade()
@@ -950,8 +1042,9 @@ events:SetScript("OnEvent", function(_, event, ...)
             local count = api.GetSoulShardCount and api.GetSoulShardCount()
             local shardText = count and (" " .. count .. " Soul Shard"
                 .. (count == 1 and "" or "s") .. " left.") or ""
-            Notify("notifySummon", "Summoning " .. label
-                .. ". Please click the portal." .. shardText)
+            Notify("notifySummon", CustomText("summon", { name = label, shards = count or "?" })
+                or ("Summoning " .. label .. ". Please click the portal." .. shardText),
+                nil, "summon", label)
         end
         if IsSoulstoneCast(spellID) then
             local label = Public(castGUID) and pendingCasts[castGUID] or "your target"

@@ -325,6 +325,13 @@ function WarlockHudProfile.CreateNormalizer(keys)
         if p.procArtTimer ~= false then p.procArtTimer = true end
         p.procOverlayScale = math.max(0.5, math.min(2, tonumber(p.procOverlayScale) or 1))
         p.utilityBarSize = math.max(16, math.min(64, tonumber(p.utilityBarSize) or 32))
+        -- "orb": the Utility Bar fans out around the shard orb on click.
+        -- "row": the original always-visible row.
+        if p.utilityBarStyle ~= "row" then p.utilityBarStyle = "orb" end
+        p.orbSize = math.max(28, math.min(72, tonumber(p.orbSize) or 42))
+        p.orbCloseAfterCast = p.orbCloseAfterCast ~= false
+        p.orbFixits = p.orbFixits ~= false
+        p.orbShowCount = p.orbShowCount ~= false
         -- Target DoTs icons are wide and short to save room: mainSize is the
         -- width and mainHeight the height (never taller than wide).
         p.mainHeight = math.max(12, math.min(p.mainSize,
@@ -557,6 +564,20 @@ function WarlockHudProfile.CreateNormalizer(keys)
         p.summonKeyword = nil
         p.summonQueueEnabled = p.summonQueueEnabled ~= false
         p.summonAutoRemoveNearby = p.summonAutoRemoveNearby ~= false
+        -- Requests older than this many minutes leave the queue (0 = never).
+        p.summonExpireMinutes = math.max(0, math.min(30,
+            math.floor(tonumber(p.summonExpireMinutes) or 10)))
+        p.summonAutoOpen = p.summonAutoOpen ~= false
+        p.summonGlow = p.summonGlow ~= false
+        -- Custom announcement text ("" or nil = built-in sentence) and channel.
+        local channels = { AUTO = true, PARTY = true, RAID = true, RAID_WARNING = true,
+            WHISPER = true, SELF = true }
+        for _, kind in ipairs({ "Summon", "Soulstone" }) do
+            local textKey, channelKey = "announce" .. kind .. "Text", "announce" .. kind .. "Channel"
+            if type(p[textKey]) ~= "string" or p[textKey]:match("^%s*$") then p[textKey] = nil
+            else p[textKey] = p[textKey]:sub(1, 200) end
+            if not channels[p[channelKey]] then p[channelKey] = "AUTO" end
+        end
         if type(p.summonSources) ~= "table" then p.summonSources = {} end
         return p
     end

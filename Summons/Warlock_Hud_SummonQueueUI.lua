@@ -468,7 +468,11 @@ function WarlockHudSummonQueueChanged()
         scrollBar:SetShown(scroll:GetVerticalScrollRange() > 0)
     end
     scroll:SetShown(#entries > 0)
-    if not dismissed then
+    -- With "Open when someone asks" off, a request only updates the list
+    -- (and the orb's summon pop-out); the window opens from the orb or
+    -- the Utility Bar.
+    local autoOpen = profile.summonAutoOpen ~= false or demoEntries
+    if not dismissed and (manualOpen or autoOpen or window:IsShown()) then
         window:Show()
         if settings then settings.open = true end
     else

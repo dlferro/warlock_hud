@@ -1,7 +1,10 @@
--- Utility bar: an always-visible row of clickable warlock tools. Shards trims
--- one extra shard; Demon, Buffs and Stones each cast their main action on
--- click and open a popup of choices on hover (out of combat only, because
--- secure buttons cannot show or hide in combat). Actions come from the
+-- Utility bar: clickable warlock tools, either as an always-visible row or
+-- (utilityBarStyle "orb", the default) as a ring that fans out around the
+-- shard orb (Utility/Warlock_Hud_Launcher.lua). Shards trims one extra
+-- shard; Demon, Buffs and Stones each cast their main action on click and
+-- open a drawer of choices on hover out of combat, or on right-click at any
+-- time (secure snippets show the drawer, so it works in combat). The last
+-- drawer pick becomes the button's main action. Actions come from the
 -- combined-bar code in Warlock_Hud.lua through WarlockHudAPI.
 local api = WarlockHudAPI
 WarlockHudUtilityBar = {}
@@ -20,9 +23,18 @@ local BUFF_SPELLS = {
     { "Detect Greater Invisibility", "Detect Invisibility", "Detect Lesser Invisibility" },
 }
 
-local anchor, mover
+local anchor, mover, header
 local buttons = {}
 local pendingRefresh = false
+local currentMode
+local DRAWER_KEYS = { "demon", "buffs", "stones" }
+
+local function OrbMode()
+    local p = api and api.GetProfile and api.GetProfile()
+    local orb = WarlockHudLauncher and WarlockHudLauncher.Orb and WarlockHudLauncher.Orb()
+    return p ~= nil and p.utilityBarStyle ~= "row" and orb ~= nil and orb:IsShown(), orb
+end
+bar.OrbMode = OrbMode
 
 local function Profile() return api and api.GetProfile and api.GetProfile() end
 
@@ -84,6 +96,13 @@ local function BarInUpperHalf()
     return y ~= nil and y > UIParent:GetHeight() / 2
 end
 
+-- In the ring each button's drawer opens away from the orb: up, down, left
+-- or right, whichever side the button sits on.
+local function Outward(owner)
+    if owner.outward then return owner.outward end
+    return BarInUpperHalf() and "DOWN" or "UP"
+end
+
 local function PlaceTooltip(owner, beside)
     GameTooltip:SetOwner(owner, "ANCHOR_NONE")
     GameTooltip:ClearAllPoints()
@@ -112,7 +131,8 @@ local function ShowTooltip(button, title, besideFrame)
     GameTooltip:AddLine(action and ("Click: " .. action.label)
         or "Nothing to click: not learned or none in your bags.", 0.4, 1, 0.4, true)
     if button.popup then
-        GameTooltip:AddLine("Hover out of combat for more choices.", 1, 1, 1, true)
+        GameTooltip:AddLine("Right-click (also in combat) or hover: more choices. Your pick becomes the click.",
+            1, 1, 1, true)
     end
     GameTooltip:Show()
 end
@@ -149,8 +169,20 @@ end
 -- A popup of secure choice buttons above owner. entries(): list of
 -- { action, title } for the choices that are available right now.
 local popups = {}
+
+-- Out of combat: where the drawer sits for its owner's current place.
+local function PlacePopup(popup, owner)
+    popup:ClearAllPoints()
+    local side = Outward(owner)
+    if side == "DOWN" then popup:SetPoint("TOP", owner, "BOTTOM", 0, -1)
+    elseif side == "LEFT" then popup:SetPoint("RIGHT", owner, "LEFT", -1, 0)
+    elseif side == "RIGHT" then popup:SetPoint("LEFT", owner, "RIGHT", 1, 0)
+    else popup:SetPoint("BOTTOM", owner, "TOP", 0, 1) end
+end
+
 local function MakePopup(owner, entries, onPick)
-    local popup = CreateFrame("Frame", nil, owner)
+    -- Protected, so the right-click snippet can show it in combat.
+    local popup = CreateFrame("Frame", nil, owner, "SecureHandlerBaseTemplate")
     popup:SetPoint("BOTTOM", owner, "TOP", 0, 1)
     popup:SetFrameStrata("DIALOG")
     local background = popup:CreateTexture(nil, "BACKGROUND")
@@ -166,11 +198,22 @@ local function MakePopup(owner, entries, onPick)
             choice:SetScript("PostClick", function(self)
                 if onPick then onPick(self) end
                 if self.keepOpen then return end
-                if not InCombatLockdown() then
-                    popup:Hide()
-                    bar.Refresh()
-                end
+                -- The secure wrap below closes the drawer (and the ring);
+                -- the new pick is applied now, or after combat.
+                bar.Refresh()
             end)
+            -- Closes the drawer after a cast, in combat too; also the ring
+            -- when "Close after a cast" is on.
+            SecureHandlerWrapScript(choice, "OnClick", header, [[ return nil, true ]], [[
+                if down then return end
+                if self:GetAttribute("whudkeepopen") then return end
+                self:GetParent():Hide()
+                local ring = owner:GetFrameRef("ring")
+                if ring and owner:GetAttribute("closeaftercast") then ring:Hide()
+                    local fix = owner:GetFrameRef("fixits")
+                    if fix and owner:GetAttribute("fixitson") then fix:Show() end
+                end
+            ]])
             popup.choices[index] = choice
         end
         for index, choice in ipairs(popup.choices) do
@@ -179,6 +222,7 @@ local function MakePopup(owner, entries, onPick)
                 choice.title = entry.title
                 choice.pick = entry.pick
                 choice.keepOpen = entry.keepOpen
+                choice:SetAttribute("whudkeepopen", entry.keepOpen and true or nil)
                 Apply(choice, entry.action)
                 choice:ClearAllPoints()
                 choice:SetSize(Size(), Size())
@@ -190,6 +234,7 @@ local function MakePopup(owner, entries, onPick)
         end
         popup:SetSize(math.max(1, #list) * (Size() + SPACING) + 2, Size() + 4)
         popup.count = #list
+        PlacePopup(popup, owner)
     end
     -- Stay open while the cursor crosses to the popup; close shortly after
     -- the mouse leaves both.
@@ -206,6 +251,23 @@ local function MakePopup(owner, entries, onPick)
     end)
     popup:Hide()
     popups[#popups + 1] = popup
+    header:SetFrameRef("popup" .. #popups, popup)
+    SecureHandlerSetFrameRef(owner, "popup", popup)
+    -- Right-click opens or closes this drawer (and closes the others), in
+    -- combat too; the click itself casts nothing.
+    SecureHandlerWrapScript(owner, "OnClick", header, [[
+        if button ~= "RightButton" then return end
+        if not down then
+            local popup = self:GetFrameRef("popup")
+            for index = 1, 3 do
+                local other = owner:GetFrameRef("popup" .. index)
+                if other and other ~= popup then other:Hide() end
+            end
+            if popup:IsShown() then popup:Hide()
+            elseif self:GetAttribute("whudhasdrawer") then popup:Show() end
+        end
+        return false
+    ]])
     -- Blizzard's flyout arrow on the top edge says "this button has a menu
     -- above it". It dims in combat, when the menu cannot open.
     local arrow = owner:CreateTexture(nil, "OVERLAY", nil, 7)
@@ -224,13 +286,6 @@ local function MakePopup(owner, entries, onPick)
     owner.flyoutBack = back
     owner:HookScript("OnEnter", function()
         if InCombatLockdown() then return end
-        -- Open away from the screen edge the bar is near.
-        popup:ClearAllPoints()
-        if BarInUpperHalf() then
-            popup:SetPoint("TOP", owner, "BOTTOM", 0, -1)
-        else
-            popup:SetPoint("BOTTOM", owner, "TOP", 0, 1)
-        end
         -- Only one popup at a time: entering a button closes the others now.
         for _, other in ipairs(popups) do
             if other ~= popup then other:Hide() end
@@ -273,9 +328,9 @@ end
 
 local function BuffEntries()
     local list = {}
-    for _, names in ipairs(BUFF_SPELLS) do
+    for index, names in ipairs(BUFF_SPELLS) do
         local action = SpellAction(names)
-        if action then list[#list + 1] = { action = action, title = action.spell } end
+        if action then list[#list + 1] = { action = action, title = action.spell, pick = index } end
     end
     return list
 end
@@ -287,10 +342,12 @@ local function StoneEntries()
         { "wizardoil", "Weapon stone" }, { "weaponoil", "Wizard Oil" },
     }) do
         local action = api.MissingBarAction(entry[1])
-        if action then list[#list + 1] = { action = action, title = entry[2] } end
+        if action then list[#list + 1] = { action = action, title = entry[2], pick = entry[1] } end
     end
     return list
 end
+
+local SavePosition, PlaceAnchor
 
 local function UpdateShardCount()
     local button = buttons.shards
@@ -306,77 +363,165 @@ local function UpdateShardCount()
         state == "LOW" and 0.3 or state == "HIGH" and 0.1 or 1)
 end
 
-local function UpdateArrows(inCombat)
-    local down = not InCombatLockdown() and BarInUpperHalf()
-    for _, key in ipairs({ "demon", "buffs", "stones" }) do
+-- The arrow points the way the drawer opens. It stays bright in combat:
+-- right-click still opens the drawer.
+local function UpdateArrows()
+    if InCombatLockdown() then return end
+    for _, key in ipairs(DRAWER_KEYS) do
         local owner = buttons[key]
         local arrow = owner and owner.flyoutArrow
-        if arrow and not InCombatLockdown() then
+        if arrow then
             arrow:ClearAllPoints()
-            if down then
+            owner.flyoutBack:ClearAllPoints()
+            local side = Outward(owner)
+            -- Flyout art points up; flipping the coords points it down. Side
+            -- drawers use a rotated arrow.
+            if side == "DOWN" then
+                arrow:SetRotation(0)
+                arrow:SetSize(20, 9)
                 arrow:SetPoint("TOP", owner, "BOTTOM", 0, -1)
                 arrow:SetTexCoord(0.625, 0.984375, 0.828125, 0.7421875)
+                owner.flyoutBack:SetSize(24, 11)
+            elseif side == "LEFT" or side == "RIGHT" then
+                arrow:SetTexCoord(0.625, 0.984375, 0.7421875, 0.828125)
+                arrow:SetSize(20, 9)
+                arrow:SetRotation(side == "LEFT" and math.pi / 2 or -math.pi / 2)
+                if side == "LEFT" then arrow:SetPoint("RIGHT", owner, "LEFT", 5, 0)
+                else arrow:SetPoint("LEFT", owner, "RIGHT", -5, 0) end
+                owner.flyoutBack:SetSize(11, 24)
             else
+                arrow:SetRotation(0)
+                arrow:SetSize(20, 9)
                 arrow:SetPoint("BOTTOM", owner, "TOP", 0, 1)
                 arrow:SetTexCoord(0.625, 0.984375, 0.7421875, 0.828125)
+                owner.flyoutBack:SetSize(24, 11)
             end
+            if side == "LEFT" then owner.flyoutBack:SetPoint("RIGHT", owner, "LEFT", 0, 0)
+            elseif side == "RIGHT" then owner.flyoutBack:SetPoint("LEFT", owner, "RIGHT", 0, 0)
+            else owner.flyoutBack:SetPoint("CENTER", arrow, "CENTER") end
         end
     end
-    for _, key in ipairs({ "demon", "buffs", "stones" }) do
-        local arrow = buttons[key] and buttons[key].flyoutArrow
-        if arrow then arrow:SetAlpha(inCombat and 0.3 or 1) end
-        local back = buttons[key] and buttons[key].flyoutBack
-        if back then back:SetAlpha(inCombat and 0.3 or 1) end
+end
+
+-- Ritual of Summoning pulses, with a count, while someone waits for a summon.
+function bar.UpdateSummonGlow()
+    local button = buttons.summon
+    if not button then return end
+    local p = Profile()
+    local queue = WarlockHudGetSummonQueue and WarlockHudGetSummonQueue() or {}
+    local waiting = p and p.summonGlow ~= false and p.summonQueueEnabled ~= false and #queue or 0
+    if waiting > 0 then
+        button.waitText:SetText(waiting)
+        button.waitGlow:Show()
+        if not button.waitPulse:IsPlaying() then button.waitPulse:Play() end
+    else
+        button.waitText:SetText("")
+        button.waitPulse:Stop()
+        button.waitGlow:Hide()
     end
 end
+
+-- The ring's open/closed state is the anchor's; the orb toggles it.
+function bar.Anchor() return anchor end
+function bar.Header() return header end
+function bar.Popups() return popups end
 
 function bar.Refresh()
     if not anchor then return end
     UpdateShardCount()
-    UpdateArrows(InCombatLockdown())
+    bar.UpdateSummonGlow()
     if InCombatLockdown() then
         pendingRefresh = true
         return
     end
     pendingRefresh = false
     local p = Profile()
+    local orbMode, orb = OrbMode()
     local shown = p and p.utilityBarEnabled ~= false
         and (not api.IsAddonEnabled or api.IsAddonEnabled())
-    anchor:SetShown(shown and true or false)
+    header:SetAttribute("closeaftercast", orbMode and p and p.orbCloseAfterCast ~= false or nil)
+    local mode = shown and (orbMode and "orb" or "row") or "off"
+    if mode ~= currentMode then
+        -- Entering orb mode starts closed; the row is always shown.
+        anchor:SetShown(mode == "row")
+        for _, popup in ipairs(popups) do popup:Hide() end
+        currentMode = mode
+        if WarlockHudLauncher and WarlockHudLauncher.RingChanged then WarlockHudLauncher.RingChanged() end
+    end
     if not shown then return end
-    -- Saved order; a tile's checkmark on the Utility Bar page hides it.
-    local visible = 0
+    -- Main actions: the remembered drawer pick, or the default.
+    Apply(buttons.demon, api.MissingBarAction("demon"))
+    local buff = p.utilityBarBuff and BUFF_SPELLS[p.utilityBarBuff]
+    Apply(buttons.buffs, buff and SpellAction(buff) or SpellAction({ "Fel Armor", "Demon Armor", "Demon Skin" }))
+    Apply(buttons.stones, p.utilityBarStone and api.MissingBarAction(p.utilityBarStone)
+        or api.MissingBarAction("healthstone"))
+    Apply(buttons.sacrifice, SpellAction({ "Demonic Sacrifice" }))
+    local summon = SpellAction({ "Ritual of Summoning" })
+    if summon then summon.label = "Cast Ritual of Summoning on your target" end
+    Apply(buttons.summon, summon)
+    -- Saved order; a tile's checkmark on the Utility Bar page hides it. In
+    -- the ring the orb itself is the shard counter and the windows menu.
+    local list = {}
     for _, orderKey in ipairs(p.utilityBarOrder or { "ubshards", "ubdemon", "ubbuffs", "ubstones", "ubsacrifice", "ubsummon", "ubwindows" }) do
-        local button = buttons[orderKey:sub(3)]
+        local key = orderKey:sub(3)
+        local button = buttons[key]
         if button then
             -- Demonic Sacrifice shows only when talented.
             local on = p.enabled[orderKey] ~= false
                 and (orderKey ~= "ubsacrifice" or SpellAction({ "Demonic Sacrifice" }) ~= nil)
                 and (orderKey ~= "ubsummon" or SpellAction({ "Ritual of Summoning" }) ~= nil)
+                and not (orbMode and (key == "shards" or key == "windows"))
             button:SetShown(on)
-            if on then
-                button:SetSize(Size(), Size())
-                button:ClearAllPoints()
-                button:SetPoint("LEFT", anchor, "LEFT", visible * (Size() + SPACING), 0)
-                visible = visible + 1
-            end
+            if on then list[#list + 1] = button end
         end
     end
-    anchor:SetSize(math.max(1, visible * (Size() + SPACING) - SPACING), Size())
-    Apply(buttons.demon, api.MissingBarAction("demon"))
-    Apply(buttons.buffs, SpellAction({ "Fel Armor", "Demon Armor", "Demon Skin" }))
-    Apply(buttons.stones, api.MissingBarAction("healthstone"))
-    Apply(buttons.sacrifice, SpellAction({ "Demonic Sacrifice" }))
-    local summon = SpellAction({ "Ritual of Summoning" })
-    if summon then summon.label = "Cast Ritual of Summoning on your target" end
-    Apply(buttons.summon, summon)
-    for _, key in ipairs({ "demon", "buffs", "stones" }) do
-        local popup = buttons[key].popup
-        if popup and popup:IsShown() then popup.Refresh() end
+    local size = Size()
+    anchor:ClearAllPoints()
+    if orbMode then
+        -- Buttons on a circle around the orb, starting at the top and going
+        -- clockwise. The circle grows so the buttons never overlap.
+        local orbSize = orb:GetWidth()
+        local radius = math.max(orbSize / 2 + size / 2 + 6,
+            #list * (size + 6) / (2 * math.pi))
+        local span = 2 * radius + size + 4
+        anchor:SetSize(span, span)
+        anchor:SetPoint("CENTER", orb, "CENTER", 0, 0)
+        for index, button in ipairs(list) do
+            local angle = math.pi / 2 - (index - 1) * 2 * math.pi / math.max(1, #list)
+            local dx, dy = math.cos(angle) * radius, math.sin(angle) * radius
+            button:SetSize(size, size)
+            button:ClearAllPoints()
+            button:SetPoint("CENTER", anchor, "CENTER", dx, dy)
+            if math.abs(dy) >= math.abs(dx) * 0.9 then
+                button.outward = dy >= 0 and "UP" or "DOWN"
+            else
+                button.outward = dx >= 0 and "RIGHT" or "LEFT"
+            end
+        end
+    else
+        PlaceAnchor()
+        for index, button in ipairs(list) do
+            button.outward = nil
+            button:SetSize(size, size)
+            button:ClearAllPoints()
+            button:SetPoint("LEFT", anchor, "LEFT", (index - 1) * (size + SPACING), 0)
+        end
+        anchor:SetSize(math.max(1, #list * (size + SPACING) - SPACING), size)
     end
+    -- Drawers are filled and placed now, so right-click can open them in
+    -- combat without moving anything.
+    for _, key in ipairs(DRAWER_KEYS) do
+        local owner = buttons[key]
+        local popup = owner.popup
+        if popup then
+            popup.Refresh()
+            owner:SetAttribute("whudhasdrawer", (popup.count or 0) > 0 or nil)
+        end
+    end
+    UpdateArrows()
 end
 
-local function SavePosition()
+function SavePosition()
     local x, y = anchor:GetCenter()
     if not x or not y then return end
     local p = Profile()
@@ -385,7 +530,7 @@ local function SavePosition()
     p.utilityBarY = y / UIParent:GetHeight()
 end
 
-local function PlaceAnchor()
+function PlaceAnchor()
     local p = Profile()
     local x = p and type(p.utilityBarX) == "number" and p.utilityBarX or 0.5
     local y = p and type(p.utilityBarY) == "number" and p.utilityBarY or 0.18
@@ -396,7 +541,11 @@ end
 
 local function Build()
     if anchor or InCombatLockdown() or not Profile() then return end
-    anchor = CreateFrame("Frame", "WarlockHudUtilityBarFrame", UIParent)
+    -- Protected frames: the orb's click snippet shows and hides the ring,
+    -- and the drawers' snippets run against the header.
+    anchor = CreateFrame("Frame", "WarlockHudUtilityBarFrame", UIParent, "SecureHandlerBaseTemplate")
+    header = CreateFrame("Frame", nil, UIParent, "SecureHandlerBaseTemplate")
+    header:SetFrameRef("ring", anchor)
     anchor:SetSize(4 * Size() + 3 * SPACING, Size())
     anchor:SetMovable(true)
     anchor:SetClampedToScreen(true)
@@ -421,6 +570,23 @@ local function Build()
         button:SetScript("OnEnter", function(self) ShowTooltip(self, titles[key]) end)
         button:SetScript("OnLeave", function() GameTooltip:Hide() end)
         buttons[key] = button
+        -- In the ring, a cast closes the ring when "Close after a cast" is
+        -- on (secure, so it works in combat). Right-clicks open drawers.
+        if key ~= "shards" and key ~= "windows" then
+            SecureHandlerWrapScript(button, "OnClick", header, [[ return nil, true ]], [[
+                if down or button == "RightButton" then return end
+                local ring = owner:GetFrameRef("ring")
+                if ring and owner:GetAttribute("closeaftercast") then
+                    ring:Hide()
+                    for index = 1, 3 do
+                        local popup = owner:GetFrameRef("popup" .. index)
+                        if popup then popup:Hide() end
+                    end
+                    local fix = owner:GetFrameRef("fixits")
+                    if fix and owner:GetAttribute("fixitson") then fix:Show() end
+                end
+            ]])
+        end
     end
 
     -- Shards: a plain button; the click is the press the game needs to delete.
@@ -448,8 +614,14 @@ local function Build()
         local p = Profile()
         if p and choice.pick then p.missingBarDemon = choice.pick end
     end)
-    MakePopup(buttons.buffs, BuffEntries)
-    MakePopup(buttons.stones, StoneEntries)
+    MakePopup(buttons.buffs, BuffEntries, function(choice)
+        local p = Profile()
+        if p and choice.pick then p.utilityBarBuff = choice.pick end
+    end)
+    MakePopup(buttons.stones, StoneEntries, function(choice)
+        local p = Profile()
+        if p and choice.pick then p.utilityBarStone = choice.pick end
+    end)
 
     -- Windows: left-click opens the summon queue, right-click shows or hides
     -- the Multi-Target DoTs window (out of combat: it has secure rows).
@@ -492,6 +664,24 @@ local function Build()
         GameTooltip:AddLine("Right-click: open the summon queue.", 0.4, 1, 0.4, true)
         GameTooltip:Show()
     end)
+    -- Waiting-for-summon pulse and count (textures only, safe in combat).
+    summon.waitGlow = summon:CreateTexture(nil, "OVERLAY", nil, 5)
+    summon.waitGlow:SetPoint("TOPLEFT", summon, "TOPLEFT", -3, 3)
+    summon.waitGlow:SetPoint("BOTTOMRIGHT", summon, "BOTTOMRIGHT", 3, -3)
+    summon.waitGlow:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
+    summon.waitGlow:SetTexCoord(0.2, 0.8, 0.2, 0.8)
+    summon.waitGlow:SetBlendMode("ADD")
+    summon.waitGlow:SetVertexColor(0.4, 1, 0.5, 1)
+    summon.waitGlow:Hide()
+    summon.waitPulse = summon.waitGlow:CreateAnimationGroup()
+    summon.waitPulse:SetLooping("BOUNCE")
+    local fade = summon.waitPulse:CreateAnimation("Alpha")
+    fade:SetFromAlpha(1)
+    fade:SetToAlpha(0.25)
+    fade:SetDuration(0.6)
+    summon.waitText = summon:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+    summon.waitText:SetPoint("TOPRIGHT", summon, "TOPRIGHT", -1, -1)
+    summon.waitText:SetTextColor(0.4, 1, 0.5)
 
     -- Edit Mode mover, like the HUD rows.
     mover = CreateFrame("Button", nil, anchor)
@@ -522,7 +712,7 @@ local function Build()
         if pendingRefresh and not InCombatLockdown() then bar.Refresh() end
         if InCombatLockdown() then return end
         local editing = EditModeManagerFrame and EditModeManagerFrame:IsShown()
-        mover:SetShown(editing and true or false)
+        mover:SetShown(editing and currentMode == "row" or false)
     end)
     bar.Refresh()
 end
@@ -539,10 +729,7 @@ events:SetScript("OnEvent", function(_, event)
         Build()
         return
     end
-    if event == "PLAYER_REGEN_DISABLED" then
-        UpdateArrows(true)
-        return
-    end
+    if event == "PLAYER_REGEN_DISABLED" then return end
     if event == "SPELL_UPDATE_COOLDOWN" then
         -- Cooldown swipes are display only and safe to update in combat.
         for _, key in ipairs({ "demon", "buffs", "stones", "sacrifice", "summon" }) do
@@ -556,6 +743,5 @@ events:SetScript("OnEvent", function(_, event)
         end
         return
     end
-    if event == "PLAYER_ENTERING_WORLD" and not InCombatLockdown() then PlaceAnchor() end
     bar.Refresh()
 end)

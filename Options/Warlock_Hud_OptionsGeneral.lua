@@ -102,15 +102,24 @@ function WarlockHudOptionsGeneral.Build(context)
             end },
         { type = "spacer" })
 
-    b:Section("Floating button", "A small Warlock HUD icon you can put anywhere. Click: summon queue, Multi-Target DoTs, assignments and settings. Right-click: settings. Shift-drag: move.",
+    b:Section("Shard orb", "A round Soul Shard button you can put anywhere. It shows your shard count (red when low, amber when too many) and a trim badge. Click: the Utility Bar ring (or the windows menu with the bar set to Row). Right-click: windows and settings. Shift-drag: move.",
         { { text = "Reset position", width = 120, onClick = function()
             if WarlockHudLauncher then WarlockHudLauncher.ResetPosition() end
         end } })
     local function Launcher() if WarlockHudLauncher then WarlockHudLauncher.Refresh() end end
-    b:Row({ type = "toggle", text = "Show floating button", key = "launcherEnabled", default = true,
-            rebuild = false, onChange = function() MarkChanged(false); Launcher() end },
+    b:Row({ type = "toggle", text = "Show shard orb", key = "launcherEnabled", default = true,
+            onChange = function() MarkChanged(); Launcher() end,
+            tooltip = "Off: the Utility Bar shows as a row and the HUD keeps its own shard icon." },
         { type = "toggle", text = "Lock position", key = "launcherLocked", default = false, rebuild = false,
-            tooltip = "Stops Shift-drag from moving the button." })
+            tooltip = "Stops Shift-drag from moving the orb." })
+    b:Row({ type = "slider", text = "Orb size", key = "orbSize", default = 42, min = 28, max = 72, step = 2,
+            rebuild = false, onChange = function() Launcher() end },
+        { type = "toggle", text = "Show count on the orb", key = "orbShowCount", default = true,
+            rebuild = false, onChange = function() Launcher() end })
+    b:Row({ type = "toggle", text = "Fix-it pop-outs", key = "orbFixits", default = true, rebuild = false,
+            onChange = function() Launcher() end,
+            tooltip = "Buttons under the orb while the ring is closed: missing armor, demon, Healthstone, Soulstone or Soul Link (one click fixes it), and Ritual of Summoning while someone waits. They follow the combined missing bar and update out of combat." },
+        { type = "spacer" })
     refreshers[#refreshers + 1] = function() pcall(Launcher) end
 
     b:Section("HUD recovery")

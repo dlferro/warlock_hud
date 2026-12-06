@@ -7,6 +7,7 @@ local rangeElapsed = 0
 local SUMMON_PENDING = Enum and Enum.SummonStatus and Enum.SummonStatus.Pending or 1
 local function NotifyChanged()
     if WarlockHudSummonQueueChanged then WarlockHudSummonQueueChanged() end
+    if WarlockHudSummonWaitingChanged then WarlockHudSummonWaitingChanged() end
 end
 local chatSources = {
     CHAT_MSG_PARTY = "PARTY", CHAT_MSG_PARTY_LEADER = "PARTY",
@@ -188,6 +189,25 @@ local function RemoveNearby()
     if changed then NotifyChanged() end
 end
 
+-- Drops requests older than summonExpireMinutes (0 keeps them until
+-- cleared). Runs with the 2-second range check while the queue has entries.
+local function RemoveExpired()
+    local profile = api.GetProfile()
+    local minutes = profile and tonumber(profile.summonExpireMinutes) or 10
+    if minutes <= 0 or #ordered == 0 then return end
+    local limit, now, changed = minutes * 60, GetTime(), false
+    for index = #ordered, 1, -1 do
+        local entry = ordered[index]
+        if not entry.summonPending and now - entry.requestedAt > limit then
+            table.remove(ordered, index)
+            byGUID[entry.guid] = nil
+            changed = true
+            Trace("QUEUE_REMOVE", entry.fullName .. " reason=EXPIRED after " .. minutes .. "m")
+        end
+    end
+    if changed then NotifyChanged() end
+end
+
 local function AddRequest(sender, senderGUID, source)
     local profile = api.GetProfile()
     if not api.IsAddonEnabled() or not profile
@@ -296,4 +316,5 @@ events:SetScript("OnUpdate", function(_, elapsed)
     rangeElapsed = 0
     RefreshSummonStatuses()
     RemoveNearby()
+    RemoveExpired()
 end)

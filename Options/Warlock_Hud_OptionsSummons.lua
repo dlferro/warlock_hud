@@ -8,7 +8,7 @@ function WarlockHudOptionsSummons.Build(context)
 
     local summons = Panel("Warlock HUD - Summons")
     local b = UI.Builder(summons, -50)
-    b:Note("Players who type a request word in group chat join the summon queue. Open it from the floating button, the Utility Bar, or /whud summonqueue.")
+    b:Note("Players who type a request word in group chat join the summon queue. Open it from the shard orb, the Utility Bar, or /whud summonqueue.")
 
     b:Section("Queue")
     b:Row({ type = "toggle", text = "Summon request queue", key = "summonQueueEnabled", default = true,
@@ -37,6 +37,22 @@ function WarlockHudOptionsSummons.Build(context)
                     print("|cffff7a7aWarlock HUD:|r Enter 1-8 comma-separated words, each 1-16 letters or digits.")
                 end
             end, rebuild = false })
+
+    b:Row({ type = "slider", text = "Drop requests after (minutes)", key = "summonExpireMinutes",
+            default = 10, min = 0, max = 30, step = 1, rebuild = false,
+            tooltip = "A request older than this leaves the queue, unless a summon to that player is already pending. 0 keeps requests until you remove them." },
+        { type = "toggle", text = "Open when someone asks", key = "summonAutoOpen", default = true,
+            rebuild = false,
+            tooltip = "On: a new request opens the queue window. Off: the queue fills quietly; Ritual of Summoning pulses and the orb shows a summon pop-out instead." })
+    b:Row({ type = "toggle", text = "Pulse Ritual of Summoning", key = "summonGlow", default = true,
+            rebuild = false,
+            tooltip = "Ritual of Summoning on the Utility Bar pulses green and shows how many players are waiting.",
+            onChange = function()
+                if WarlockHudUtilityBar and WarlockHudUtilityBar.UpdateSummonGlow then
+                    WarlockHudUtilityBar.UpdateSummonGlow()
+                end
+            end },
+        { type = "spacer" })
 
     local function Source(key, text, tooltip)
         return { type = "toggle", text = text, tooltip = tooltip, rebuild = false,
@@ -80,6 +96,9 @@ function WarlockHudOptionsSummons.Build(context)
             Profile().summonKeywords = api.DefaultSummonKeywords
             Profile().summonQueueEnabled = true
             Profile().summonAutoRemoveNearby = true
+            Profile().summonExpireMinutes = 10
+            Profile().summonAutoOpen = true
+            Profile().summonGlow = true
             Profile().summonSources = {}
             Profile().summonQueueWindow.scale = 1
             if WarlockHudSetSummonQueueWindowScale then

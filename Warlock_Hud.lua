@@ -4126,6 +4126,10 @@ SlashCmdList.WARLOCKHUD = function(message)
         Report("Bane pick: learned kill times cleared.")
         return
     end
+    if message == "uicheck" and WarlockHudSettingsWindow and WarlockHudSettingsWindow.CheckOverlaps then
+        WarlockHudSettingsWindow.CheckOverlaps(function(line) Report("UI check: " .. line) end)
+        return
+    end
     if message == "tapdebug" and WarlockHudTapWise and WarlockHudTapWise.Debug then
         for _, line in ipairs(WarlockHudTapWise.Debug()) do Report("TapWise " .. line) end
         return

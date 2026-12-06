@@ -1295,19 +1295,19 @@ OrderSection(utilityPanel, "Buttons", "utilityBarOrder",
         MarkChanged(false)
     end, 162, 68, true, true, 80, 76)
 Text(utilityPanel, "Drag the gold grips to reorder. The checkmark shows or hides a button.",
-    20, -230, "GameFontHighlightSmall")
+    20, -300, "GameFontHighlightSmall")
 Text(utilityPanel, "Shards: click trims one shard above your keep count (see Soul Shards).",
-    20, -260, "GameFontHighlightSmall")
+    20, -326, "GameFontHighlightSmall")
 Text(utilityPanel, "Demon: click summons your last pick. Buffs: click casts your armor.",
-    20, -278, "GameFontHighlightSmall")
+    20, -344, "GameFontHighlightSmall")
 Text(utilityPanel, "Stones: click uses or creates a Healthstone; hover for Soulstone and weapon stone.",
-    20, -296, "GameFontHighlightSmall")
+    20, -362, "GameFontHighlightSmall")
 Text(utilityPanel, "Windows: click opens the summon queue; right-click shows or hides the Multi-Target DoTs window.",
-    20, -314, "GameFontHighlightSmall")
-Text(utilityPanel, "Icon size", 20, -342, "GameFontNormal")
-SizeSlider(utilityPanel, "Utility button size", "utilityBarSize", 16, 64, 20, -367)
+    20, -380, "GameFontHighlightSmall")
+Text(utilityPanel, "Icon size", 20, -415, "GameFontNormal")
+SizeSlider(utilityPanel, "Utility button size", "utilityBarSize", 16, 64, 20, -440)
 do
-    local demons = WarlockHudUI.Builder(utilityPanel, -397)
+    local demons = WarlockHudUI.Builder(utilityPanel, -480)
     demons:Section("Demons")
     demons:Row({ type = "dropdown", text = "Sayaad", key = "sayaadPick", default = "Succubus",
         tooltip = "Succubus and Incubus have separate summon spells and abilities. When you know both, every demon summon (Utility Bar, missing-demon icon, Demonic Sacrifice steps) uses this one.",

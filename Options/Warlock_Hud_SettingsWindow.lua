@@ -475,6 +475,124 @@ function Window.ResetPosition()
     if frame then RestorePosition() end
 end
 
+---------------------------------------------------------------------------
+-- /whud uicheck: opens every page in turn and lists controls whose boxes
+-- overlap, or that run past the page's right edge.
+---------------------------------------------------------------------------
+local CONTROL_TYPES = { Button = true, CheckButton = true, Slider = true, EditBox = true }
+
+local function Box(item)
+    local left, right = item:GetLeft(), item:GetRight()
+    local top, bottom = item:GetTop(), item:GetBottom()
+    if not left or not right or not top or not bottom then return nil end
+    if item.GetStringWidth then
+        local width = item:GetStringWidth() or 0
+        local justify = item.GetJustifyH and item:GetJustifyH() or "LEFT"
+        if width > 0 and width < right - left and not (item.CanWordWrap and item:CanWordWrap()
+            and item.GetNumLines and (item:GetNumLines() or 1) > 1) then
+            if justify == "RIGHT" then left = right - width
+            elseif justify == "CENTER" then
+                local middle = (left + right) / 2
+                left, right = middle - width / 2, middle + width / 2
+            else right = left + width end
+        end
+    end
+    if right - left < 2 or top - bottom < 2 then return nil end
+    return { left = left, right = right, top = top, bottom = bottom }
+end
+
+local function Describe(item)
+    local text = item.GetText and item:GetText()
+    if type(text) ~= "string" or text == "" then
+        local label = item.Text or item.text
+        text = label and label.GetText and label:GetText()
+    end
+    if type(text) ~= "string" or text == "" then text = item.GetObjectType and item:GetObjectType() or "?" end
+    text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("\n", " ")
+    if #text > 34 then text = text:sub(1, 32) .. ".." end
+    return '"' .. text .. '"'
+end
+
+local function Collect(object, list, depth)
+    if depth > 8 then return end
+    for _, region in ipairs({ object:GetRegions() }) do
+        if region.GetText and region:IsVisible() then
+            local text = region:GetText()
+            if type(text) == "string" and text:match("%S") then
+                list[#list + 1] = { item = region, owner = object }
+            end
+        end
+    end
+    for _, child in ipairs({ object:GetChildren() }) do
+        if child:IsVisible() then
+            if CONTROL_TYPES[child:GetObjectType()] then
+                list[#list + 1] = { item = child, owner = child }
+            end
+            Collect(child, list, depth + 1)
+        end
+    end
+end
+
+local function Inside(owner, other)
+    local parent = owner
+    while parent do
+        if parent == other then return true end
+        parent = parent.GetParent and parent:GetParent()
+    end
+    return false
+end
+
+local function ScanPage(page, report)
+    local list, problems = {}, 0
+    Collect(page.panel, list, 1)
+    local edge = page.panel:GetRight()
+    for _, entry in ipairs(list) do entry.box = Box(entry.item) end
+    for index, a in ipairs(list) do
+        if a.box and edge and a.box.right > edge + 2 and problems < 10 then
+            problems = problems + 1
+            report(page.label .. ": " .. Describe(a.item) .. " runs past the right edge")
+        end
+        for other = index + 1, #list do
+            local b = list[other]
+            if a.box and b.box and not Inside(a.owner, b.owner) and not Inside(b.owner, a.owner) then
+                local w = math.min(a.box.right, b.box.right) - math.max(a.box.left, b.box.left)
+                local h = math.min(a.box.top, b.box.top) - math.max(a.box.bottom, b.box.bottom)
+                if w > 3 and h > 3 and problems < 10 then
+                    problems = problems + 1
+                    report(page.label .. ": " .. Describe(a.item) .. " overlaps " .. Describe(b.item))
+                end
+            end
+        end
+    end
+    return problems
+end
+
+function Window.CheckOverlaps(report)
+    if InCombatLockdown() then report("Run this out of combat.") return end
+    if not Window.Open() then return end
+    local queue = {}
+    for _, page in ipairs(pages) do
+        if PageVisible(page) then queue[#queue + 1] = page end
+    end
+    local returnTo, total, index = activeKey, 0, 0
+    local function Step()
+        index = index + 1
+        local page = queue[index]
+        if not page then
+            SelectPage(returnTo)
+            report(total == 0 and ("No overlaps found on " .. #queue .. " pages.")
+                or (total .. " problem(s) found."))
+            return
+        end
+        SelectPage(page.key)
+        C_Timer.After(0.1, function()
+            total = total + ScanPage(page, report)
+            Step()
+        end)
+    end
+    Step()
+end
+
 -- Key binding (Bindings.xml) and global helpers.
 BINDING_HEADER_WARLOCKHUD = "Warlock HUD"
 BINDING_NAME_WARLOCKHUD_TOGGLE_SETTINGS = "Toggle settings window"

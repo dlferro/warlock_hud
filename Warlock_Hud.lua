@@ -2524,7 +2524,7 @@ end
 local function BuildCooldownAnchor(saved, cooldownOrder)
     -- Size the Edit Mode mover to the saved layout, even if no Utility spells
     -- are currently available to render.
-    -- Width of the Utility icons actually shown, for the cast bar.
+    -- Width of the Utility icons actually shown.
     rowFrames.visibleUtilityWidth = #cooldownOrder * COOLDOWN_ICON_SIZE
         + math.max(0, #cooldownOrder - 1) * ICON_SPACING
     cooldownOrder = type(saved.cooldownOrder) == "table"
@@ -2601,7 +2601,7 @@ end
 local function BuildMainAnchor(saved, mainOrder)
     -- Size the Edit Mode mover to the saved layout, even if no target spells
     -- are currently available to render.
-    -- Width of the icons actually shown, for the mana and cast bars.
+    -- Width of the icons actually shown, for the mana bar.
     -- Outer edge to outer edge, icon borders included, and never narrower
     -- than five icons, so the bars line up with the icons they sit on.
     local barIcons = math.max(5, #mainOrder)
@@ -3534,7 +3534,7 @@ local function Build()
     WarlockHudPositionAssignmentHighlights()
     if WarlockHudBars then
         local ok, err = pcall(WarlockHudBars.Attach)
-        if not ok then print("|cffff7a7aWarlock HUD:|r Mana/cast bar failed: " .. tostring(err)) end
+        if not ok then print("|cffff7a7aWarlock HUD:|r Mana bar failed: " .. tostring(err)) end
     end
 end
 

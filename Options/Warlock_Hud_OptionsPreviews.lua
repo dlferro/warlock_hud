@@ -137,7 +137,7 @@ local function OrderTextures(order, limit, fallback)
 end
 
 ---------------------------------------------------------------------------
--- HUD block: mana bar, Target DoTs, Utility row and cast bar
+-- HUD block: mana bar, Target DoTs and Utility row
 ---------------------------------------------------------------------------
 local HUD_HEIGHT = 170
 local MAX_DOTS, MAX_UTILITY = 10, 14
@@ -155,21 +155,6 @@ local function BuildHud(frame)
     for index = 1, MAX_UTILITY do hud.utility[index] = NewIcon(hud.canvas) end
     hud.mana = NewBar(hud.canvas)
     hud.mana.text = hud.mana.overlay:CreateFontString(nil, "OVERLAY")
-    hud.cast = CreateFrame("Frame", nil, hud.canvas)
-    hud.castIcon = NewIcon(hud.cast)
-    hud.castBody = NewBar(hud.cast)
-    hud.castBody.back:SetColorTexture(0.18, 0.18, 0.2, 0.9)
-    hud.lag = hud.castBody.bar:CreateTexture(nil, "OVERLAY")
-    hud.lag:SetColorTexture(0.9, 0.12, 0.1, 0.65)
-    hud.castName = hud.castBody.overlay:CreateFontString(nil, "OVERLAY")
-    hud.castName:SetWordWrap(false)
-    hud.castTime = hud.castBody.overlay:CreateFontString(nil, "OVERLAY")
-    hud.lagText = hud.castBody.overlay:CreateFontString(nil, "OVERLAY")
-    hud.lagText:SetTextColor(1, 0.25, 0.2)
-    hud.ticks = {}
-    for index = 1, 4 do
-        hud.ticks[index] = hud.castBody.overlay:CreateTexture(nil, "OVERLAY", nil, 1)
-    end
     hud.badge = NewIcon(hud.canvas)
     hud.badge:SetFrameLevel(hud.canvas:GetFrameLevel() + 10)
     frame.hud = hud
@@ -197,15 +182,11 @@ local function UpdateHud(frame)
     local manaOn = p.manaBarEnabled ~= false
     local manaH = p.manaBarHeight or 9
     local manaGap = p.manaBarGap or 0
-    local castOn = p.castBarEnabled ~= false
-    local castH = p.castBarHeight or 21
-    local castGap = p.castBarGap or 8
-    local castW = p.castBarMatchWidth == false and (p.castBarWidth or 240) or barW
 
-    local blockW = math.max(rowW, utilRowW, castOn and castW or 0, manaOn and barW or 0)
+    local blockW = math.max(rowW, utilRowW, manaOn and barW or 0)
     local top = manaOn and (manaH + manaGap) or 0
     local below = (#utility > 0 and (utilH + 1) or 0)
-    local blockH = top + dotH + below + (castOn and (castGap + castH) or 0)
+    local blockH = top + dotH + below
     FitCanvas(hud.canvas, frame, blockW, blockH, HUD_HEIGHT)
     local canvas = hud.canvas
 
@@ -267,82 +248,6 @@ local function UpdateHud(frame)
         PlaceText(mana.text, mana, p.manaBarTextPos or "top", p.manaBarTextX, p.manaBarTextY)
     end
 
-    -- Cast bar
-    local cast = hud.cast
-    cast:SetShown(castOn)
-    if castOn then
-        cast:ClearAllPoints()
-        cast:SetPoint("TOP", canvas, "TOP", 0, -(top + dotH + below + castGap))
-        cast:SetSize(castW, castH)
-        local iconOn = p.castBarIcon ~= false
-        hud.castIcon:SetShown(iconOn)
-        hud.castBody:ClearAllPoints()
-        if iconOn then
-            PlaceIcon(hud.castIcon, castH, castH, SpellTexture("Shadow Bolt", 136197))
-            hud.castIcon.art:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-            hud.castIcon:ClearAllPoints()
-            hud.castIcon:SetPoint("TOPLEFT", cast, "TOPLEFT", 0, 0)
-            hud.castBody:SetPoint("TOPLEFT", cast, "TOPLEFT", castH, 0)
-        else
-            hud.castBody:SetPoint("TOPLEFT", cast, "TOPLEFT", 0, 0)
-        end
-        hud.castBody:SetPoint("BOTTOMRIGHT", cast, "BOTTOMRIGHT", 0, 0)
-        StyleBar(hud.castBody, p.castBarTexture, p.castBarColor,
-            WarlockHudBars and WarlockHudBars.DefaultCastColor or "a3a3ad", 0.6)
-        local fontSize = Clamp(castH - 6, 8, 16)
-        SetFont(hud.castName, p.castBarFontSize or fontSize, "castBarFontFace")
-        SetFont(hud.castTime, p.castBarTimeFontSize or fontSize, "castBarFontFace")
-        SetFont(hud.lagText, math.max(8, fontSize - 2), "castBarFontFace")
-        local spellSide = p.castBarSpellText or "left"
-        local timeSide = p.castBarTimeText or "right"
-        hud.castName:SetShown(spellSide ~= "none")
-        hud.castTime:SetShown(timeSide ~= "none")
-        -- With ticks on, the sample is a Drain Life channel so they show.
-        local channel = p.castBarTicks ~= false
-        hud.castName:SetText(channel and "Drain Life" or "Shadow Bolt")
-        if channel then
-            hud.castTime:SetText(p.castBarTotalTime ~= false and "2.4 / 5.0" or "2.4")
-            hud.castBody.bar:SetValue(0.48)
-            if p.castBarChannelColor and WarlockHudBars and WarlockHudBars.ParseColor then
-                local cr, cg, cb = WarlockHudBars.ParseColor(p.castBarChannelColor, WarlockHudBars.DefaultCastColor)
-                hud.castBody.bar:SetStatusBarColor(cr, cg, cb, 1)
-            end
-            if iconOn then hud.castIcon.art:SetTexture(SpellTexture("Drain Life", 136169)) end
-        else
-            hud.castTime:SetText(p.castBarTotalTime ~= false and "1.8 / 3.0" or "1.2")
-        end
-        local tr, tg, tb = 1, 1, 1
-        if WarlockHudBars and WarlockHudBars.ParseColor then
-            tr, tg, tb = WarlockHudBars.ParseColor(p.castBarTickColor, "ffffff")
-        end
-        local barW = castW - (iconOn and castH or 0) - 2
-        for index, tick in ipairs(hud.ticks) do
-            tick:SetShown(channel)
-            if channel then
-                local last = index == 4 and p.castBarLastTick ~= false
-                tick:SetWidth(last and 3 or 2)
-                if last then tick:SetColorTexture(1, 0.82, 0.2, 1) else tick:SetColorTexture(tr, tg, tb, 0.85) end
-                local x = barW * (1 - index / 5)
-                tick:ClearAllPoints()
-                tick:SetPoint("TOP", hud.castBody.bar, "TOPLEFT", x, 0)
-                tick:SetPoint("BOTTOM", hud.castBody.bar, "BOTTOMLEFT", x, 0)
-            end
-        end
-        local bodyW = castW - (iconOn and castH or 0)
-        hud.castName:SetWidth(math.max(20, bodyW - (timeSide ~= "none" and (p.castBarLatencyText ~= false and 110 or 70) or 12)))
-        PlaceText(hud.castName, hud.castBody, spellSide, p.castBarSpellTextX, p.castBarSpellTextY)
-        PlaceText(hud.castTime, hud.castBody, timeSide, p.castBarTimeTextX, p.castBarTimeTextY)
-        local lagOn = p.castBarLatency ~= false
-        hud.lag:SetShown(lagOn)
-        hud.lag:ClearAllPoints()
-        hud.lag:SetPoint("TOPRIGHT", hud.castBody.bar, "TOPRIGHT", 0, 0)
-        hud.lag:SetPoint("BOTTOMRIGHT", hud.castBody.bar, "BOTTOMRIGHT", 0, 0)
-        hud.lag:SetWidth(math.max(2, (bodyW - 2) * 0.06))
-        hud.lagText:Hide()
-        if lagOn and p.castBarLatencyText ~= false and hud.castTime:IsShown() then
-            hud.castTime:SetText(hud.castTime:GetText() .. " (45ms)")
-        end
-    end
 end
 
 local hudSpec = { height = HUD_HEIGHT, build = BuildHud, update = UpdateHud }

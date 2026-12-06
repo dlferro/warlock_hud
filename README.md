@@ -139,8 +139,8 @@ flash the missing Soul Link reminder. Active Soul Link behavior still needs an
 in-game check at level 30; the addon should clear the reminder when the aura
 actually appears.
 
-Drain Life, Drain Mana, and Drain Soul show four interior tick markers on the
-native player castbar while channeling. With a wand equipped, Shift+Right-click
+The HUD has no cast bar of its own; use EllesmereUI's cast bar, which shows
+channel ticks and latency. With a wand equipped, Shift+Right-click
 a living enemy in the game world to target it and start Shoot. Ordinary
 right-click keeps its usual behavior. `/whwand` reports the wand binding state.
 
@@ -212,7 +212,7 @@ downloadable ZIP in the repository's Actions artifacts.
 
 Open the AddOns settings or type **`/whub`** (also **`/whud`**). Settings include
 icon-size sliders with one-pixel step buttons, icon visibility, drag-to-reorder controls, notification choices,
-castbar channel tick and lower-rank warning toggles, independent 20% and 35% health markers,
+lower-rank warning toggles, independent 20% and 35% health markers,
 Soul Shard minimum and warning thresholds, and profiles. Move each row and the Soul Shards icon in Edit
 Mode; they snap to the grid. Profiles save the layout and can switch with your
 active talent spec. The Profiles page validates names as you type and confirms

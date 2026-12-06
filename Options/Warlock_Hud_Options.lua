@@ -5,7 +5,7 @@ local dirty = false
 local NUMERIC_DEFAULTS = {
     mainSize = 48, cooldownSize = 24, buffSize = 24,
     procSize = 32, consumeSize = 24, shardSize = 32, utilityBarSize = 32,
-    mainHeight = 36, manaBarHeight = 9, castBarHeight = 21, cooldownHeight = 24,
+    mainHeight = 36, manaBarHeight = 9, cooldownHeight = 24,
 }
 
 local LABELS = {
@@ -1271,7 +1271,7 @@ SettingsWindow.AddPage("buffs", "Buffs", "HUD", buffLayout, {
 refreshers[#refreshers + 1] = function() SettingsWindow.Refresh() end
 SettingsWindow.AddPage("procs", "Procs", "HUD", procLayout)
 
--- HUD Block page: mana bar, Target DoTs, Utility row and cast bar.
+-- HUD Block page: mana bar, Target DoTs and Utility row.
 SettingsWindow.AddPage("bars", "HUD Block", "HUD", WarlockHudOptionsBlock.Build({
     Panel = Panel, Text = Text, Check = Check, Button = Button,
     SizeSlider = SizeSlider, ResetPageButton = ResetPageButton,

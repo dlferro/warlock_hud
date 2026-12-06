@@ -44,7 +44,6 @@ Damage predictions are estimates, not guaranteed kills. WoW: Forever restricts s
 
 - Track Corruption, Immolate, Siphon Life, Banes, Curses, Drains, and Demonic Brand.
 - Keep cooldowns, racial abilities, pet abilities, and important procs in sight when available to your character.
-- Show castbar tick markers for Drain spells, Rain of Fire, and Wrack.
 - Get optional warnings when you cast a lower-rank spell while a higher rank is known.
 
 ### Buffs and consumables

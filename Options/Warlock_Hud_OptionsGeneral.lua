@@ -60,9 +60,7 @@ function WarlockHudOptionsGeneral.Build(context)
     for index = 1, #cfgs, 2 do b:Row(cfgs[index], cfgs[index + 1]) end
 
     b:Section("Spell feedback")
-    b:Row(EnabledFlag("Channel tick markers", "channelTicks",
-            "Shows timing markers on the castbar for supported channels, including Rain of Fire and Drain spells."),
-        { type = "toggle", text = "DoT refresh pulse",
+    b:Row({ type = "toggle", text = "DoT refresh pulse",
           tooltip = "A gold glow pulses on a Target DoT icon during its refresh window: at least 2.5 seconds before it ends, longer if your hasted cast needs it. The game drives it, so it works in combat.",
           get = function() return Profile().expiryGlow ~= false end,
           set = function(value)

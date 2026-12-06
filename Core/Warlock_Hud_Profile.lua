@@ -309,51 +309,35 @@ function WarlockHudProfile.CreateNormalizer(keys)
         -- width and mainHeight the height (never taller than wide).
         p.mainHeight = math.max(12, math.min(p.mainSize,
             tonumber(p.mainHeight) or math.floor(p.mainSize * 0.75 + 0.5)))
-        -- Mana and cast bars that sit on the Target DoTs row.
+        -- Mana bar that sits on the Target DoTs row.
         p.manaBarEnabled = p.manaBarEnabled ~= false
         p.manaBarText = p.manaBarText ~= false
         p.manaBarHeight = math.max(6, math.min(30, tonumber(p.manaBarHeight) or 9))
-        p.castBarEnabled = p.castBarEnabled ~= false
-        p.castBarLatency = p.castBarLatency ~= false
-        p.castBarHeight = math.max(10, math.min(40, tonumber(p.castBarHeight) or 21))
-        -- Ellesmere-style bar options: width, spell icon, text placement,
-        -- text sizes and offsets, spacing. nil means the built-in default.
-        p.castBarMatchWidth = p.castBarMatchWidth ~= false
-        p.castBarWidth = math.max(80, math.min(600, math.floor(tonumber(p.castBarWidth) or 240)))
-        p.castBarIcon = p.castBarIcon ~= false
-        p.castBarTotalTime = p.castBarTotalTime ~= false
-        p.castBarLatencyText = p.castBarLatencyText ~= false
+        -- The HUD cast bar was removed (EllesmereUI draws it): drop its saved
+        -- settings, and the old Blizzard cast bar tick toggle.
+        for key in pairs(p) do
+            if type(key) == "string" and key:sub(1, 7) == "castBar" then p[key] = nil end
+        end
+        if type(p.enabled) == "table" then p.enabled.channelTicks = nil end
+        -- Text placement, sizes and offsets; nil means the built-in default.
         local function Choice(value, allowed)
             for _, item in ipairs(allowed) do if value == item then return value end end
             return nil
         end
-        p.castBarSpellText = Choice(p.castBarSpellText, { "none", "left", "center", "right" })
-        p.castBarTimeText = Choice(p.castBarTimeText, { "none", "left", "right" })
         p.manaBarTextPos = Choice(p.manaBarTextPos, { "top", "center", "left", "right" })
         p.manaBarFontSize = OptionalFontSize(p.manaBarFontSize, 6, 24)
-        p.castBarFontSize = OptionalFontSize(p.castBarFontSize, 6, 24)
-        p.castBarTimeFontSize = OptionalFontSize(p.castBarTimeFontSize, 6, 24)
-        for _, key in ipairs({ "manaBarTextX", "manaBarTextY", "castBarSpellTextX",
-            "castBarSpellTextY", "castBarTimeTextX", "castBarTimeTextY" }) do
+        for _, key in ipairs({ "manaBarTextX", "manaBarTextY" }) do
             p[key] = OptionalFontSize(p[key], -50, 50)
         end
         p.manaBarGap = OptionalFontSize(p.manaBarGap, -5, 20)
-        p.castBarGap = OptionalFontSize(p.castBarGap, -5, 40)
         -- Utility icons get a height too, so the block's rows share one shape.
         p.cooldownHeight = math.max(12, math.min(p.cooldownSize,
             tonumber(p.cooldownHeight) or p.cooldownSize))
         -- Utility row attached under Target DoTs as one block (default on).
         p.hudBlockLinked = p.hudBlockLinked ~= false
-        for _, key in ipairs({ "manaBarTexture", "castBarTexture" }) do
-            if type(p[key]) ~= "string" or #p[key] > 120 then p[key] = nil end
-        end
-        p.castBarTicks = p.castBarTicks ~= false
-        p.castBarLastTick = p.castBarLastTick ~= false
-        for _, key in ipairs({ "manaBarColor", "castBarColor", "castBarTickColor",
-            "castBarChannelColor" }) do
-            if type(p[key]) ~= "string" or not p[key]:match("^%x%x%x%x%x%x$") then
-                p[key] = nil
-            end
+        if type(p.manaBarTexture) ~= "string" or #p.manaBarTexture > 120 then p.manaBarTexture = nil end
+        if type(p.manaBarColor) ~= "string" or not p.manaBarColor:match("^%x%x%x%x%x%x$") then
+            p.manaBarColor = nil
         end
         -- Once: switch to the reference block layout (Daniel's screenshot).
         if (tonumber(p.hudBlockVersion) or 0) < 1 then
@@ -385,7 +369,7 @@ function WarlockHudProfile.CreateNormalizer(keys)
         -- Section fonts: nil follows the global font, "default" is Blizzard's.
         validFonts.default = true
         for _, key in ipairs({ "multiTargetFontFace", "hudFontFace", "tapwiseFontFace",
-            "manaBarFontFace", "castBarFontFace" }) do
+            "manaBarFontFace" }) do
             if not validFonts[p[key]] then p[key] = nil end
         end
         p.fontIconSize = OptionalFontSize(p.fontIconSize, 8, 24)

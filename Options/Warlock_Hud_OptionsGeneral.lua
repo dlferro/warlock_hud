@@ -120,6 +120,39 @@ function WarlockHudOptionsGeneral.Build(context)
             onChange = function() Launcher() end,
             tooltip = "Buttons under the orb while the ring is closed, one click fixes each: missing armor, demon, Healthstone, Soulstone or Soul Link, Ritual of Summoning while someone waits, and on a second row missing consumes you carry (food, flask, elixirs, oils; pick them on Buffs & Consumes). Other players' buffs are left out. While this is on, the missing buffs bar stays empty. They update out of combat, like that bar." },
         { type = "spacer" })
+    b:Section("Expiring soon", "Out of combat the orb pops out your own buffs and consumes a few minutes before they run out, with a countdown and an amber ring, so you can renew them before a pull. Pop-outs can't appear or go away in combat; countdowns keep running.")
+    local function Expiry() if WarlockHudExpiring then WarlockHudExpiring.Check() end end
+    b:Row({ type = "toggle", text = "Warn before buffs run out", key = "expiryEnabled", default = true,
+            rebuild = false, onChange = function() Expiry(); Launcher() end,
+            tooltip = "Needs the shard orb and its fix-it pop-outs. Shown only when you can renew it: spell known, or the item in your bags." },
+        { type = "slider", text = "Minutes before", key = "expiryMinutes", default = 5, min = 1, max = 15, step = 1,
+            rebuild = false, onChange = function() Expiry(); Launcher() end })
+    local function ExpiryItem(group)
+        return { type = "toggle", text = group.label, rebuild = false,
+            disabled = function() return Profile().expiryEnabled == false end,
+            get = function()
+                local items = Profile().expiryItems
+                return type(items) ~= "table" or items[group.key] ~= false
+            end,
+            set = function(value)
+                local p = Profile()
+                if type(p.expiryItems) ~= "table" then p.expiryItems = {} end
+                if value then p.expiryItems[group.key] = nil else p.expiryItems[group.key] = false end
+                Expiry(); Launcher()
+            end }
+    end
+    local groups = WarlockHudExpiring and WarlockHudExpiring.GROUPS or {}
+    if #groups >= 4 then
+        b:Row(ExpiryItem(groups[1]), ExpiryItem(groups[2]))
+        b:Row(ExpiryItem(groups[3]), ExpiryItem(groups[4]))
+    end
+    b:Row({ type = "toggle", text = "Pulse the orb gold", key = "expiryPulse", default = true, rebuild = false,
+            disabled = function() return Profile().expiryEnabled == false end,
+            onChange = function() Launcher() end,
+            tooltip = "The orb's edge pulses gold while something is about to run out (works in combat). A red or amber shard warning takes priority." },
+        { type = "toggle", text = "Play a sound", key = "expirySound", default = false, rebuild = false,
+            disabled = function() return Profile().expiryEnabled == false end,
+            tooltip = "A short alert when something enters the warning window." })
     refreshers[#refreshers + 1] = function() pcall(Launcher) end
 
     b:Section("HUD recovery")

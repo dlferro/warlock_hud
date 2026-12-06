@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Warlock HUD
 ## Notes: Configurable Warlock aura and cooldown HUD with profiles
-## Version: 1.2.0-bars37
+## Version: 1.2.0-bars38
 ## SavedVariables: WarlockHudDB
 ## IconTexture: 626007
 
@@ -34,6 +34,7 @@ Raid/Warlock_Hud_RaidTools.lua
 Profiles/Warlock_Hud_Sharing.lua
 Utility/Warlock_Hud_UtilityBar.lua
 Utility/Warlock_Hud_Launcher.lua
+Utility/Warlock_Hud_Expiring.lua
 Utility/Warlock_Hud_Previews.lua
 Utility/Warlock_Hud_ProcOverlay.lua
 Utility/Warlock_Hud_ProcGate.lua

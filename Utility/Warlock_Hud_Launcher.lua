@@ -195,7 +195,13 @@ function launcher.UpdateCount()
     orb.count:SetText(count and tostring(count) or "")
     orb.count:SetTextColor(state == "LOW" and 1 or 1, state == "LOW" and 0.35 or state == "HIGH" and 0.85 or 1,
         state == "LOW" and 0.35 or state == "HIGH" and 0.2 or 1)
-    if state == "NORMAL" then orb.warnPulse:Stop(); orb.warn:Hide()
+    -- No shard warning: a gold pulse while something is about to run out.
+    local expiringPulse = launcher.expiring and p and p.expiryPulse ~= false
+    if state == "NORMAL" and expiringPulse then
+        orb.warn:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 1)
+        orb.warn:Show()
+        if not orb.warnPulse:IsPlaying() then orb.warnPulse:Play() end
+    elseif state == "NORMAL" then orb.warnPulse:Stop(); orb.warn:Hide()
     else
         orb.warn:SetVertexColor(color[1], color[2], color[3], 1)
         orb.warn:Show()
@@ -227,6 +233,11 @@ local function MakeFixit(key)
     back:SetTexture(MASK)
     back:SetVertexColor(key == "summon" and 0.3 or 1, key == "summon" and 1 or 0.3,
         key == "summon" and 0.4 or 0.25, 1)
+    button.back = back
+    -- Countdown for a buff about to run out.
+    button.timer = button:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+    button.timer:SetPoint("CENTER", button, "CENTER", 0, 0)
+    button.timer:SetTextColor(1, 0.85, 0.3)
     button.icon = button:CreateTexture(nil, "ARTWORK")
     button.icon:SetAllPoints(button)
     Round(button.icon, button)
@@ -239,7 +250,13 @@ local function MakeFixit(key)
     button:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         local names = WarlockHudAPI and WarlockHudAPI.MissingNames or {}
-        GameTooltip:SetText(FIXIT_TITLES[key] or ((names[key] or key) .. " missing"))
+        if self.expiresAt then
+            local left = math.max(0, self.expiresAt - GetTime())
+            GameTooltip:SetText((names[key] or FIXIT_TITLES[key] or key):gsub(" missing$", "")
+                .. " runs out in " .. WarlockHudExpiring.Format(left))
+        else
+            GameTooltip:SetText(FIXIT_TITLES[key] or ((names[key] or key) .. " missing"))
+        end
         GameTooltip:AddLine(self.action and ("Click: " .. (self.action.label or "fix it"))
             or "Nothing to click.", 0.4, 1, 0.4, true)
         if key == "summon" then
@@ -304,6 +321,21 @@ local function UpdateFixits()
             local action = consume[key] and api.MissingBarAction(key)
             if action then extra[#extra + 1] = { key = key, action = action } end
         end
+        -- About to run out: popped out early with a countdown and an amber
+        -- ring, when you can renew it (spell known or item in your bags).
+        local soon = WarlockHudExpiring and WarlockHudExpiring.List() or {}
+        local soonKeys = {}
+        for key in pairs(soon) do
+            if not states[key] then soonKeys[#soonKeys + 1] = key end
+        end
+        table.sort(soonKeys, function(a, b) return soon[a] < soon[b] end)
+        for _, key in ipairs(soonKeys) do
+            local action = api.MissingBarAction(key)
+            if action then
+                local entry = { key = key, action = action, expiresAt = WarlockHudExpiring.EndTime(key) }
+                if key == "armor" then shown[#shown + 1] = entry else extra[#extra + 1] = entry end
+            end
+        end
         local queue = WarlockHudGetSummonQueue and WarlockHudGetSummonQueue() or {}
         local ritual = #queue > 0 and p.summonQueueEnabled ~= false
             and api.HighestKnownSpell({ "Ritual of Summoning" })
@@ -346,6 +378,13 @@ local function UpdateFixits()
             local button = fixitButtons[entry.key] or MakeFixit(entry.key)
             ApplyFixit(button, entry.action)
             button.badge:SetText(entry.badge or "")
+            button.expiresAt = entry.expiresAt
+            if entry.expiresAt then button.back:SetVertexColor(1, 0.7, 0.1, 1)
+            else
+                button.back:SetVertexColor(entry.key == "summon" and 0.3 or 1,
+                    entry.key == "summon" and 1 or 0.3, entry.key == "summon" and 0.4 or 0.25, 1)
+                button.timer:SetText("")
+            end
             button:SetSize(size, size)
             button:ClearAllPoints()
             local x = (total - rowW) / 2 + (index - 1) * (size + gap)
@@ -360,6 +399,12 @@ local function UpdateFixits()
     fixits:SetShown(on and #rows > 0 and not ringOpen or false)
 end
 WarlockHudFixitsChanged = UpdateFixits
+
+-- Expiring module: something entered or left the warning window.
+function launcher.ExpiringChanged(any)
+    launcher.expiring = any and true or nil
+    launcher.UpdateCount()
+end
 
 -- True while the orb's fix-its stand in for the combined missing bar.
 function launcher.FixitsOn()
@@ -452,6 +497,22 @@ local function Create()
     fixits:SetPoint("TOP", orb, "BOTTOM", 0, -8)
     fixits:Hide()
     orb:SetFrameRef("fixits", fixits)
+    -- Countdowns on pop-outs for buffs about to run out (text only, so it
+    -- runs in combat too, from the end time noted before the fight).
+    local tick = 0
+    fixits:SetScript("OnUpdate", function(_, elapsed)
+        tick = tick + elapsed
+        if tick < 0.5 then return end
+        tick = 0
+        local now = GetTime()
+        for _, button in pairs(fixitButtons) do
+            if button.expiresAt and button:IsShown() then
+                local left = button.expiresAt - now
+                button.timer:SetText(left > 0 and WarlockHudExpiring.Format(left) or "")
+                button.icon:SetDesaturated(left <= 0)
+            end
+        end
+    end)
 
     -- Left-click toggles the ring (secure: works in combat).
     orb:SetAttribute("_onclick", [[

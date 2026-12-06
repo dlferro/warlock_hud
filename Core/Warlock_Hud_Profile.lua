@@ -334,6 +334,12 @@ function WarlockHudProfile.CreateNormalizer(keys)
         p.orbAutoClose = math.max(0, math.min(60, tonumber(p.orbAutoClose) or 0))
         -- Utility buttons pinned in a row under the orb (demon, buffs, ...).
         if type(p.utilityPinned) ~= "table" then p.utilityPinned = {} end
+        -- Expiring soon (Utility/Warlock_Hud_Expiring.lua).
+        p.expiryEnabled = p.expiryEnabled ~= false
+        p.expiryMinutes = math.max(1, math.min(15, tonumber(p.expiryMinutes) or 5))
+        if type(p.expiryItems) ~= "table" then p.expiryItems = {} end
+        p.expiryPulse = p.expiryPulse ~= false
+        p.expirySound = p.expirySound == true
         p.orbFixits = p.orbFixits ~= false
         p.orbShowCount = p.orbShowCount ~= false
         -- Target DoTs icons are wide and short to save room: mainSize is the

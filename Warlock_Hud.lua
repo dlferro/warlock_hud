@@ -4180,6 +4180,8 @@ end
 
 WarlockHudAPI = {
     Stones = STONES,
+    -- "firestone", "spellstone", "oil", false (none) or nil (unreadable).
+    ReadWeaponCoating = ReadWeaponCoating,
     FeatureSpellLearned = FeatureSpellLearned,
     IsAddonEnabled = IsAddonEnabled,
     SetAddonEnabled = SetAddonEnabled,

@@ -55,13 +55,17 @@ function WarlockHudOptionsNotifications.Build(context)
               end },
         })
         b:Row({ type = "input", text = "Text", width = 400, maxLetters = 200, rebuild = false,
-                tooltip = "Leave empty for the built-in line: " .. defaultText
+                tooltip = "Starts with the built-in line: " .. defaultText
+                    .. "\nEdit it to make your own; clear it (or Reset to default) to go back."
                     .. "\nTokens: {name} the player, {zone} your zone, {mark} your target's raid "
                     .. "icon, {shards} Soul Shards left.",
-                get = function() return Profile()[textKey] or "" end,
+                -- Shows the built-in line while nothing custom is saved; the
+                -- built-in text itself is never stored, so it stays the default.
+                get = function() return Profile()[textKey] or defaultText end,
                 set = function(text)
                     text = tostring(text or ""):sub(1, 200)
-                    Profile()[textKey] = not text:match("^%s*$") and text or nil
+                    local custom = not text:match("^%s*$") and text ~= defaultText
+                    Profile()[textKey] = custom and text or nil
                 end })
         b:Row({ type = "dropdown", text = "Channel", values = channels, menuWidth = 160, rebuild = false,
                 tooltip = CHANNEL_HELP,

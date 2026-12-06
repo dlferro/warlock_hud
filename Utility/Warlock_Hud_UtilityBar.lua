@@ -69,9 +69,61 @@ local function ArtLine(index)
     end
     return line
 end
+-- Runes along the star's lines, like the rune band under the orb: small
+-- glyphs of a few strokes, turned to follow their line, with a soft glow
+-- that travels around the star. Textures only, so the glow runs in combat.
+local RUNE_SHAPES = {
+    { { 0, 0, 0 }, { 35, 2, 2 } },
+    { { 0, 0, 0 }, { -35, -2, 2 }, { 35, 2, -1 } },
+    { { 45, 0, 0 }, { -45, 0, 0 } },
+    { { 0, 0, 0 }, { -35, -2, -1 } },
+    { { 0, 0, 0 }, { 90, 0, 1 } },
+}
+local RUNE_GAP = 15
+local runes, runeCount = {}, 0
+local function PlaceRune(index, x, y, angle, s)
+    local rune = runes[index]
+    if not rune then
+        rune = { strokes = {} }
+        for strokeIndex, stroke in ipairs(RUNE_SHAPES[(index - 1) % #RUNE_SHAPES + 1]) do
+            local texture = art:CreateTexture(nil, "BORDER")
+            texture:SetColorTexture(0.72, 0.55, 1, 1)
+            texture:SetSize(1, stroke[1] == 90 and 5 or (strokeIndex == 1 and 8 or 5))
+            rune.strokes[strokeIndex] = { texture = texture, shape = stroke }
+        end
+        runes[index] = rune
+    end
+    -- The glyph stands across its line: stems at right angles to it.
+    local turn = angle - math.pi / 2
+    local cos, sin = math.cos(turn), math.sin(turn)
+    for _, stroke in ipairs(rune.strokes) do
+        local dx, dy = stroke.shape[2], stroke.shape[3]
+        stroke.texture:SetRotation(turn + math.rad(stroke.shape[1]))
+        stroke.texture:ClearAllPoints()
+        stroke.texture:SetPoint("CENTER", art, "CENTER", x + dx * cos - dy * sin, y + dx * sin + dy * cos)
+        stroke.texture:Show()
+    end
+    rune.s = s
+end
+
+local function ShimmerRunes()
+    local phase = (GetTime() / 6) % 1
+    for index = 1, runeCount do
+        local rune = runes[index]
+        local distance = math.abs(rune.s - phase)
+        distance = math.min(distance, 1 - distance)
+        local alpha = 0.3 + 0.7 * math.max(0, 1 - distance / 0.07)
+        for _, stroke in ipairs(rune.strokes) do stroke.texture:SetAlpha(alpha) end
+    end
+end
+
 local function DrawArt(orb, positions)
     if not art then return end
     for _, line in ipairs(artLines) do line:Hide() end
+    for _, rune in ipairs(runes) do
+        for _, stroke in ipairs(rune.strokes) do stroke.texture:Hide() end
+    end
+    runeCount = 0
     local n = #positions
     if n < 3 or not art.CreateLine then art:Hide(); return end
     art:SetFrameLevel(math.max(0, orb:GetFrameLevel() - 1))
@@ -89,10 +141,29 @@ local function DrawArt(orb, positions)
         Draw(positions[i], positions[i % n + 1], 0.58, 0.42, 0.86, 0.45, 2)
     end
     if n >= 5 then
+        -- The star: a faint fel line with runes along it, clear of the
+        -- buttons at each end.
+        local p = Profile()
+        local clear = (tonumber(p and p.utilityBarSize) or 32) / 2 + 6
         for i = 1, n do
-            Draw(positions[i], positions[(i + 1) % n + 1], 0.52, 0.94, 0.34, 0.35, 1.5)
+            local a, b = positions[i], positions[(i + 1) % n + 1]
+            Draw(a, b, 0.52, 0.94, 0.34, 0.2, 1)
+            local dx, dy = b[1] - a[1], b[2] - a[2]
+            local length = math.sqrt(dx * dx + dy * dy)
+            local room = length - 2 * clear
+            if room > RUNE_GAP then
+                local count = math.floor(room / RUNE_GAP)
+                local step = room / count
+                local angle = math.atan2(dy, dx)
+                for k = 1, count do
+                    local t = (clear + (k - 0.5) * step) / length
+                    runeCount = runeCount + 1
+                    PlaceRune(runeCount, a[1] + dx * t, a[2] + dy * t, angle, ((i - 1) + t) / n)
+                end
+            end
         end
     end
+    art:SetScript("OnUpdate", runeCount > 0 and ShimmerRunes or nil)
     art:Show()
 end
 

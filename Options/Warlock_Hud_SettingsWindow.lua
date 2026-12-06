@@ -6,7 +6,7 @@ WarlockHudSettingsWindow = {}
 local Window = WarlockHudSettingsWindow
 -- Pages are built on a 720x560 canvas; the window shows a little more so
 -- the sidebar fits every page with room for the status line under it.
-local PAGE_WIDTH, PAGE_HEIGHT = 720, 600
+local PAGE_WIDTH, PAGE_HEIGHT = 720, 650
 local NAV_ROW = 21
 local SIDEBAR_WIDTH = 184
 local TITLE_HEIGHT = 25

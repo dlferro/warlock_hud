@@ -555,8 +555,10 @@ function bar.Refresh()
         -- A compact circle around the orb, starting at the top and going
         -- clockwise; it widens only when the buttons would touch.
         local orbSize = orb:GetWidth()
-        local radius = math.max(orbSize / 2 + size / 2 + 4,
+        -- A clear gap between the orb and the buttons (Warlock Kit style).
+        local radius = math.max(orbSize / 2 + size / 2 + 14,
             #list * (size + 5) / (2 * math.pi))
+        bar.ringReach = radius + size / 2
         local span = 2 * radius + size + 4
         anchor:SetSize(span, span)
         anchor:SetPoint("CENTER", orb, "CENTER", 0, 0)

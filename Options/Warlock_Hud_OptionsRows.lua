@@ -34,7 +34,7 @@ function WarlockHudOptionsRows.BuildBuffs(context)
         end
     end, tooltip = "Shows Demon Armor / Skin, Soul Link, and every tracked consume in the combined bar as missing for 15 seconds. Click again to stop. Also: /whud testbar" } })
     b:Row({ type = "toggle", text = "One missing-only bar", key = "combinedMissingBar", default = true,
-            tooltip = "On: one bar shows only your missing self-cast buffs (Demon Armor / Skin, Soul Link) and missing consumes, packed left to right. Group buffs from other players are not shown. Off: separate Buffs and Consumes rows with active timers. While auras are restricted in combat, the bar keeps the last readable state. With the shard orb's fix-it pop-outs on (General), the same items show around the orb instead." },
+            tooltip = "On: one bar shows only your missing self-cast buffs (Demon Armor / Skin, Soul Link) and missing consumes, packed left to right. Group buffs from other players are not shown. Off: separate Buffs and Consumes rows with active timers. While auras are restricted in combat, the bar keeps the last readable state. With the shard orb's fix-it pop-outs on (General), the same items show in a row under the orb instead." },
         { type = "slider", text = "Icon size", key = "buffSize", min = 16, max = 64,
             tooltip = "Buffs row, and the combined bar." })
     b:Row({ type = "toggle", text = "Buffs row", key = "buffsEnabled", default = true, rebuild = false,
@@ -48,7 +48,7 @@ function WarlockHudOptionsRows.BuildBuffs(context)
             tooltip = "Separate rows only. On (default): colour when active, grey when missing. Off reverses the colours. Missing-buff pulses stay red. The combined bar always shows its icons in colour.",
             get = function() return Profile().colorActiveBuffs ~= false end,
             set = function(value) Profile().colorActiveBuffs = (not value) and false or nil end })
-    b:Note("Combined bar: only self-cast buffs (Demon Armor / Skin, Soul Link) plus consumes. Group buffs, sacrifice buffs and Unending Breath show only in the separate Buffs row, where missing group buffs pulse when your group has the matching class. With the shard orb's fix-it pop-outs on (General), what's missing shows around the orb instead and this bar stays empty; the tracker checks here still pick which consumes count.")
+    b:Note("Combined bar: only self-cast buffs (Demon Armor / Skin, Soul Link) plus consumes. Group buffs, sacrifice buffs and Unending Breath show only in the separate Buffs row, where missing group buffs pulse when your group has the matching class. With the shard orb's fix-it pop-outs on (General), what's missing shows in a row under the orb instead and this bar stays empty; the tracker checks here still pick which consumes count.")
 
     -- Separate rows order the Buffs row; the combined bar has one order for
     -- its self-cast buffs and consumes together.

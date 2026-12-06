@@ -1,8 +1,8 @@
 -- Expiring soon: your own buffs and consumes that run out within a few
 -- minutes (armor, food, flask and elixirs, weapon oil or stone). Out of
 -- combat, when the game lets addons read your own auras, it notes when each
--- one ends. The shard orb then pops it out around the orb, in the same
--- spots as missing items, with a gold ring that drains as the time runs
+-- one ends. The shard orb then pops it out in the row under the orb, with
+-- the missing items, with a gold ring that drains as the time runs
 -- out, and can pulse the orb gold and play a sound.
 --
 -- Auras are read only out of combat and only while they are not secret.

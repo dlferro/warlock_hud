@@ -8,7 +8,7 @@
 --     set to "row" or turned off, left-click opens the windows menu.
 --   Right-click: menu of Warlock HUD windows.
 --   Drag: move (out of combat, unless locked in General settings).
--- Fix-it pop-outs circle the orb while the ring is closed: one button
+-- Fix-it pop-outs sit in one row under the orb and its ring: one button
 -- for each missing armor, demon, Healthstone, Soulstone or Soul Link, and
 -- Ritual of Summoning while someone waits, then missing
 -- consumes you carry (food, flask, elixirs, oils). Only things you can fix
@@ -231,9 +231,24 @@ local function MakeFixit(key)
     back:SetPoint("TOPLEFT", button, "TOPLEFT", -2, 2)
     back:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 2, -2)
     back:SetTexture(MASK)
-    back:SetVertexColor(key == "summon" and 0.3 or 1, key == "summon" and 1 or 0.3,
-        key == "summon" and 0.4 or 0.25, 1)
+    back:SetVertexColor(0.08, 0.06, 0.1, 1)
     button.back = back
+    -- Missing: a soft glow that breathes (shadow purple; green for a
+    -- waiting summon).
+    local glow = button:CreateTexture(nil, "BACKGROUND", nil, -2)
+    glow:SetPoint("TOPLEFT", button, "TOPLEFT", -9, 9)
+    glow:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 9, -9)
+    glow:SetTexture(MASK)
+    glow:SetBlendMode("ADD")
+    if key == "summon" then glow:SetVertexColor(0.35, 1, 0.45, 1)
+    else glow:SetVertexColor(0.8, 0.45, 1, 1) end
+    button.glow = glow
+    button.glowPulse = glow:CreateAnimationGroup()
+    button.glowPulse:SetLooping("BOUNCE")
+    local breathe = button.glowPulse:CreateAnimation("Alpha")
+    breathe:SetFromAlpha(0.85)
+    breathe:SetToAlpha(0.25)
+    breathe:SetDuration(1.1)
     -- For a buff about to run out: a gold ring around the icon that drains
     -- over the warning window (a native cooldown swipe, so it keeps running
     -- in combat).
@@ -313,8 +328,6 @@ local function UpdateFixits()
     local api = WarlockHudAPI
     local on = p and p.orbFixits ~= false and orb:IsShown()
     local header = WarlockHudUtilityBar and WarlockHudUtilityBar.Header and WarlockHudUtilityBar.Header()
-    if header then header:SetAttribute("fixitson", on or nil) end
-    orb:SetAttribute("fixitson", on or nil)
     local shown, extra = {}, {}
     if on then
         local states = api.MissingStates and api.MissingStates() or {}
@@ -356,46 +369,71 @@ local function UpdateFixits()
         end
     end
     for _, button in pairs(fixitButtons) do button:Hide() end
-    -- One circle around the orb, spaced evenly: warlock fixes first, then
-    -- consumes, starting on the left and going clockwise. It widens when
-    -- there are many. Hidden while the tool ring is open (same place).
-    local size = FixitSize()
+    -- One row under the orb, below the tool ring's reach and a thin
+    -- divider: warlock fixes first, then consumes. It stays put while the
+    -- ring is open, under the pinned row when there is one, and goes above
+    -- the orb when the orb sits near the bottom of the screen.
+    local size, gap = FixitSize(), 8
     local list = {}
     for _, entry in ipairs(shown) do list[#list + 1] = entry end
     for _, entry in ipairs(extra) do list[#list + 1] = entry end
     local count = #list
-    local radius = math.max(orb:GetWidth() / 2 + size / 2 + 6, count * (size + 6) / (2 * math.pi))
+    if header then header:SetAttribute("fixitson", on and count > 0 or nil) end
+    orb:SetAttribute("fixitson", on and count > 0 or nil)
+    local rowW = count * size + math.max(0, count - 1) * gap
+    local utility = WarlockHudUtilityBar
+    local reach = RingOn() and utility and utility.ringReach or (orb:GetWidth() / 2)
+    local pinned = utility and utility.Pinned and utility.Pinned()
+    local _, orbY = orb:GetCenter()
+    local below = not orbY or orbY > UIParent:GetHeight() * 0.3
+    local edge, other = below and "TOP" or "BOTTOM", below and "BOTTOM" or "TOP"
+    local sign = below and -1 or 1
     fixits:ClearAllPoints()
-    fixits:SetAllPoints(orb)
+    fixits:SetSize(math.max(rowW + 40, size * 4), size + 16)
+    if pinned and pinned:IsShown() and (pinned.count or 0) > 0 then
+        fixits:SetPoint(edge, pinned, other, 0, sign * 4)
+    else
+        fixits:SetPoint(edge, orb, "CENTER", 0, sign * (reach + 6))
+    end
+    local half = math.max(rowW + 40, size * 4) / 2
+    fixits.line:ClearAllPoints()
+    fixits.line:SetPoint("RIGHT", fixits, edge, 0, 0)
+    fixits.line:SetSize(half, 2)
+    fixits.lineRight:ClearAllPoints()
+    fixits.lineRight:SetPoint("LEFT", fixits, edge, 0, 0)
+    fixits.lineRight:SetSize(half, 2)
+    fixits.gem:ClearAllPoints()
+    fixits.gem:SetPoint("CENTER", fixits, edge, 0, 0)
     for index, entry in ipairs(list) do
         local button = fixitButtons[entry.key] or MakeFixit(entry.key)
         ApplyFixit(button, entry.action)
         button.badge:SetText(entry.badge or "")
         button.expiresAt = entry.expiresAt
         if entry.expiresAt then
-            -- No red rim: the draining gold ring is the edge.
+            -- No glow: the draining gold ring is the edge and shows the
+            -- time left.
             button.back:SetVertexColor(0, 0, 0, 0)
+            button.glowPulse:Stop()
+            button.glow:Hide()
             button.icon:SetDesaturated(false)
             local window = WarlockHudExpiring.Window()
             button.ring:SetCooldown(entry.expiresAt - window, window)
             button.ring:Show()
         else
-            button.back:SetVertexColor(entry.key == "summon" and 0.3 or 1,
-                entry.key == "summon" and 1 or 0.3, entry.key == "summon" and 0.4 or 0.25, 1)
+            button.back:SetVertexColor(0.08, 0.06, 0.1, 1)
+            button.glow:Show()
+            if not button.glowPulse:IsPlaying() then button.glowPulse:Play() end
             button.ring:Clear()
             button.ring:Hide()
             button.icon:SetDesaturated(false)
         end
         button:SetSize(size, size)
         button:ClearAllPoints()
-        local angle = math.rad(180 - (index - 1) * 360 / math.max(1, count))
-        button:SetPoint("CENTER", fixits, "CENTER", math.cos(angle) * radius, math.sin(angle) * radius)
+        button:SetPoint(below and "TOPLEFT" or "BOTTOMLEFT", fixits, edge,
+            -rowW / 2 + (index - 1) * (size + gap), sign * 12)
         button:Show()
     end
-    -- Hidden while the ring is open; the orb's click swaps the two.
-    local ring = WarlockHudUtilityBar and WarlockHudUtilityBar.Anchor and WarlockHudUtilityBar.Anchor()
-    local ringOpen = RingOn() and ring and ring:IsShown()
-    fixits:SetShown(on and count > 0 and not ringOpen or false)
+    fixits:SetShown(on and count > 0 or false)
 end
 WarlockHudFixitsChanged = UpdateFixits
 
@@ -479,9 +517,24 @@ local function Create()
     end)
     trim:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText("Trim Soul Shards")
-        GameTooltip:AddLine("Click: destroy one shard above your keep count, regular bags first. Works in combat.",
-            1, 1, 1, true)
+        local shards = WarlockHudShards
+        local p = Profile()
+        local have = tonumber(shards and shards.GetCount and shards.GetCount()) or 0
+        local keep = p and shards and shards.KeepCount and shards.KeepCount(p) or 0
+        local bagSize = shards and shards.LargestSoulBag and shards.LargestSoulBag()
+        local fromBag = p and p.shardKeepFromBag ~= false and bagSize
+        local spare = math.max(0, have - keep)
+        GameTooltip:SetText("Delete extra Soul Shards")
+        GameTooltip:AddLine(string.format("You have %d. Keeping %d (%s).", have, keep,
+            fromBag and "what your soul bag holds" or "your minimum"), 1, 1, 1, true)
+        if spare > 0 then
+            GameTooltip:AddLine(string.format("Click: delete one extra shard (%d extra). Works in combat.", spare),
+                0.4, 1, 0.4, true)
+        else
+            GameTooltip:AddLine("Nothing extra to delete.", 0.4, 1, 0.4, true)
+        end
+        GameTooltip:AddLine("Deletes from your regular bags first, then the soul bag.", 0.7, 0.7, 0.7, true)
+        GameTooltip:AddLine("Settings: Soul Shards page (how many to keep).", 0.7, 0.7, 0.7, true)
         GameTooltip:Show()
     end)
     trim:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -495,6 +548,24 @@ local function Create()
     fixits:SetFrameStrata("MEDIUM")
     fixits:SetSize(1, 1)
     fixits:SetPoint("TOP", orb, "BOTTOM", 0, -8)
+    -- Divider over the row: a fading shadow-purple line with a small
+    -- diamond in the middle.
+    local function Half(fadeLeft)
+        local half = fixits:CreateTexture(nil, "ARTWORK")
+        half:SetColorTexture(1, 1, 1, 1)
+        if half.SetGradient and CreateColor then
+            local clear, solid = CreateColor(0.58, 0.42, 0.86, 0), CreateColor(0.58, 0.42, 0.86, 0.9)
+            half:SetGradient("HORIZONTAL", fadeLeft and clear or solid, fadeLeft and solid or clear)
+        else
+            half:SetVertexColor(0.58, 0.42, 0.86, 0.7)
+        end
+        return half
+    end
+    fixits.line, fixits.lineRight = Half(true), Half(false)
+    fixits.gem = fixits:CreateTexture(nil, "OVERLAY")
+    fixits.gem:SetSize(7, 7)
+    fixits.gem:SetColorTexture(0.72, 0.55, 1, 1)
+    fixits.gem:SetRotation(math.rad(45))
     fixits:Hide()
     orb:SetFrameRef("fixits", fixits)
     -- Countdowns on pop-outs for buffs about to run out (text only, so it
@@ -528,7 +599,6 @@ local function Create()
             if fix and self:GetAttribute("fixitson") then fix:Show() end
         else
             ring:Show()
-            if fix then fix:Hide() end
         end
     ]])
     orb:HookScript("OnClick", function(_, mouse)

@@ -7,4 +7,10 @@
   <Binding name="CLICK WarlockHudToolStones:LeftButton" category="BINDING_HEADER_WARLOCKHUD"/>
   <Binding name="CLICK WarlockHudToolSacrifice:LeftButton" category="BINDING_HEADER_WARLOCKHUD"/>
   <Binding name="CLICK WarlockHudToolSummon:LeftButton" category="BINDING_HEADER_WARLOCKHUD"/>
+  <Binding name="CLICK WarlockHudRebuff1:LeftButton" category="BINDING_HEADER_WARLOCKHUD"/>
+  <Binding name="CLICK WarlockHudRebuff2:LeftButton" category="BINDING_HEADER_WARLOCKHUD"/>
+  <Binding name="CLICK WarlockHudRebuff3:LeftButton" category="BINDING_HEADER_WARLOCKHUD"/>
+  <Binding name="CLICK WarlockHudRebuff4:LeftButton" category="BINDING_HEADER_WARLOCKHUD"/>
+  <Binding name="CLICK WarlockHudRebuff5:LeftButton" category="BINDING_HEADER_WARLOCKHUD"/>
+  <Binding name="CLICK WarlockHudRebuff6:LeftButton" category="BINDING_HEADER_WARLOCKHUD"/>
 </Bindings>

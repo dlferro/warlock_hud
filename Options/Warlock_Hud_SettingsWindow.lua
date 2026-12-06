@@ -642,6 +642,10 @@ _G["BINDING_NAME_CLICK WarlockHudToolBuffs:LeftButton"] = "Utility: cast your fa
 _G["BINDING_NAME_CLICK WarlockHudToolStones:LeftButton"] = "Utility: use your favorite stone"
 _G["BINDING_NAME_CLICK WarlockHudToolSacrifice:LeftButton"] = "Utility: Demonic Sacrifice"
 _G["BINDING_NAME_CLICK WarlockHudToolSummon:LeftButton"] = "Utility: Ritual of Summoning"
+for index = 1, 6 do
+    _G["BINDING_NAME_CLICK WarlockHudRebuff" .. index .. ":LeftButton"] = "Rebuff button " .. index
+        .. (index == 1 and " (leftmost, under the orb)" or "")
+end
 
 function WarlockHudToggleSettings(key)
     return Window.Toggle(key)

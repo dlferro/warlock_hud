@@ -268,6 +268,9 @@ local function MakeFixit(key)
     highlight:SetVertexColor(1, 1, 1, 0.2)
     button.badge = button:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
     button.badge:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 2, -2)
+    -- The key bound to this slot, if any.
+    button.hotkey = button:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmallGray")
+    button.hotkey:SetPoint("TOPRIGHT", button, "TOPRIGHT", 3, 3)
     button:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         local names = WarlockHudAPI and WarlockHudAPI.MissingNames or {}
@@ -315,6 +318,84 @@ local function ApplyFixit(button, action)
         texture = C_Spell.GetSpellTexture(action.spell)
     end
     button.icon:SetTexture(texture or 134400)
+end
+
+-- Key bindings for the row under the orb: hidden secure buttons, one per
+-- slot from the left (Key Bindings > Grimoire > Rebuff button N). Each
+-- carries a copy of that slot's click, set out of combat with the row, so
+-- a bound key does what clicking the button does.
+local REBUFF_SLOTS = 6
+local rebuffKeys = {}
+for index = 1, REBUFF_SLOTS do
+    local key = CreateFrame("Button", "WarlockHudRebuff" .. index, UIParent, "SecureActionButtonTemplate")
+    key:RegisterForClicks("AnyUp", "AnyDown")
+    key:Hide()
+    rebuffKeys[index] = key
+end
+
+local function SlotBindingText(index)
+    local key = GetBindingKey and GetBindingKey("CLICK WarlockHudRebuff" .. index .. ":LeftButton")
+    if not key then return "" end
+    if GetBindingText then key = GetBindingText(key, true) or key end
+    return (key:gsub("SHIFT%-", "s"):gsub("CTRL%-", "c"):gsub("ALT%-", "a"))
+end
+
+-- Rune band glyphs: each is a short stem with branches at set angles
+-- (degrees), cycling through a few shapes so the band reads as script.
+local RUNE_SHAPES = {
+    { { 0, 0, 0 }, { 35, 2, 2 } },                    -- stem, branch up-right
+    { { 0, 0, 0 }, { -35, -2, 2 }, { 35, 2, -1 } },    -- stem, two branches
+    { { 45, 0, 0 }, { -45, 0, 0 } },                   -- crossed
+    { { 0, 0, 0 }, { -35, -2, -1 } },                  -- stem, branch down-left
+    { { 0, 0, 0 }, { 90, 0, 1 } },                     -- stem with a bar
+}
+local RUNE_GAP = 13
+local RUNE_COLOR = { 0.72, 0.55, 1 }
+
+local function Rune(index)
+    local rune = fixits.runes[index]
+    if rune then return rune end
+    rune = { strokes = {} }
+    local shape = RUNE_SHAPES[(index - 1) % #RUNE_SHAPES + 1]
+    for strokeIndex, stroke in ipairs(shape) do
+        local texture = fixits:CreateTexture(nil, "OVERLAY")
+        texture:SetColorTexture(RUNE_COLOR[1], RUNE_COLOR[2], RUNE_COLOR[3], 1)
+        texture:SetSize(1, stroke[1] == 90 and 5 or (strokeIndex == 1 and 8 or 5))
+        texture:SetRotation(math.rad(stroke[1]))
+        rune.strokes[strokeIndex] = { texture = texture, dx = stroke[2], dy = stroke[3] }
+    end
+    fixits.runes[index] = rune
+    return rune
+end
+
+-- Spreads glyphs evenly along a band width wide, centred on the line.
+local function LayoutRunes(width)
+    local count = math.max(3, math.floor(width / RUNE_GAP))
+    local step = width / count
+    for index = 1, math.max(count, #fixits.runes) do
+        local rune = index <= count and Rune(index) or fixits.runes[index]
+        local shown = index <= count
+        local x = -width / 2 + (index - 0.5) * step
+        for _, stroke in ipairs(rune.strokes) do
+            stroke.texture:ClearAllPoints()
+            stroke.texture:SetPoint("CENTER", fixits.line, "CENTER", x + stroke.dx, stroke.dy)
+            stroke.texture:SetShown(shown)
+        end
+        rune.x = shown and (index - 0.5) / count or nil
+    end
+end
+
+-- The shimmer: a soft glow sweeping left to right every few seconds.
+-- Textures only, so it also runs in combat.
+local function ShimmerRunes(now)
+    local sweep = (now / 3.5) % 1.6 - 0.3
+    for _, rune in ipairs(fixits.runes) do
+        if rune.x then
+            local near = math.max(0, 1 - math.abs(rune.x - sweep) / 0.18)
+            local alpha = 0.35 + 0.65 * near
+            for _, stroke in ipairs(rune.strokes) do stroke.texture:SetAlpha(alpha) end
+        end
+    end
 end
 
 local function UpdateFixits()
@@ -404,13 +485,13 @@ local function UpdateFixits()
     end
     fixits.line:ClearAllPoints()
     fixits.line:SetPoint("CENTER", fixits, "TOP", 0, -1)
-    fixits.line:SetSize(lineW, 2)
-    fixits.gem:ClearAllPoints()
-    fixits.gem:SetPoint("CENTER", fixits.line, "CENTER", 0, 0)
+    fixits.line:SetSize(lineW, 1)
+    LayoutRunes(lineW)
     for index, entry in ipairs(list) do
         local button = fixitButtons[entry.key] or MakeFixit(entry.key)
         ApplyFixit(button, entry.action)
         button.badge:SetText(entry.badge or "")
+        button.hotkey:SetText(index <= REBUFF_SLOTS and SlotBindingText(index) or "")
         button.expiresAt = entry.expiresAt
         if entry.expiresAt then
             -- No red rim: the draining gold ring is the edge and shows the
@@ -432,9 +513,23 @@ local function UpdateFixits()
         button:SetPoint("TOPLEFT", fixits, "TOP", -rowW / 2 + (index - 1) * (size + gap), -18)
         button:Show()
     end
+    -- Bound keys follow the row: slot N does what the Nth button does.
+    for index, key in ipairs(rebuffKeys) do
+        local entry = on and list[index]
+        local action = entry and entry.action
+        key:SetAttribute("type", action and action.type or nil)
+        key:SetAttribute("spell", action and action.spell or nil)
+        key:SetAttribute("item", action and action.item or nil)
+        key:SetAttribute("macrotext", action and action.macrotext or nil)
+    end
     fixits:SetShown(on and count > 0 or false)
 end
 WarlockHudFixitsChanged = UpdateFixits
+
+-- A key bound or cleared: refresh the key labels on the row.
+local bindingWatch = CreateFrame("Frame")
+bindingWatch:RegisterEvent("UPDATE_BINDINGS")
+bindingWatch:SetScript("OnEvent", function() UpdateFixits() end)
 
 -- Expiring module: something entered or left the warning window.
 function launcher.ExpiringChanged(any)
@@ -547,20 +642,18 @@ local function Create()
     fixits:SetFrameStrata("MEDIUM")
     fixits:SetSize(1, 1)
     fixits:SetPoint("TOP", orb, "BOTTOM", 0, -8)
-    -- Divider over the row: a fading shadow-purple line with a small
-    -- diamond in the middle.
+    -- Divider over the row: a rune band. A faint purple line with small
+    -- glyphs along it (built in LayoutRunes); a slow glow runs across them.
     fixits.line = fixits:CreateTexture(nil, "ARTWORK")
-    fixits.line:SetColorTexture(0.58, 0.42, 0.86, 0.75)
-    fixits.gem = fixits:CreateTexture(nil, "OVERLAY")
-    fixits.gem:SetSize(7, 7)
-    fixits.gem:SetColorTexture(0.72, 0.55, 1, 1)
-    fixits.gem:SetRotation(math.rad(45))
+    fixits.line:SetColorTexture(0.58, 0.42, 0.86, 0.3)
+    fixits.runes = {}
     fixits:Hide()
     orb:SetFrameRef("fixits", fixits)
     -- Countdowns on pop-outs for buffs about to run out (text only, so it
     -- runs in combat too, from the end time noted before the fight).
     local tick = 0
     fixits:SetScript("OnUpdate", function(_, elapsed)
+        ShimmerRunes(GetTime())
         tick = tick + elapsed
         if tick < 0.5 then return end
         tick = 0

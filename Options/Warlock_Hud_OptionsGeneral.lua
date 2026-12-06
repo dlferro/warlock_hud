@@ -118,9 +118,9 @@ function WarlockHudOptionsGeneral.Build(context)
             rebuild = false, onChange = function() Launcher() end })
     b:Row({ type = "toggle", text = "Fix-it pop-outs", key = "orbFixits", default = true, rebuild = false,
             onChange = function() Launcher() end,
-            tooltip = "Buttons under the orb while the ring is closed, one click fixes each: missing armor, demon, Healthstone, Soulstone or Soul Link, Ritual of Summoning while someone waits, and on a second row missing consumes you carry (food, flask, elixirs, oils; pick them on Buffs & Consumes). Buffs about to run out show in the same spots with a draining gold ring (Expiring soon, below). Other players' buffs are left out. While this is on, the missing buffs bar stays empty. Pop-outs change out of combat only." },
+            tooltip = "Buttons in a circle around the orb while the ring is closed, one click fixes each: missing armor, demon, Healthstone, Soulstone or Soul Link, Ritual of Summoning while someone waits, and missing consumes you carry (food, flask, elixirs, oils; pick them on Buffs & Consumes). Buffs about to run out show in the same spots with a draining gold ring (Expiring soon, below). Other players' buffs are left out. While this is on, the missing buffs bar stays empty. Pop-outs change out of combat only." },
         { type = "spacer" })
-    b:Section("Expiring soon", "A few minutes before your own buffs and consumes run out, they pop out under the orb in the same spots as missing items, with a gold ring that drains as the time runs out. One click renews it. Pop-outs can't appear or go away in combat; rings already out keep draining.")
+    b:Section("Expiring soon", "A few minutes before your own buffs and consumes run out, they pop out around the orb with the missing items, with a gold ring that drains as the time runs out. One click renews it. Pop-outs can't appear or go away in combat; rings already out keep draining.")
     local function Expiry() if WarlockHudExpiring then WarlockHudExpiring.Check() end end
     b:Row({ type = "toggle", text = "Warn before buffs run out", key = "expiryEnabled", default = true,
             rebuild = false, onChange = function() Expiry(); Launcher() end,

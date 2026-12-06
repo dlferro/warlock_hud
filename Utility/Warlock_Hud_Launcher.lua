@@ -8,9 +8,9 @@
 --     set to "row" or turned off, left-click opens the windows menu.
 --   Right-click: menu of Warlock HUD windows.
 --   Drag: move (out of combat, unless locked in General settings).
--- Fix-it pop-outs sit under the orb while the ring is closed: one button
+-- Fix-it pop-outs circle the orb while the ring is closed: one button
 -- for each missing armor, demon, Healthstone, Soulstone or Soul Link, and
--- Ritual of Summoning while someone waits; a second row for missing
+-- Ritual of Summoning while someone waits, then missing
 -- consumes you carry (food, flask, elixirs, oils). Only things you can fix
 -- yourself; other players' buffs are left out. They are secure buttons
 -- updated out of combat from the combined missing bar's answers (no aura
@@ -356,66 +356,46 @@ local function UpdateFixits()
         end
     end
     for _, button in pairs(fixitButtons) do button:Hide() end
-    -- A row centred under the orb, or above it when the orb is low on the
-    -- screen.
-    local size, gap = FixitSize(), 6
-    local _, y = orb:GetCenter()
-    local below = not y or y > UIParent:GetHeight() * 0.3
-    -- Warlock fixes on the first row, consumes on the next (seven a row).
-    local rows = {}
-    if #shown > 0 then rows[#rows + 1] = shown end
-    for index = 1, #extra, 7 do
-        local row = {}
-        for i = index, math.min(#extra, index + 6) do row[#row + 1] = extra[i] end
-        rows[#rows + 1] = row
-    end
-    local widest = 0
-    for _, row in ipairs(rows) do widest = math.max(widest, #row) end
-    local total = widest * size + math.max(0, widest - 1) * gap
+    -- One circle around the orb, spaced evenly: warlock fixes first, then
+    -- consumes, starting on the left and going clockwise. It widens when
+    -- there are many. Hidden while the tool ring is open (same place).
+    local size = FixitSize()
+    local list = {}
+    for _, entry in ipairs(shown) do list[#list + 1] = entry end
+    for _, entry in ipairs(extra) do list[#list + 1] = entry end
+    local count = #list
+    local radius = math.max(orb:GetWidth() / 2 + size / 2 + 6, count * (size + 6) / (2 * math.pi))
     fixits:ClearAllPoints()
-    fixits:SetSize(math.max(1, total), math.max(1, #rows * size + math.max(0, #rows - 1) * gap))
-    -- With a pinned row out, the pop-outs sit past it.
-    local pinned = WarlockHudUtilityBar and WarlockHudUtilityBar.Pinned and WarlockHudUtilityBar.Pinned()
-    if pinned and pinned:IsShown() and (pinned.count or 0) > 0 then
-        if below then fixits:SetPoint("TOP", pinned, "BOTTOM", 0, -4)
-        else fixits:SetPoint("BOTTOM", pinned, "TOP", 0, 4) end
-    elseif below then fixits:SetPoint("TOP", orb, "BOTTOM", 0, -8)
-    else fixits:SetPoint("BOTTOM", orb, "TOP", 0, 8) end
-    for rowIndex, row in ipairs(rows) do
-        -- Rows run away from the orb and are centred.
-        local rowW = #row * size + math.max(0, #row - 1) * gap
-        local offsetY = (rowIndex - 1) * (size + gap)
-        for index, entry in ipairs(row) do
-            local button = fixitButtons[entry.key] or MakeFixit(entry.key)
-            ApplyFixit(button, entry.action)
-            button.badge:SetText(entry.badge or "")
-            button.expiresAt = entry.expiresAt
-            if entry.expiresAt then
-                -- No red rim: the draining gold ring is the edge.
-                button.back:SetVertexColor(0, 0, 0, 0)
-                button.icon:SetDesaturated(false)
-                local window = WarlockHudExpiring.Window()
-                button.ring:SetCooldown(entry.expiresAt - window, window)
-                button.ring:Show()
-            else
-                button.back:SetVertexColor(entry.key == "summon" and 0.3 or 1,
-                    entry.key == "summon" and 1 or 0.3, entry.key == "summon" and 0.4 or 0.25, 1)
-                button.ring:Clear()
-                button.ring:Hide()
-                button.icon:SetDesaturated(false)
-            end
-            button:SetSize(size, size)
-            button:ClearAllPoints()
-            local x = (total - rowW) / 2 + (index - 1) * (size + gap)
-            if below then button:SetPoint("TOPLEFT", fixits, "TOPLEFT", x, -offsetY)
-            else button:SetPoint("BOTTOMLEFT", fixits, "BOTTOMLEFT", x, offsetY) end
-            button:Show()
+    fixits:SetAllPoints(orb)
+    for index, entry in ipairs(list) do
+        local button = fixitButtons[entry.key] or MakeFixit(entry.key)
+        ApplyFixit(button, entry.action)
+        button.badge:SetText(entry.badge or "")
+        button.expiresAt = entry.expiresAt
+        if entry.expiresAt then
+            -- No red rim: the draining gold ring is the edge.
+            button.back:SetVertexColor(0, 0, 0, 0)
+            button.icon:SetDesaturated(false)
+            local window = WarlockHudExpiring.Window()
+            button.ring:SetCooldown(entry.expiresAt - window, window)
+            button.ring:Show()
+        else
+            button.back:SetVertexColor(entry.key == "summon" and 0.3 or 1,
+                entry.key == "summon" and 1 or 0.3, entry.key == "summon" and 0.4 or 0.25, 1)
+            button.ring:Clear()
+            button.ring:Hide()
+            button.icon:SetDesaturated(false)
         end
+        button:SetSize(size, size)
+        button:ClearAllPoints()
+        local angle = math.rad(180 - (index - 1) * 360 / math.max(1, count))
+        button:SetPoint("CENTER", fixits, "CENTER", math.cos(angle) * radius, math.sin(angle) * radius)
+        button:Show()
     end
     -- Hidden while the ring is open; the orb's click swaps the two.
     local ring = WarlockHudUtilityBar and WarlockHudUtilityBar.Anchor and WarlockHudUtilityBar.Anchor()
     local ringOpen = RingOn() and ring and ring:IsShown()
-    fixits:SetShown(on and #rows > 0 and not ringOpen or false)
+    fixits:SetShown(on and count > 0 and not ringOpen or false)
 end
 WarlockHudFixitsChanged = UpdateFixits
 

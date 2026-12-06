@@ -109,7 +109,7 @@ function WarlockHudOptionsAbout.Build(context)
             tostring(specProfile), profile.multiDotEnabled and "On" or "Off",
             profile.summonQueueEnabled and "On" or "Off",
             WarlockHudLauncher and WarlockHudLauncher.FixitsOn and WarlockHudLauncher.FixitsOn()
-                and "Under the shard orb"
+                and "Around the shard orb"
                 or (profile.combinedMissingBar ~= false and "On" or "Off (separate rows)"),
             profile.utilityBarEnabled == false and "Off"
                 or (profile.utilityBarStyle ~= "row" and profile.launcherEnabled ~= false

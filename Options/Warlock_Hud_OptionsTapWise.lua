@@ -1,4 +1,4 @@
--- TapWise settings page: the Life Tap signal.
+-- TapWise settings page: the Life Tap signal on the mana bar.
 WarlockHudOptionsTapWise = {}
 
 function WarlockHudOptionsTapWise.Build(context)
@@ -20,16 +20,12 @@ function WarlockHudOptionsTapWise.Build(context)
             step = step, tooltip = tooltip, onChange = Refresh }
     end
 
-    b:Note("A Life Tap icon that lights up when a tap is worth it: green \"Life Tap\" when your mana has room for a whole tap and your health stays above your floor, red \"Low health\" when you need mana but shouldn't tap. Nothing shows while your mana is fine. It never casts.")
+    b:Note("Shown on the HUD's mana bar. The white tick is your tap line. When your mana is under it, a block after your mana shows what one Life Tap gives, and the Life Tap icon appears at the end of the bar: green to tap, red when your health is too low. Nothing shows while your mana is fine. It never casts. Needs the mana bar (HUD Block page).")
 
     b:Section("Signal")
-    b:Row(Toggle("Show TapWise", "tapwiseEnabled", "Turn the Life Tap signal on or off."),
-        Toggle("Lock position", "tapwiseLocked", "Unlocked: a blue box shows out of combat; drag it to move the signal."))
-    b:Row({ type = "slider", text = "Icon size", key = "tapwiseIconSize", default = 36, min = 20, max = 64,
-            onChange = Refresh },
-        { type = "button", text = "Position", button = "Reset", width = 90, onClick = function()
-            if WarlockHudTapWise then WarlockHudTapWise.ResetPosition() end
-        end })
+    b:Row(Toggle("Show TapWise", "tapwiseEnabled", "Turn the Life Tap signal on the mana bar on or off."),
+        { type = "slider", text = "Life Tap icon size", key = "tapwiseIconSize", default = 22, min = 14, max = 48,
+          onChange = Refresh })
     b:Row({ type = "slider", text = "Text size", key = "tapwiseFontSize", default = 10,
             min = 8, max = 20, onChange = Refresh },
         { type = "font", text = "Font", key = "tapwiseFontFace", global = true, onChange = Refresh,
@@ -55,10 +51,9 @@ function WarlockHudOptionsTapWise.Build(context)
         { type = "spacer" })
 
     b:Section("Extras")
-    b:Row(Toggle("DoT line (time to die)", "tapwiseShowDots",
-            "Under the signal: how long your target lives and whether each DoT pays off (Doom or Agony for your Bane). Shows only while target health is readable, which Forever often hides in combat."),
-        Toggle("Fight summary in chat", "tapwiseFightSummary",
-            "Prints DoTs cast, cut short, clipped and mana wasted to chat when combat ends."))
+    b:Row(Toggle("Fight summary in chat", "tapwiseFightSummary",
+            "Prints DoTs cast, cut short, clipped and mana wasted to chat when combat ends."),
+        { type = "spacer" })
     local statsText = b:Note(" ")
     b:Buttons({ { text = "Reset stats", width = 120, onClick = function()
         if WarlockHudTapWise then WarlockHudTapWise.ResetStats() end

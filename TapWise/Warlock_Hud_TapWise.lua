@@ -1,6 +1,6 @@
--- TapWise: advice only. It never casts anything. It says whether the target
--- lives long enough for each DoT to pay off, when Life Tap is safe, and how
--- much mana went into DoTs that were clipped or cut short by a death.
+-- TapWise: advice only. It never casts anything. It shows on the HUD's mana
+-- bar when Life Tap is worth it and safe, and counts how much mana went into
+-- DoTs that were clipped or cut short by a death.
 --
 -- Forever can hide health, aura and combat values from addons in combat.
 -- Every read here is guarded: a hidden value pauses that line instead of
@@ -8,7 +8,7 @@
 WarlockHudTapWise = {}
 local tapwise = WarlockHudTapWise
 
-local root, built
+local built
 
 local function Profile()
     return WarlockHudAPI and WarlockHudAPI.GetProfile and WarlockHudAPI.GetProfile()
@@ -140,45 +140,6 @@ local function Flag(func, ...)
     return value and true or false
 end
 
-local function HostileTarget()
-    return Flag(UnitExists, "target") and Flag(UnitCanAttack, "player", "target")
-        and not Flag(UnitIsDead, "target")
-end
-
----------------------------------------------------------------------------
--- Time to die: least-squares slope of target HP% over the last 8 s
----------------------------------------------------------------------------
-local samples, sampleGUID = {}, nil
-local healthHidden = false
-
-local function SampleTarget(now)
-    local guid = Read(UnitGUID, "target")
-    if guid ~= sampleGUID then wipe(samples); sampleGUID = guid end
-    healthHidden = false
-    if not guid or not HostileTarget() then return end
-    local percent = HealthPercent("target")
-    if not percent then healthHidden = true; return end
-    samples[#samples + 1] = { now, percent }
-    while #samples > 0 and now - samples[1][1] > 8 do table.remove(samples, 1) end
-end
-
-local function TimeToDie()
-    local n = #samples
-    if n < 4 then return nil end
-    local t0 = samples[1][1]
-    if samples[n][1] - t0 < 1.5 then return nil end
-    local st, sp, stt, stp = 0, 0, 0, 0
-    for i = 1, n do
-        local t, p = samples[i][1] - t0, samples[i][2]
-        st, sp, stt, stp = st + t, sp + p, stt + t * t, stp + t * p
-    end
-    local denom = n * stt - st * st
-    if denom == 0 then return nil end
-    local slope = (n * stp - st * sp) / denom
-    if slope >= 0 then return math.huge end
-    return samples[n][2] / -slope
-end
-
 ---------------------------------------------------------------------------
 -- Wasted-DoT tracking from your own casts (no aura or combat-log reads)
 ---------------------------------------------------------------------------
@@ -290,45 +251,6 @@ local function EndFight()
     wipe(tracked) -- mobs that reset or ran off
 end
 
----------------------------------------------------------------------------
--- Advice text
----------------------------------------------------------------------------
-local GREEN, RED, YELLOW, GREY = "|cff40ff40", "|cffff5050", "|cffffd040", "|cffa0a0a0"
-
-local function DotAdvice()
-    -- Shows only when it has an answer: no target, hidden target health or
-    -- too few samples leave the line out.
-    if not HostileTarget() or healthHidden then return nil end
-    local ttd = TimeToDie()
-    if not ttd then return nil end
-    local parts, any = {}, false
-    -- Banes share one slot: recommend Doom only when the target outlives it.
-    local agony, doom = DOT_BY_NAME["Bane of Agony"], DOT_BY_NAME["Bane of Doom"]
-    if doom.known or agony.known then
-        local pick, ok
-        if doom.known and ttd >= doom.dur then
-            pick, ok = "Doom", true
-        elseif agony.known then
-            pick, ok = "Agony", ttd >= agony.dur
-        else
-            pick, ok = "Doom", false
-        end
-        any = any or ok
-        parts[#parts + 1] = (ok and GREEN or RED) .. "Bane: " .. pick .. "|r"
-    end
-    for _, dot in ipairs(DOTS) do
-        if dot ~= agony and dot ~= doom and Tracked(dot) then
-            local ok = ttd >= dot.dur
-            any = any or ok
-            parts[#parts + 1] = (ok and GREEN or RED) .. dot.short .. "|r"
-        end
-    end
-    local ttdText = (ttd == math.huge) and "TTD --" or string.format("TTD %ds", math.floor(ttd))
-    if #parts == 0 then return GREEN .. ttdText .. "|r" end
-    if not any then return RED .. ttdText .. "|r  skip DoTs: wand / Shadow Bolt" end
-    return GREEN .. ttdText .. "|r  " .. table.concat(parts, " ")
-end
-
 -- Health % one Life Tap costs.
 local function TapMargin(p)
     local maximum = Read(UnitHealthMax, "player")
@@ -348,10 +270,10 @@ local function TapGain()
 end
 
 ---------------------------------------------------------------------------
--- The Life Tap signal. One icon, one word:
---   Life Tap (green)   mana is low enough that the tap is not wasted, and
+-- The Life Tap signal, in two states:
+--   tap (green)        mana is low enough that the tap is not wasted, and
 --                      your health stays above your floor after paying it
---   Low health (red)   you need mana but tapping would drop you too low
+--   low (red)          you need mana but tapping would drop you too low
 --   nothing            mana is fine, or a tap would overfill it
 -- While you move you can't cast, so the tap is free: the signal then shows
 -- as soon as a whole tap fits in your mana bar.
@@ -448,24 +370,12 @@ local function ApplySignal(p, inCombat)
 end
 
 ---------------------------------------------------------------------------
--- Window
+-- On the mana bar: a tick at the "tap below" line, a block after the blue
+-- fill showing the mana one tap gives (green: tap, red: health too low),
+-- and the Life Tap icon at the bar's right end. The block is anchored to
+-- the end of the fill, so the game moves it with hidden mana.
 ---------------------------------------------------------------------------
-local function SavePosition()
-    local p = Profile()
-    local x, y = root:GetCenter()
-    if not p or not Plain(x) or not Plain(y) then return end
-    p.tapwiseX = x / UIParent:GetWidth()
-    p.tapwiseY = y / UIParent:GetHeight()
-end
-
-local function Place()
-    local p = Profile()
-    local x = p and type(p.tapwiseX) == "number" and p.tapwiseX or 0.5
-    local y = p and type(p.tapwiseY) == "number" and p.tapwiseY or 0.3
-    root:ClearAllPoints()
-    root:SetPoint("CENTER", UIParent, "BOTTOMLEFT",
-        x * UIParent:GetWidth(), y * UIParent:GetHeight())
-end
+local signalMana
 
 local function LifeTapIcon()
     local texture = lifeTapID and C_Spell and C_Spell.GetSpellTexture
@@ -473,74 +383,128 @@ local function LifeTapIcon()
     return texture or 136126 -- Spell_Shadow_BurningSpirit
 end
 
+local function ManaFrame()
+    local mana = WarlockHudBars and WarlockHudBars.ManaFrame and WarlockHudBars.ManaFrame()
+    if mana and mana.bar and mana.overlay then return mana end
+end
+
+local function NewState(holder, r, g, b, desaturate)
+    local state = CreateFrame("Frame", nil, holder)
+    state:SetAllPoints(holder)
+    local inner = CreateFrame("Frame", nil, state)
+    inner:SetAllPoints(state)
+    state.inner = inner
+    inner.ghost = inner:CreateTexture(nil, "ARTWORK", nil, 2)
+    inner.ghost:SetColorTexture(r, g, b, 0.55)
+    inner.tick = inner:CreateTexture(nil, "OVERLAY", nil, 2)
+    inner.tick:SetColorTexture(1, 1, 1, 1)
+    inner.tick:SetWidth(2)
+    inner.edge = inner:CreateTexture(nil, "BACKGROUND")
+    inner.edge:SetColorTexture(r, g, b, 1)
+    inner.icon = inner:CreateTexture(nil, "ARTWORK")
+    inner.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    if desaturate then inner.icon:SetDesaturated(true) end
+    inner.edge:SetPoint("TOPLEFT", inner.icon, "TOPLEFT", -2, 2)
+    inner.edge:SetPoint("BOTTOMRIGHT", inner.icon, "BOTTOMRIGHT", 2, -2)
+    inner.text = inner:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    inner.text:SetPoint("TOP", inner.icon, "BOTTOM", 0, -3)
+    inner.text:SetTextColor(r, g, b)
+    inner.text:SetShadowColor(0, 0, 0, 1)
+    inner.text:SetShadowOffset(1, -1)
+    return state
+end
+
+local function BuildSignal(mana)
+    if signal and signalMana == mana then return signal end
+    signalMana = mana
+    signal = {}
+    local holder = CreateFrame("Frame", nil, mana.overlay)
+    holder:SetAllPoints(mana)
+    signal.holder = holder
+    signal.base = holder:CreateTexture(nil, "OVERLAY", nil, 1)
+    signal.base:SetColorTexture(1, 1, 1, 0.35)
+    signal.base:SetWidth(2)
+    signal.tap = NewState(holder, 0.28, 0.95, 0.35)
+    signal.low = NewState(holder, 1, 0.3, 0.26, true)
+    return signal
+end
+
 local function ApplyAppearance()
     local p = Profile()
-    if not root or not p then return end
-    local size = p.tapwiseIconSize or 36
+    if not signal or not p then return end
+    local size = p.tapwiseIconSize or 22
     for _, state in ipairs({ signal.tap, signal.low }) do
-        state.icon:SetSize(size, size)
-        state.icon:SetTexture(LifeTapIcon())
-        WarlockHudFonts.Apply(state.text, p, "tapwiseFontSize", 10, "tapwiseFontFace")
+        local inner = state.inner
+        inner.icon:SetSize(size, size)
+        inner.icon:SetTexture(LifeTapIcon())
+        inner.icon:ClearAllPoints()
+        inner.icon:SetPoint("LEFT", signalMana, "RIGHT", 6, 0)
+        WarlockHudFonts.Apply(inner.text, p, "tapwiseFontSize", 10, "tapwiseFontFace")
     end
-    WarlockHudFonts.Apply(signal.dots, p, "tapwiseFontSize", 10, "tapwiseFontFace")
-    WarlockHudFonts.Apply(signal.hint, p, "tapwiseFontSize", 10, "tapwiseFontFace")
-    root:SetSize(math.max(120, size + 80), size + (p.tapwiseFontSize or 10) + 14)
-    root:EnableMouse(not p.tapwiseLocked)
-    Place()
+end
+
+-- Tick positions and block width follow the bar's size and this moment's
+-- line (combat, moving or resting).
+local function Layout(p, inCombat)
+    local mana = signalMana
+    local width = mana.bar:GetWidth()
+    if not Plain(width) or type(width) ~= "number" or width < 10 then return false end
+    local manaBelow = Thresholds(p, inCombat, Moving())
+    local x = width * math.max(0, math.min(100, manaBelow)) / 100
+    local gain = TapGain()
+    local fill = mana.bar:GetStatusBarTexture()
+    for _, tick in ipairs({ signal.base, signal.tap.inner.tick, signal.low.inner.tick }) do
+        tick:ClearAllPoints()
+        tick:SetPoint("TOP", mana.bar, "TOPLEFT", x, 3)
+        tick:SetPoint("BOTTOM", mana.bar, "BOTTOMLEFT", x, -3)
+    end
+    for _, state in ipairs({ signal.tap, signal.low }) do
+        local ghost = state.inner.ghost
+        ghost:ClearAllPoints()
+        if gain and fill then
+            ghost:SetPoint("TOPLEFT", fill, "TOPRIGHT", 0, 0)
+            ghost:SetPoint("BOTTOMLEFT", fill, "BOTTOMRIGHT", 0, 0)
+            ghost:SetWidth(math.max(1, width * gain / 100))
+            ghost:Show()
+        else
+            ghost:Hide()
+        end
+    end
+    return true
 end
 
 local function Update()
     local p = Profile()
-    if not root or not p then return end
-    if not p.tapwiseEnabled or not lifeTapID or Flag(UnitIsDeadOrGhost, "player") then
-        root:Hide()
+    if not p then return end
+    ScanDeaths(GetTime())
+    local mana = ManaFrame()
+    if not mana then
+        if signal then signal.holder:Hide() end
         return
     end
-    SampleTarget(GetTime())
-    ScanDeaths(GetTime())
+    BuildSignal(mana)
+    if not signal.styled then
+        signal.styled = true
+        ApplyAppearance()
+    end
     local inCombat = Flag(UnitAffectingCombat, "player") and true or false
-    -- Unlocked, out of combat: show a frame to drag.
-    local unlocked = not p.tapwiseLocked and not inCombat
-    signal.back:SetShown(unlocked)
-    signal.hint:SetShown(unlocked)
+    local active = p.tapwiseEnabled and lifeTapID and mana:IsShown()
+        and not Flag(UnitIsDeadOrGhost, "player")
+        and (inCombat or p.tapwiseRestAdvice ~= false)
+    if not active or not Layout(p, inCombat) then
+        signal.holder:Hide()
+        return
+    end
     local shown = ApplySignal(p, inCombat)
-    if not inCombat and p.tapwiseRestAdvice == false then shown = false end
-    signal.states:SetShown(shown)
-    signal.low.text:SetText(inCombat and "Low health" or "Eat first")
+    signal.tap:SetShown(shown)
+    signal.low:SetShown(shown)
+    signal.low.inner.text:SetText(inCombat and "Low HP" or "Eat first")
     -- In combat a threat warning beats the signal: never tap with aggro.
     local threat = inCombat and UnitThreatSituation and Read(UnitThreatSituation, "player")
     if shown and type(threat) == "number" and threat >= 2 then
         signal.tap:SetAlpha(0)
     end
-    local dotText
-    if p.tapwiseShowDots then dotText = DotAdvice() end
-    signal.dots:SetShown(dotText ~= nil)
-    if dotText then signal.dots:SetText(dotText) end
-    root:Show()
-end
-
-local function State(parent, label, r, g, b, desaturate)
-    local state = CreateFrame("Frame", nil, parent)
-    state:SetAllPoints(parent)
-    local inner = CreateFrame("Frame", nil, state)
-    inner:SetAllPoints(state)
-    state.inner = inner
-    local icon = inner:CreateTexture(nil, "ARTWORK")
-    icon:SetPoint("TOP", inner, "TOP", 0, -4)
-    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    if desaturate then icon:SetDesaturated(true) end
-    local edge = inner:CreateTexture(nil, "BACKGROUND")
-    edge:SetPoint("TOPLEFT", icon, "TOPLEFT", -2, 2)
-    edge:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 2, -2)
-    edge:SetColorTexture(r, g, b, 1)
-    local text = inner:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    text:SetPoint("TOP", icon, "BOTTOM", 0, -4)
-    text:SetTextColor(r, g, b)
-    text:SetShadowColor(0, 0, 0, 1)
-    text:SetShadowOffset(1, -1)
-    text:SetText(label)
-    state.icon, state.text = icon, text
-    return state
+    signal.holder:Show()
 end
 
 local function Build()
@@ -548,46 +512,7 @@ local function Build()
     local _, class = UnitClass("player")
     if class ~= "WARLOCK" then return end
     built = true
-    root = CreateFrame("Frame", "WarlockHudTapWiseFrame", UIParent)
-    root:SetSize(120, 60)
-    root:SetFrameStrata("MEDIUM")
-    root:SetMovable(true)
-    root:SetClampedToScreen(true)
-    root:RegisterForDrag("LeftButton")
-    signal = {}
-    signal.back = root:CreateTexture(nil, "BACKGROUND")
-    signal.back:SetAllPoints(root)
-    signal.back:SetColorTexture(0, 0.65, 0.85, 0.25)
-    signal.hint = root:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    signal.hint:SetPoint("BOTTOM", root, "TOP", 0, 3)
-    signal.hint:SetText("TapWise (drag)")
-    signal.states = CreateFrame("Frame", nil, root)
-    signal.states:SetAllPoints(root)
-    signal.tap = State(signal.states, "Life Tap", 0.25, 1, 0.25)
-    signal.low = State(signal.states, "Low health", 1, 0.3, 0.3, true)
-    signal.dots = root:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    signal.dots:SetPoint("TOP", root, "BOTTOM", 0, -2)
-    signal.dots:SetShadowColor(0, 0, 0, 1)
-    signal.dots:SetShadowOffset(1, -1)
-    root:SetScript("OnDragStart", function(self)
-        local p = Profile()
-        if p and not p.tapwiseLocked and not InCombatLockdown() then self:StartMoving() end
-    end)
-    root:SetScript("OnDragStop", function(self)
-        self:StopMovingOrSizing()
-        SavePosition()
-        Place()
-    end)
-    root:SetScript("OnEnter", function(self)
-        local p = Profile()
-        if not p or p.tapwiseLocked then return end
-        GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText("TapWise")
-        GameTooltip:AddLine("Drag to move. Lock it in Warlock HUD settings, TapWise page.", 1, 1, 1, true)
-        GameTooltip:Show()
-    end)
-    root:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    -- A separate driver keeps sampling while the window itself is hidden.
+    -- A driver keeps the signal and the waste tracking current.
     local driver, elapsed = CreateFrame("Frame"), 0
     driver:SetScript("OnUpdate", function(_, dt)
         elapsed = elapsed + dt
@@ -596,7 +521,6 @@ local function Build()
         Update()
     end)
     LearnSpells()
-    ApplyAppearance()
     Update()
 end
 
@@ -606,13 +530,6 @@ function tapwise.Refresh()
     if not built then return end
     ApplyAppearance()
     Update()
-end
-
-function tapwise.ResetPosition()
-    local p = Profile()
-    if not p then return end
-    p.tapwiseX, p.tapwiseY = nil, nil
-    tapwise.Refresh()
 end
 
 function tapwise.Stats() return Stats() end
@@ -636,8 +553,8 @@ function tapwise.Debug()
     local p = Profile()
     local out = {}
     out[#out + 1] = "built=" .. tostring(built) .. " enabled=" .. tostring(p and p.tapwiseEnabled)
-        .. " shown=" .. tostring(root and root:IsShown()) .. " lifeTap=" .. tostring(lifeTapID)
-        .. " samples=" .. #samples .. " healthHidden=" .. tostring(healthHidden)
+        .. " manaBar=" .. tostring(ManaFrame() ~= nil)
+        .. " shown=" .. tostring(signal and signal.holder:IsShown()) .. " lifeTap=" .. tostring(lifeTapID)
     out[#out + 1] = table.concat({
         Probe("combat", UnitAffectingCombat, "player"),
         Probe("hp", UnitHealth, "player"), Probe("hpMax", UnitHealthMax, "player"),
@@ -700,4 +617,5 @@ events:SetScript("OnEvent", function(_, event, ...)
     elseif event == "PLAYER_ENTERING_WORLD" then
         ApplyAppearance()
     end
+    if event == "SPELLS_CHANGED" or event == "PLAYER_REGEN_ENABLED" then ApplyAppearance() end
 end)

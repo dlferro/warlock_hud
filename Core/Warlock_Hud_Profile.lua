@@ -243,9 +243,9 @@ function WarlockHudProfile.CreateNormalizer(keys)
                     or key == "petHealthAlertColorG" and 0.015 or 0.015)
         end
         -- TapWise: Life Tap and DoT advice window.
-        for key, default in pairs({ tapwiseEnabled = true, tapwiseShowDots = false,
+        for key, default in pairs({ tapwiseEnabled = true,
             tapwiseShowTap = true, tapwiseShowWaste = true, tapwiseFightSummary = true,
-            tapwiseLocked = false, tapwiseHideWhenIdle = false,
+            tapwiseHideWhenIdle = false,
             tapwiseMoveTap = true, tapwiseRestAdvice = true, banePickEnabled = true }) do
             if type(p[key]) ~= "boolean" then p[key] = default end
         end
@@ -256,9 +256,12 @@ function WarlockHudProfile.CreateNormalizer(keys)
         end
         -- TapWise became a single Life Tap signal; the DoT line is now an
         -- extra that starts off.
-        if not p.tapwiseSignalV3 then
-            p.tapwiseShowDots = false
-            p.tapwiseSignalV3 = true
+        p.tapwiseSignalV3 = true
+        -- TapWise moved onto the mana bar: a smaller icon, no window.
+        if not p.tapwiseBarV4 then
+            p.tapwiseIconSize = 22
+            p.tapwiseX, p.tapwiseY, p.tapwiseLocked, p.tapwiseShowDots = nil, nil, nil, nil
+            p.tapwiseBarV4 = true
         end
         for key, limits in pairs({
             tapwiseCombatManaBelow = { 50, 10, 100 },
@@ -267,7 +270,7 @@ function WarlockHudProfile.CreateNormalizer(keys)
             tapwiseRestHealthFloor = { 35, 5, 95 },
             tapwiseTapMargin = { 10, 1, 40 },
             tapwiseFontSize = { 10, 8, 20 },
-            tapwiseIconSize = { 36, 20, 64 },
+            tapwiseIconSize = { 22, 14, 48 },
             banePickSeconds = { 60, 15, 180 },
             banePickBossHealth = { 25, 5, 90 },
         }) do

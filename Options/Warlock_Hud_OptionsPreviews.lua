@@ -325,52 +325,69 @@ Window.SetPreview("shards", { height = 90,
     end })
 
 ---------------------------------------------------------------------------
--- TapWise: both states side by side
+-- TapWise: the mana bar in its two states (tap now / health too low)
 ---------------------------------------------------------------------------
 Window.SetPreview("tapwise", { height = 120,
     build = function(frame)
         frame.canvas = NewCanvas(frame)
-        frame.states = {}
+        frame.rows = {}
         for index, spec in ipairs({
-            { "Life Tap", 0.25, 1, 0.25 }, { "Low health", 1, 0.3, 0.3, true },
+            { 0.28, 0.95, 0.35, false, "" }, { 1, 0.3, 0.26, true, "Low HP" },
         }) do
-            local state = CreateFrame("Frame", nil, frame.canvas)
-            state.edge = state:CreateTexture(nil, "BACKGROUND")
-            state.edge:SetColorTexture(spec[2], spec[3], spec[4], 1)
-            state.icon = state:CreateTexture(nil, "ARTWORK")
-            state.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-            if spec[5] then state.icon:SetDesaturated(true) end
-            state.edge:SetPoint("TOPLEFT", state.icon, "TOPLEFT", -2, 2)
-            state.edge:SetPoint("BOTTOMRIGHT", state.icon, "BOTTOMRIGHT", 2, -2)
-            state.text = state:CreateFontString(nil, "OVERLAY")
-            state.text:SetPoint("TOP", state.icon, "BOTTOM", 0, -4)
-            state.text:SetTextColor(spec[2], spec[3], spec[4])
-            state.text:SetShadowColor(0, 0, 0, 1)
-            state.text:SetShadowOffset(1, -1)
-            state.label = spec[1]
-            frame.states[index] = state
+            local row = NewBar(frame.canvas)
+            row.ghost = row.overlay:CreateTexture(nil, "ARTWORK")
+            row.ghost:SetColorTexture(spec[1], spec[2], spec[3], 0.55)
+            row.tick = row.overlay:CreateTexture(nil, "OVERLAY")
+            row.tick:SetColorTexture(1, 1, 1, 1)
+            row.icon = NewIcon(frame.canvas)
+            row.edge = row.icon:CreateTexture(nil, "BACKGROUND", nil, -1)
+            row.edge:SetPoint("TOPLEFT", row.icon, "TOPLEFT", -2, 2)
+            row.edge:SetPoint("BOTTOMRIGHT", row.icon, "BOTTOMRIGHT", 2, -2)
+            row.edge:SetColorTexture(spec[1], spec[2], spec[3], 1)
+            if spec[4] then row.icon.art:SetDesaturated(true) end
+            row.label = frame.canvas:CreateFontString(nil, "OVERLAY")
+            row.label:SetTextColor(spec[1], spec[2], spec[3])
+            row.labelText = spec[5]
+            frame.rows[index] = row
         end
     end,
     update = function(frame)
         local p = Profile()
         if not p then return end
-        local size = p.tapwiseIconSize or 36
+        local width, height = 246, p.manaBarHeight or 9
+        local size = p.tapwiseIconSize or 22
         local fontSize = p.tapwiseFontSize or 10
-        local cell = math.max(120, size + 80)
-        local height = size + fontSize + 14
-        FitCanvas(frame.canvas, frame, cell * 2 + 20, height, 120)
-        local texture = SpellTexture("Life Tap", 136126)
-        for index, state in ipairs(frame.states) do
-            state:ClearAllPoints()
-            state:SetPoint("TOPLEFT", frame.canvas, "TOPLEFT", (index - 1) * (cell + 20), 0)
-            state:SetSize(cell, height)
-            state.icon:SetSize(size, size)
-            state.icon:ClearAllPoints()
-            state.icon:SetPoint("TOP", state, "TOP", 0, -4)
-            state.icon:SetTexture(texture)
-            SetFont(state.text, fontSize, "tapwiseFontFace", "")
-            state.text:SetText(state.label)
-            state:SetAlpha(p.tapwiseEnabled == false and 0.35 or 1)
+        local rowH = math.max(height, size) + fontSize + 10
+        local total = width + 8 + size
+        FitCanvas(frame.canvas, frame, total + 4, rowH * 2, 120)
+        local fill, gain = 0.3, 0.2
+        local line = (p.tapwiseCombatManaBelow or 50) / 100
+        for index, row in ipairs(frame.rows) do
+            local y = -(index - 1) * rowH - math.max(0, (size - height) / 2) - 2
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", frame.canvas, "TOPLEFT", 2, y)
+            row:SetSize(width, height)
+            StyleBar(row, p.manaBarTexture, p.manaBarColor,
+                WarlockHudBars and WarlockHudBars.DefaultManaColor or "2a6fd6", fill)
+            local inner = width - 2
+            row.ghost:ClearAllPoints()
+            row.ghost:SetPoint("TOPLEFT", row.bar, "TOPLEFT", inner * fill, 0)
+            row.ghost:SetPoint("BOTTOMLEFT", row.bar, "BOTTOMLEFT", inner * fill, 0)
+            row.ghost:SetWidth(inner * gain)
+            row.tick:ClearAllPoints()
+            row.tick:SetWidth(2)
+            row.tick:SetPoint("TOP", row.bar, "TOPLEFT", inner * line, 3)
+            row.tick:SetPoint("BOTTOM", row.bar, "BOTTOMLEFT", inner * line, -3)
+            PlaceIcon(row.icon, size, size, SpellTexture("Life Tap", 136126))
+            row.icon:ClearAllPoints()
+            row.icon:SetPoint("LEFT", row, "RIGHT", 6, 0)
+            SetFont(row.label, fontSize, "tapwiseFontFace", "OUTLINE")
+            row.label:ClearAllPoints()
+            row.label:SetPoint("TOP", row.icon, "BOTTOM", 0, -3)
+            row.label:SetText(row.labelText)
+            local alpha = p.tapwiseEnabled == false and 0.35 or 1
+            row:SetAlpha(alpha)
+            row.icon:SetAlpha(alpha)
         end
     end })
 

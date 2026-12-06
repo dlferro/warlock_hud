@@ -258,6 +258,9 @@ function bars.Detach()
     if mana then mana:Hide() end
 end
 
+-- The mana bar frame (or nil), for TapWise to draw on.
+function bars.ManaFrame() return mana end
+
 -- Space the mana bar takes above the row, for anchoring things above it.
 function bars.TopInset(profile)
     if type(profile) ~= "table" or profile.manaBarEnabled == false then return 0 end

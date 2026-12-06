@@ -1270,17 +1270,20 @@ do
             onChange = function() MarkChanged(); RefreshBar() end },
         { type = "toggle", text = "Close the ring after a cast", key = "orbCloseAfterCast", default = true,
             rebuild = false, onChange = function() MarkChanged(false); RefreshBar() end,
-            disabled = function() return Profile().utilityBarStyle == "row" end,
+            disabled = function() return Profile().utilityBarStyle == "row" or Profile().orbRingAlwaysOpen ~= false end,
             tooltip = "Ring style: casting from the ring or one of its lists closes the ring, in combat too. Off: the ring stays open until you click the orb, press its key or press Esc (out of combat)." })
     b:Row({ type = "slider", text = "Auto-close the ring after (s)", key = "orbAutoClose", default = 0,
             min = 0, max = 30, step = 1, rebuild = false,
-            disabled = function() return Profile().utilityBarStyle == "row" end,
+            disabled = function() return Profile().utilityBarStyle == "row" or Profile().orbRingAlwaysOpen ~= false end,
             tooltip = "0 (default): off, the ring stays open. Otherwise, out of combat, the ring closes this many seconds after the pointer leaves the orb, the ring and its lists." },
-        { type = "spacer" })
-    b:Section("Pinned under the orb", "Ring style: pinned buttons sit in a row under the orb and stay out while the ring is closed.")
+        { type = "toggle", text = "Keep the ring open", key = "orbRingAlwaysOpen", default = true,
+            rebuild = false, onChange = function() MarkChanged(false); RefreshBar() end,
+            disabled = function() return Profile().utilityBarStyle == "row" end,
+            tooltip = "On (default): the ring stays around the orb all the time, and clicking the orb opens the windows menu. Off: click the orb to open and close the ring." })
+    b:Section("Pinned under the orb", "Ring style with Keep the ring open off: pinned buttons sit in a row under the orb and stay out while the ring is closed.")
     local function Pin(key, text)
         return { type = "toggle", text = text, rebuild = false,
-            disabled = function() return Profile().utilityBarStyle == "row" end,
+            disabled = function() return Profile().utilityBarStyle == "row" or Profile().orbRingAlwaysOpen ~= false end,
             get = function()
                 local pins = Profile().utilityPinned
                 return type(pins) == "table" and pins[key] == true

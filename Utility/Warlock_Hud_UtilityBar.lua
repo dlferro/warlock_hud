@@ -47,6 +47,13 @@ local function OrbMode()
 end
 bar.OrbMode = OrbMode
 
+-- Ring style with the ring kept open: no toggling, closing or pinning.
+local function AlwaysOpen()
+    local p = api and api.GetProfile and api.GetProfile()
+    return p ~= nil and p.orbRingAlwaysOpen ~= false
+end
+bar.AlwaysOpen = AlwaysOpen
+
 local function Profile() return api and api.GetProfile and api.GetProfile() end
 
 -- Button size from the Utility Bar page (16-64 px, default 32).
@@ -504,14 +511,18 @@ function bar.Refresh()
     local orbMode, orb = OrbMode()
     local shown = p and p.utilityBarEnabled ~= false
         and (not api.IsAddonEnabled or api.IsAddonEnabled())
-    header:SetAttribute("closeaftercast", orbMode and p and p.orbCloseAfterCast ~= false or nil)
-    local mode = shown and (orbMode and "orb" or "row") or "off"
+    local alwaysOpen = orbMode and AlwaysOpen()
+    header:SetAttribute("closeaftercast", orbMode and not alwaysOpen and p and p.orbCloseAfterCast ~= false or nil)
+    local mode = shown and (orbMode and (alwaysOpen and "orbopen" or "orb") or "row") or "off"
     if mode ~= currentMode then
         -- Entering orb mode starts closed; the row is always shown.
-        anchor:SetShown(mode == "row")
+        anchor:SetShown(mode == "row" or mode == "orbopen")
         for _, popup in ipairs(popups) do popup:Hide() end
         currentMode = mode
         if mode ~= "orb" then pinned:Hide() end
+        if mode == "orbopen" then
+            for _, popup in ipairs(popups) do popup:Hide() end
+        end
         if WarlockHudLauncher and WarlockHudLauncher.RingChanged then WarlockHudLauncher.RingChanged() end
     end
     if not shown then return end
@@ -539,7 +550,7 @@ function bar.Refresh()
                 and (orderKey ~= "ubsummon" or SpellAction({ "Ritual of Summoning" }) ~= nil)
                 and not (orbMode and (key == "shards" or key == "windows"))
             button:SetShown(on)
-            local isPinned = orbMode and pinnedKeys[key] == true
+            local isPinned = orbMode and not alwaysOpen and pinnedKeys[key] == true
             -- Pinned buttons live in the row under the orb, which stays out
             -- when the ring closes; the rest belong to the ring.
             local parent = isPinned and pinned or anchor

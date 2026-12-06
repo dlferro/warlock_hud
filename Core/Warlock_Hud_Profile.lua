@@ -330,6 +330,9 @@ function WarlockHudProfile.CreateNormalizer(keys)
         if p.utilityBarStyle ~= "row" then p.utilityBarStyle = "orb" end
         p.orbSize = math.max(28, math.min(72, tonumber(p.orbSize) or 42))
         p.orbCloseAfterCast = p.orbCloseAfterCast ~= false
+        -- The ring stays out all the time (default); off: the orb's click
+        -- opens and closes it.
+        p.orbRingAlwaysOpen = p.orbRingAlwaysOpen ~= false
         -- Seconds after the pointer leaves before the ring closes; 0 = off.
         p.orbAutoClose = math.max(0, math.min(60, tonumber(p.orbAutoClose) or 0))
         -- Utility buttons pinned in a row under the orb (demon, buffs, ...).

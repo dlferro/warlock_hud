@@ -1,6 +1,8 @@
 -- Shard orb: a round Soul Shard button you can place anywhere on the
 -- screen. It shows your shard count (red when low, amber when too many) and
 -- a trim badge when you carry more than you keep.
+--   The Utility Bar ring stays around the orb by default (Keep the ring
+--   open), and left-click opens the windows menu. With that off:
 --   Left-click: fans the Utility Bar out in a ring around the orb (a secure
 --     snippet, so it opens and closes in combat too). The ring stays open
 --     until you click the orb again, press its key binding, press Esc (out
@@ -43,6 +45,13 @@ local function RingOn()
     local bar = WarlockHudUtilityBar
     return p ~= nil and p.utilityBarStyle ~= "row" and p.utilityBarEnabled ~= false
         and bar and bar.Anchor and bar.Anchor() ~= nil
+end
+
+-- Ring kept open (Utility Bar page): the orb's left-click opens the
+-- windows menu instead, and nothing closes the ring.
+local function RingFixed()
+    local bar = WarlockHudUtilityBar
+    return RingOn() and bar and bar.AlwaysOpen and bar.AlwaysOpen() or false
 end
 
 local function Place()
@@ -692,7 +701,7 @@ end
 function launcher.CloseRing()
     if InCombatLockdown() then return end
     local ring = WarlockHudUtilityBar and WarlockHudUtilityBar.Anchor and WarlockHudUtilityBar.Anchor()
-    if ring and RingOn() then
+    if ring and RingOn() and not RingFixed() then
         ring:Hide()
         for _, popup in ipairs(WarlockHudUtilityBar.Popups and WarlockHudUtilityBar.Popups() or {}) do
             popup:Hide()
@@ -708,7 +717,7 @@ local escProxy, escHooked
 local function SyncEsc()
     if not escProxy then return end
     local ring = WarlockHudUtilityBar and WarlockHudUtilityBar.Anchor and WarlockHudUtilityBar.Anchor()
-    local want = ring and ring:IsShown() and RingOn() and not InCombatLockdown() or false
+    local want = ring and ring:IsShown() and RingOn() and not RingFixed() and not InCombatLockdown() or false
     if want ~= escProxy:IsShown() then
         escProxy.syncing = true
         escProxy:SetShown(want)
@@ -762,7 +771,10 @@ function launcher.RingChanged()
             orb:SetFrameRef("popup" .. index, popup)
         end
     end
-    orb:SetAttribute("ringon", RingOn() and orb:IsShown() or nil)
+    -- With the ring kept open the orb works as in Row style: click for
+    -- the windows menu.
+    orb:SetAttribute("ringon", RingOn() and not RingFixed() and orb:IsShown() or nil)
+    SyncEsc()
     UpdateFixits()
 end
 

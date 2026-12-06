@@ -102,7 +102,7 @@ function WarlockHudOptionsGeneral.Build(context)
             end },
         { type = "spacer" })
 
-    b:Section("Shard orb", "A round Soul Shard button you can put anywhere. It shows your shard count (red when low, amber when too many) and a trim badge. Click: open or close the Utility Bar ring (or the windows menu with the bar set to Row); the ring stays open until you click again, press its key or press Esc. Right-click: windows and settings. Drag: move (out of combat).",
+    b:Section("Shard orb", "A round Soul Shard button you can put anywhere. It shows your shard count (red when low, amber when too many) and a trim badge. The Utility Bar ring stays around it (Keep the ring open, on the Utility Bar page); then a click opens the windows menu. With that off, click opens or closes the ring, and it stays open until you click again, press its key or press Esc. Right-click: windows and settings. Drag: move (out of combat).",
         { { text = "Reset position", width = 120, onClick = function()
             if WarlockHudLauncher then WarlockHudLauncher.ResetPosition() end
         end } })

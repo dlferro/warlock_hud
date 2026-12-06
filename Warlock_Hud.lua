@@ -3832,7 +3832,12 @@ events:SetScript("OnUpdate", function(_, elapsed)
                 if inEditMode then
                     rowFrames.editMover:Show()
                     rowFrames.cooldownMover:Show()
-                    rowFrames.buffMover:Show()
+                    -- The combined Missing Buffs bar stays empty while the
+                    -- orb's fix-it row shows what is missing, so Edit Mode
+                    -- leaves it out then.
+                    local orbTakes = missingBar.built and WarlockHudLauncher
+                        and WarlockHudLauncher.FixitsOn and WarlockHudLauncher.FixitsOn()
+                    rowFrames.buffMover:SetShown(not orbTakes)
                     consumeState.mover:SetShown(not missingBar.built)
                     rowFrames.procMover:SetShown(not (WarlockHudProcOverlay and WarlockHudProcOverlay.Active()))
                     if shardState.mover then shardState.mover:Show() end

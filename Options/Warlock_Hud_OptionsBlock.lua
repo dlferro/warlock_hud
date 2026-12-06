@@ -158,7 +158,7 @@ function WarlockHudOptionsBlock.Build(context)
         Cast({ type = "toggle", text = "Latency overlay", key = "castBarLatency", default = true,
                tooltip = "Red end of the bar: your world latency. Pressing the next spell once the bar reaches the red part queues it without a gap." }),
         Cast({ type = "toggle", text = "Latency text", key = "castBarLatencyText", default = true,
-               tooltip = "Your latency in ms under the end of the bar.",
+               tooltip = "Your latency after the cast time, in brackets: 1.2 / 2.5 (45ms).",
                disabled = function() return CastOff() or Profile().castBarLatency == false end }))
 
     b:Buttons({

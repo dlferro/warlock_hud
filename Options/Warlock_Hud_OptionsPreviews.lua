@@ -323,7 +323,7 @@ local function UpdateHud(frame)
             end
         end
         local bodyW = castW - (iconOn and castH or 0)
-        hud.castName:SetWidth(math.max(20, bodyW - (timeSide ~= "none" and 70 or 12)))
+        hud.castName:SetWidth(math.max(20, bodyW - (timeSide ~= "none" and (p.castBarLatencyText ~= false and 110 or 70) or 12)))
         PlaceText(hud.castName, hud.castBody, spellSide, p.castBarSpellTextX, p.castBarSpellTextY)
         PlaceText(hud.castTime, hud.castBody, timeSide, p.castBarTimeTextX, p.castBarTimeTextY)
         local lagOn = p.castBarLatency ~= false
@@ -332,10 +332,10 @@ local function UpdateHud(frame)
         hud.lag:SetPoint("TOPRIGHT", hud.castBody.bar, "TOPRIGHT", 0, 0)
         hud.lag:SetPoint("BOTTOMRIGHT", hud.castBody.bar, "BOTTOMRIGHT", 0, 0)
         hud.lag:SetWidth(math.max(2, (bodyW - 2) * 0.06))
-        hud.lagText:SetShown(p.castBarLatencyText ~= false)
-        hud.lagText:ClearAllPoints()
-        hud.lagText:SetPoint("TOPRIGHT", hud.castBody, "BOTTOMRIGHT", -2, -1)
-        hud.lagText:SetText("45 ms")
+        hud.lagText:Hide()
+        if lagOn and p.castBarLatencyText ~= false and hud.castTime:IsShown() then
+            hud.castTime:SetText(hud.castTime:GetText() .. " (45ms)")
+        end
     end
 end
 

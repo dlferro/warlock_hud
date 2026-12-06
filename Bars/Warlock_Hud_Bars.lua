@@ -242,6 +242,7 @@ local function ShowLatency(total)
         or (profile and profile.castBarLatency == false) then
         cast.lag:Hide()
         cast.lagText:SetText("")
+        cast.latencySuffix = ""
         return
     end
     local width = cast.bar:GetWidth() or 0
@@ -256,7 +257,10 @@ local function ShowLatency(total)
     end
     cast.lag:SetWidth(math.max(1, width * share))
     cast.lag:Show()
-    cast.lagText:SetText(string.format("%d ms", latency))
+    -- As on EllesmereUI: the latency in brackets after the cast time.
+    cast.lagText:SetText("")
+    cast.latencySuffix = (profile and profile.castBarLatencyText == false) and ""
+        or string.format(" (%dms)", latency)
 end
 
 ---------------------------------------------------------------------------
@@ -346,10 +350,11 @@ local function CastOnUpdate(self)
     local left = total - elapsed
     local shown = self.channel and left or elapsed
     self.bar:SetValue(shown / total)
+    local suffix = self.latencySuffix or ""
     if self.totalTime then
-        self.time:SetText(string.format("%.1f / %.1f", shown, total))
+        self.time:SetText(string.format("%.1f / %.1f", shown, total) .. suffix)
     else
-        self.time:SetText(string.format("%.1f", left))
+        self.time:SetText(string.format("%.1f", left) .. suffix)
     end
     if now > self.finish + 0.5 then StopCast() end
 end
@@ -595,7 +600,7 @@ function bars.Attach()
         cast.lagText:SetShown(profile.castBarLatencyText ~= false)
         cast.totalTime = profile.castBarTotalTime ~= false
         local bodyWidth = width - (profile.castBarIcon ~= false and height or 0)
-        cast.name:SetWidth(math.max(20, bodyWidth - (timeSide ~= "none" and 70 or 12)))
+        cast.name:SetWidth(math.max(20, bodyWidth - (timeSide ~= "none" and (profile.castBarLatencyText ~= false and 110 or 70) or 12)))
         bars.PlaceText(cast.name, cast.body, spellSide,
             profile.castBarSpellTextX, profile.castBarSpellTextY)
         bars.PlaceText(cast.time, cast.body, timeSide,

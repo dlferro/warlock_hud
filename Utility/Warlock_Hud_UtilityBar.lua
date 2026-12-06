@@ -488,6 +488,9 @@ local function DemonEntries()
         local action = SpellAction({ guardian[1] })
         if action then list[#list + 1] = { action = action, title = guardian[2] } end
     end
+    -- Eye of Kilrogg (scouting): listed last, never the favorite.
+    local eye = SpellAction({ "Eye of Kilrogg" })
+    if eye then list[#list + 1] = { action = eye, title = "Eye of Kilrogg" } end
     return list
 end
 

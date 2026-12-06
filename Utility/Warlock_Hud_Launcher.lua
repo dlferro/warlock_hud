@@ -341,9 +341,16 @@ local function UpdateFixits()
         -- Consumes, in the bar's order, only when one is in your bags.
         local consume = {}
         for _, key in ipairs(api.ConsumeKeys or {}) do consume[key] = true end
+        -- The main hand holds one coating, so the stone and the oil share
+        -- one button: the first that you can apply.
+        local WEAPON = { wizardoil = true, weaponoil = true }
+        local weaponDone = false
         for _, key in ipairs(api.MissingList and api.MissingList() or {}) do
-            local action = consume[key] and api.MissingBarAction(key)
-            if action then extra[#extra + 1] = { key = key, action = action } end
+            local action = consume[key] and not (WEAPON[key] and weaponDone) and api.MissingBarAction(key)
+            if action then
+                extra[#extra + 1] = { key = key, action = action }
+                if WEAPON[key] then weaponDone = true end
+            end
         end
         -- About to run out: in the same spots as missing ones, with a gold
         -- ring that drains, when you can renew it (spell known or item in
@@ -356,10 +363,11 @@ local function UpdateFixits()
         end
         table.sort(soonKeys, function(a, b) return soon[a] < soon[b] end)
         for _, key in ipairs(soonKeys) do
-            local action = api.MissingBarAction(key)
+            local action = not (WEAPON[key] and weaponDone) and api.MissingBarAction(key)
             if action then
                 local entry = { key = key, action = action, expiresAt = WarlockHudExpiring.EndTime(key) }
                 if key == "armor" then shown[#shown + 1] = entry else extra[#extra + 1] = entry end
+                if WEAPON[key] then weaponDone = true end
             end
         end
 

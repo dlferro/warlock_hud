@@ -1633,7 +1633,7 @@ missingBar.LABELS = {
 missingBar.NAMES = {
     armor = "Demon Armor / Demon Skin", soullink = "Soul Link", wellfed = "Well Fed",
     demon = "Demon", healthstone = "Healthstone", soulstone = "Soulstone",
-    weaponoil = "Wizard Oil",
+    wizardoil = "Firestone / Spellstone", weaponoil = "Wizard Oil",
     flask = "Flask", spelldamage = "Spell Damage Elixir",
     shadow = "Shadow Damage Elixir", fire = "Fire Damage Elixir",
     manaregen = "Mana Regeneration", owl = "Elixir of the Owl",
@@ -1888,13 +1888,14 @@ local function UpdateConsumableGlows()
     end
     local oilGlow = consumeState.glows.wizardoil
     local weaponOilGlow = consumeState.glows.weaponoil
-    local coating, remainingMs, oilOn
+    local coating, remainingMs
     if oilGlow or weaponOilGlow then
-        coating, remainingMs, oilOn = ReadWeaponCoating()
+        coating, remainingMs = ReadWeaponCoating()
     end
     if weaponOilGlow then
         local oilStatus
-        if coating ~= nil then oilStatus = oilOn and true or false end
+        -- Any coating fills the main hand, so a stone counts too.
+        if coating ~= nil then oilStatus = coating ~= false end
         SetMissingGlow(weaponOilGlow, oilStatus, profile.colorActiveConsumes)
         if not profile.consumeReminders.weaponoil then
             weaponOilGlow:Hide()
@@ -1902,10 +1903,9 @@ local function UpdateConsumableGlows()
         end
     end
     if oilGlow then
-        local coatingActive = coating == "firestone" or coating == "spellstone"
+        -- Any coating fills the main hand, so Wizard Oil counts too.
         local coatingStatus
-        if coatingActive then coatingStatus = true
-        elseif coating ~= nil then coatingStatus = false end
+        if coating ~= nil then coatingStatus = coating ~= false end
         SetMissingGlow(oilGlow, coatingStatus, profile.colorActiveConsumes)
         if coating ~= nil and consumeState.oilIcon then
             consumeState.coating = coating

@@ -146,13 +146,10 @@ function WarlockHudOptionsGeneral.Build(context)
         b:Row(ExpiryItem(groups[1]), ExpiryItem(groups[2]))
         b:Row(ExpiryItem(groups[3]), ExpiryItem(groups[4]))
     end
-    b:Row({ type = "toggle", text = "Pulse the orb gold", key = "expiryPulse", default = true, rebuild = false,
+    b:Row({ type = "toggle", text = "Play a sound", key = "expirySound", default = false, rebuild = false,
             disabled = function() return Profile().expiryEnabled == false end,
-            onChange = function() Launcher() end,
-            tooltip = "The orb's edge pulses gold while something is about to run out (works in combat). A red or amber shard warning takes priority." },
-        { type = "toggle", text = "Play a sound", key = "expirySound", default = false, rebuild = false,
-            disabled = function() return Profile().expiryEnabled == false end,
-            tooltip = "A short alert when something enters the warning window." })
+            tooltip = "A short alert when something enters the warning window." },
+        { type = "spacer" })
     refreshers[#refreshers + 1] = function() pcall(Launcher) end
 
     b:Section("HUD recovery")

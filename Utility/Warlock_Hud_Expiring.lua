@@ -3,7 +3,7 @@
 -- combat, when the game lets addons read your own auras, it notes when each
 -- one ends. The shard orb then pops it out in the row under the orb, with
 -- the missing items, with a gold ring that drains as the time runs
--- out, and can pulse the orb gold and play a sound.
+-- out, and can play a sound.
 --
 -- Auras are read only out of combat and only while they are not secret.
 -- In combat nothing is read: the rings keep draining from the end time

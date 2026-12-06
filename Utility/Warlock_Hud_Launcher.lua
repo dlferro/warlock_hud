@@ -212,13 +212,9 @@ function launcher.UpdateCount()
     orb.count:SetText(count and tostring(count) or "")
     orb.count:SetTextColor(state == "LOW" and 1 or 1, state == "LOW" and 0.35 or state == "HIGH" and 0.85 or 1,
         state == "LOW" and 0.35 or state == "HIGH" and 0.2 or 1)
-    -- No shard warning: a gold pulse while something is about to run out.
-    local expiringPulse = launcher.expiring and p and p.expiryPulse ~= false
-    if state == "NORMAL" and expiringPulse then
-        orb.warn:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 1)
-        orb.warn:Show()
-        if not orb.warnPulse:IsPlaying() then orb.warnPulse:Play() end
-    elseif state == "NORMAL" then orb.warnPulse:Stop(); orb.warn:Hide()
+    -- The halo is only the shard warning. Things about to run out show on
+    -- their own button under the orb (a draining gold ring) instead.
+    if state == "NORMAL" then orb.warnPulse:Stop(); orb.warn:Hide()
     else
         orb.warn:SetVertexColor(color[1], color[2], color[3], 1)
         orb.warn:Show()

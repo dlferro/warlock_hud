@@ -113,7 +113,8 @@ function WarlockHudOptionsAbout.Build(context)
                 or (profile.combinedMissingBar ~= false and "On" or "Off (separate rows)"),
             profile.utilityBarEnabled == false and "Off"
                 or (profile.utilityBarStyle ~= "row" and profile.launcherEnabled ~= false
-                    and "Ring around the orb" or "Row"),
+                    and (profile.orbRingAlwaysOpen ~= false and "Ring around the orb (kept open)"
+                        or "Ring around the orb (click to open)") or "Row"),
         }
         for index, row in ipairs(setupRows) do
             row.text:SetText(row.label .. ": " .. setupValues[index])

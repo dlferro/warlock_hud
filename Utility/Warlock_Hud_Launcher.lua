@@ -269,9 +269,10 @@ local function MakeFixit(key)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         local names = WarlockHudAPI and WarlockHudAPI.MissingNames or {}
         if self.expiresAt then
-            local left = math.max(0, self.expiresAt - GetTime())
-            GameTooltip:SetText((names[key] or FIXIT_TITLES[key] or key):gsub(" missing$", "")
-                .. " runs out in " .. WarlockHudExpiring.Format(left))
+            local left = self.expiresAt - GetTime()
+            local name = (names[key] or FIXIT_TITLES[key] or key):gsub(" missing$", "")
+            GameTooltip:SetText(left > 0 and (name .. " runs out in " .. WarlockHudExpiring.Format(left))
+                or (name .. " has run out"))
         else
             GameTooltip:SetText(FIXIT_TITLES[key] or ((names[key] or key) .. " missing"))
         end

@@ -636,7 +636,7 @@ end
 BINDING_HEADER_WARLOCKHUD = "Warlock HUD"
 BINDING_NAME_WARLOCKHUD_TOGGLE_SETTINGS = "Toggle settings window"
 BINDING_NAME_WARLOCKHUD_TRIM_SHARD = "Trim one Soul Shard"
-_G["BINDING_NAME_CLICK WarlockHudLauncherButton:LeftButton"] = "Open or close the tool ring"
+_G["BINDING_NAME_CLICK WarlockHudLauncherButton:LeftButton"] = "Open or close the tool ring (Keep the ring open off)"
 _G["BINDING_NAME_CLICK WarlockHudToolDemon:LeftButton"] = "Utility: summon your favorite demon"
 _G["BINDING_NAME_CLICK WarlockHudToolBuffs:LeftButton"] = "Utility: cast your favorite buff"
 _G["BINDING_NAME_CLICK WarlockHudToolStones:LeftButton"] = "Utility: use your favorite stone"

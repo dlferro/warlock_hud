@@ -1264,22 +1264,22 @@ do
         { type = "slider", text = "Button size", key = "utilityBarSize", min = 16, max = 64 })
     b:Row({ type = "dropdown", text = "Style", menuWidth = 170,
             values = { { key = "orb", label = "Ring around the orb" }, { key = "row", label = "Row" } },
-            tooltip = "Ring around the orb (default): click the shard orb to fan the buttons out around it, in combat too; Shards and Windows are the orb itself. Needs the shard orb (General). Row: an always-visible row you move in Edit Mode.",
+            tooltip = "Ring around the orb (default): the buttons sit in a ring around the shard orb, always out with Keep the ring open, or opened by clicking the orb with it off. Shards and Windows are the orb itself (right-click it for the windows menu). Needs the shard orb (General). Row: an always-visible row you move in Edit Mode.",
             get = function() return Profile().utilityBarStyle or "orb" end,
             set = function(value) Profile().utilityBarStyle = value end,
             onChange = function() MarkChanged(); RefreshBar() end },
-        { type = "toggle", text = "Close the ring after a cast", key = "orbCloseAfterCast", default = true,
-            rebuild = false, onChange = function() MarkChanged(false); RefreshBar() end,
-            disabled = function() return Profile().utilityBarStyle == "row" or Profile().orbRingAlwaysOpen ~= false end,
-            tooltip = "Ring style: casting from the ring or one of its lists closes the ring, in combat too. Off: the ring stays open until you click the orb, press its key or press Esc (out of combat)." })
+        { type = "toggle", text = "Keep the ring open", key = "orbRingAlwaysOpen", default = true,
+            onChange = function() MarkChanged(); RefreshBar() end,
+            disabled = function() return Profile().utilityBarStyle == "row" end,
+            tooltip = "On (default): the ring stays around the orb all the time and the orb's left-click does nothing. Off: left-click the orb to open and close the ring. Either way, right-click the orb for the windows menu." })
     b:Row({ type = "slider", text = "Auto-close the ring after (s)", key = "orbAutoClose", default = 0,
             min = 0, max = 30, step = 1, rebuild = false,
             disabled = function() return Profile().utilityBarStyle == "row" or Profile().orbRingAlwaysOpen ~= false end,
-            tooltip = "0 (default): off, the ring stays open. Otherwise, out of combat, the ring closes this many seconds after the pointer leaves the orb, the ring and its lists." },
-        { type = "toggle", text = "Keep the ring open", key = "orbRingAlwaysOpen", default = true,
+            tooltip = "Only with Keep the ring open off. 0 (default): the ring stays open until you close it. Otherwise, out of combat, the ring closes this many seconds after the pointer leaves the orb, the ring and its lists." },
+        { type = "toggle", text = "Close the ring after a cast", key = "orbCloseAfterCast", default = true,
             rebuild = false, onChange = function() MarkChanged(false); RefreshBar() end,
-            disabled = function() return Profile().utilityBarStyle == "row" end,
-            tooltip = "On (default): the ring stays around the orb all the time; right-click the orb for the windows menu. Off: click the orb to open and close the ring." })
+            disabled = function() return Profile().utilityBarStyle == "row" or Profile().orbRingAlwaysOpen ~= false end,
+            tooltip = "Only with Keep the ring open off: casting from the ring or one of its lists closes the ring, in combat too. Off: the ring stays open until you click the orb, press its key or press Esc (out of combat)." })
     b:Section("Pinned under the orb", "Ring style with Keep the ring open off: pinned buttons sit in a row under the orb and stay out while the ring is closed.")
     local function Pin(key, text)
         return { type = "toggle", text = text, rebuild = false,

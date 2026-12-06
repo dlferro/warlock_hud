@@ -102,7 +102,7 @@ function WarlockHudOptionsGeneral.Build(context)
             end },
         { type = "spacer" })
 
-    b:Section("Shard orb", "A round Soul Shard button you can put anywhere. It shows your shard count (red when low, amber when too many) and a trim badge. The Utility Bar ring stays around it (Keep the ring open, on the Utility Bar page). With that off, click opens or closes the ring, and it stays open until you click again, press its key or press Esc. Right-click: windows and settings. Drag: move (out of combat).",
+    b:Section("Shard orb", "A round Soul Shard button you can put anywhere. It shows your shard count (red when low, amber when too many) and a trim badge. The Utility Bar ring stays around it (Keep the ring open, on the Utility Bar page). With that off, left-click opens or closes the ring, and it stays open until you click again, press its key or press Esc. Right-click: windows and settings. Drag: move (out of combat).",
         { { text = "Reset position", width = 120, onClick = function()
             if WarlockHudLauncher then WarlockHudLauncher.ResetPosition() end
         end } })
@@ -118,7 +118,7 @@ function WarlockHudOptionsGeneral.Build(context)
             rebuild = false, onChange = function() Launcher() end })
     b:Row({ type = "toggle", text = "Fix-it pop-outs", key = "orbFixits", default = true, rebuild = false,
             onChange = function() Launcher() end,
-            tooltip = "A row of buttons under the orb, below a thin divider (it stays while the ring is open), one click fixes each: missing armor, demon, Healthstone, Soulstone or Soul Link, Ritual of Summoning while someone waits, and missing consumes you carry (food, flask, elixirs, oils; pick them on Buffs & Consumes). Missing ones have a red edge; buffs about to run out show in the same row with a gold ring that drains to show the time left (Expiring soon, below). Other players' buffs are left out. While this is on, the missing buffs bar stays empty. Pop-outs change out of combat only." },
+            tooltip = "A row of buttons under the orb and its ring, below a thin divider; one click fixes each: missing armor, demon, Healthstone, Soulstone or Soul Link, Ritual of Summoning while someone waits, and missing consumes you carry (food, flask, elixirs, oils; pick them on Buffs & Consumes). Missing ones have a red edge; buffs about to run out show in the same row with a gold ring that drains to show the time left (Expiring soon, below). Other players' buffs are left out. While this is on, the missing buffs bar stays empty. Pop-outs change out of combat only." },
         { type = "spacer" })
     b:Section("Expiring soon", "A few minutes before your own buffs and consumes run out, they pop out in the row under the orb with the missing items, with a gold ring that drains as the time runs out. One click renews it. Pop-outs can't appear or go away in combat; rings already out keep draining.")
     local function Expiry() if WarlockHudExpiring then WarlockHudExpiring.Check() end end

@@ -634,6 +634,12 @@ end
 BINDING_HEADER_WARLOCKHUD = "Warlock HUD"
 BINDING_NAME_WARLOCKHUD_TOGGLE_SETTINGS = "Toggle settings window"
 BINDING_NAME_WARLOCKHUD_TRIM_SHARD = "Trim one Soul Shard"
+_G["BINDING_NAME_CLICK WarlockHudLauncherButton:LeftButton"] = "Open or close the tool ring"
+_G["BINDING_NAME_CLICK WarlockHudToolDemon:LeftButton"] = "Utility: summon demon (your pick)"
+_G["BINDING_NAME_CLICK WarlockHudToolBuffs:LeftButton"] = "Utility: buff (your pick)"
+_G["BINDING_NAME_CLICK WarlockHudToolStones:LeftButton"] = "Utility: stone (your pick)"
+_G["BINDING_NAME_CLICK WarlockHudToolSacrifice:LeftButton"] = "Utility: Demonic Sacrifice"
+_G["BINDING_NAME_CLICK WarlockHudToolSummon:LeftButton"] = "Utility: Ritual of Summoning"
 
 function WarlockHudToggleSettings(key)
     return Window.Toggle(key)

@@ -1,11 +1,13 @@
 -- Utility bar: clickable warlock tools, either as an always-visible row or
 -- (utilityBarStyle "orb", the default) as a ring that fans out around the
--- shard orb (Utility/Warlock_Hud_Launcher.lua). Shards trims one extra
--- shard; Demon, Buffs and Stones each cast their main action on click and
--- open a drawer of choices on hover out of combat, or on right-click at any
--- time (secure snippets show the drawer, so it works in combat). The last
--- drawer pick becomes the button's main action. Actions come from the
--- combined-bar code in Warlock_Hud.lua through WarlockHudAPI.
+-- shard orb (Utility/Warlock_Hud_Launcher.lua). Buttons are round; a gold
+-- dot marks one with a drawer. Shards trims one extra shard; Demon, Buffs
+-- and Stones each cast their main action on click and open a drawer of
+-- choices on right-click (secure snippets show the drawer, so it works in
+-- combat). The drawer slides out away from the orb with the current pick
+-- ringed; the pick becomes the button's main action. Pinned buttons sit in
+-- a row under the orb and stay out while the ring is closed. Actions come
+-- from the combined-bar code in Warlock_Hud.lua through WarlockHudAPI.
 local api = WarlockHudAPI
 WarlockHudUtilityBar = {}
 local bar = WarlockHudUtilityBar
@@ -23,8 +25,16 @@ local BUFF_SPELLS = {
     { "Detect Greater Invisibility", "Detect Invisibility", "Detect Lesser Invisibility" },
 }
 
-local anchor, mover, header
+local anchor, mover, header, pinned
 local buttons = {}
+local MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+local GOLD = { 1, 0.82, 0.2 }
+local RIM = { 0.17, 0.13, 0.2 }
+-- Buttons that can be pinned under the orb, and their key bindings.
+bar.PinnableKeys = { "demon", "buffs", "stones", "sacrifice", "summon" }
+local BUTTON_NAMES = { demon = "WarlockHudToolDemon", buffs = "WarlockHudToolBuffs",
+    stones = "WarlockHudToolStones", sacrifice = "WarlockHudToolSacrifice",
+    summon = "WarlockHudToolSummon" }
 local pendingRefresh = false
 local currentMode
 local DRAWER_KEYS = { "demon", "buffs", "stones" }
@@ -59,6 +69,22 @@ local function Texture(action, fallback)
     return fallback
 end
 
+-- Item cooldowns (Soulstone, Healthstone) are readable, so the round
+-- button shows them too; spells use the duration object below.
+local function ItemCooldown(button, itemID)
+    local getter = C_Container and C_Container.GetItemCooldown or GetItemCooldown
+    if not getter then return false end
+    local ok, start, duration = pcall(getter, itemID)
+    if not ok or (issecretvalue and (issecretvalue(start) or issecretvalue(duration)))
+        or type(start) ~= "number" or type(duration) ~= "number" then return false end
+    if duration > 1.5 and start > 0 then
+        button.cooldown:SetCooldown(start, duration)
+    else
+        button.cooldown:Clear()
+    end
+    return true
+end
+
 -- Secure attributes; call out of combat only.
 local function Apply(button, action)
     button:SetAttribute("type", action and action.type or nil)
@@ -75,6 +101,7 @@ end
 function bar.UpdateCooldown(button)
     local action = button.action
     if not button.cooldown then return end
+    if action and action.itemID and not action.spell and ItemCooldown(button, action.itemID) then return end
     if not (action and action.spell and C_Spell and C_Spell.GetSpellCooldownDuration) then
         button.cooldown:Clear()
         return
@@ -96,8 +123,8 @@ local function BarInUpperHalf()
     return y ~= nil and y > UIParent:GetHeight() / 2
 end
 
--- In the ring each button's drawer opens away from the orb: up, down, left
--- or right, whichever side the button sits on.
+-- In the ring each drawer slides out sideways, away from the orb; under
+-- the orb (pinned row) it opens below, or above near the screen bottom.
 local function Outward(owner)
     if owner.outward then return owner.outward end
     return BarInUpperHalf() and "DOWN" or "UP"
@@ -136,21 +163,33 @@ local function ShowTooltip(button, title, besideFrame)
     GameTooltip:Show()
 end
 
-local function MakeIconButton(parent, secure, fallbackTexture)
-    local button = CreateFrame("Button", nil, parent,
+local function Round(texture, owner)
+    local mask = owner:CreateMaskTexture()
+    mask:SetTexture(MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    mask:SetAllPoints(texture)
+    texture:AddMaskTexture(mask)
+end
+
+-- A round button: dark rim, round icon, round cooldown swipe with the
+-- game's countdown numbers, and a soft highlight.
+local function MakeIconButton(parent, secure, fallbackTexture, name)
+    local button = CreateFrame("Button", name, parent,
         secure and "SecureActionButtonTemplate" or nil)
     button:SetSize(Size(), Size())
     -- Secure buttons filter down/up themselves; a plain button would fire twice.
     if secure then button:RegisterForClicks("AnyUp", "AnyDown")
     else button:RegisterForClicks("LeftButtonUp") end
-    local background = button:CreateTexture(nil, "BACKGROUND")
-    background:SetPoint("TOPLEFT", button, "TOPLEFT", -1, 1)
-    background:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 1, -1)
-    background:SetColorTexture(0, 0, 0, 1)
+    local rim = button:CreateTexture(nil, "BACKGROUND")
+    rim:SetPoint("TOPLEFT", button, "TOPLEFT", -2, 2)
+    rim:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 2, -2)
+    rim:SetTexture(MASK)
+    rim:SetVertexColor(RIM[1], RIM[2], RIM[3], 1)
+    button.rim = rim
     local icon = button:CreateTexture(nil, "ARTWORK")
     icon:SetAllPoints(button)
-    icon:SetTexCoord(CROP, 1 - CROP, CROP, 1 - CROP)
+    icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     icon:SetTexture(fallbackTexture)
+    Round(icon, button)
     button.icon = icon
     button.fallbackTexture = fallbackTexture
     -- Spell cooldown swipe, drawn natively from the game's duration object.
@@ -158,10 +197,14 @@ local function MakeIconButton(parent, secure, fallbackTexture)
     cooldown:SetAllPoints(button)
     cooldown:SetDrawBling(false)
     cooldown:SetDrawEdge(false)
+    if cooldown.SetSwipeTexture then cooldown:SetSwipeTexture(MASK) end
+    if cooldown.SetUseCircularEdge then cooldown:SetUseCircularEdge(true) end
+    if cooldown.SetHideCountdownNumbers then cooldown:SetHideCountdownNumbers(false) end
     button.cooldown = cooldown
     local highlight = button:CreateTexture(nil, "HIGHLIGHT")
     highlight:SetAllPoints(button)
-    highlight:SetColorTexture(1, 1, 1, 0.15)
+    highlight:SetTexture(MASK)
+    highlight:SetVertexColor(1, 1, 1, 0.2)
     return button
 end
 
@@ -179,14 +222,20 @@ local function PlacePopup(popup, owner)
     else popup:SetPoint("BOTTOM", owner, "TOP", 0, 1) end
 end
 
-local function MakePopup(owner, entries, onPick)
+local DRAWER_GAP, DRAWER_PAD = 4, 5
+local function MakePopup(owner, entries, onPick, currentPick)
     -- Protected, so the right-click snippet can show it in combat.
     local popup = CreateFrame("Frame", nil, owner, "SecureHandlerBaseTemplate")
     popup:SetPoint("BOTTOM", owner, "TOP", 0, 1)
     popup:SetFrameStrata("DIALOG")
-    local background = popup:CreateTexture(nil, "BACKGROUND")
-    background:SetAllPoints(popup)
-    background:SetColorTexture(0, 0, 0, 0.75)
+    -- A dark strip with a thin gold edge.
+    local edge = popup:CreateTexture(nil, "BACKGROUND")
+    edge:SetAllPoints(popup)
+    edge:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.55)
+    local background = popup:CreateTexture(nil, "BACKGROUND", nil, 1)
+    background:SetPoint("TOPLEFT", popup, "TOPLEFT", 1, -1)
+    background:SetPoint("BOTTOMRIGHT", popup, "BOTTOMRIGHT", -1, 1)
+    background:SetColorTexture(0.05, 0.04, 0.06, 0.94)
     popup.choices = {}
     function popup.Refresh()
         local list = entries()
@@ -215,6 +264,8 @@ local function MakePopup(owner, entries, onPick)
             ]])
             popup.choices[index] = choice
         end
+        local size = Size() - 2
+        local picked = currentPick and currentPick()
         for index, choice in ipairs(popup.choices) do
             local entry = list[index]
             if entry then
@@ -223,31 +274,25 @@ local function MakePopup(owner, entries, onPick)
                 choice.keepOpen = entry.keepOpen
                 choice:SetAttribute("whudkeepopen", entry.keepOpen and true or nil)
                 Apply(choice, entry.action)
+                -- Your current pick wears a gold rim.
+                local isPick = picked ~= nil and entry.pick == picked
+                local c = isPick and GOLD or RIM
+                choice.rim:SetVertexColor(c[1], c[2], c[3], 1)
                 choice:ClearAllPoints()
-                choice:SetSize(Size(), Size())
-                choice:SetPoint("LEFT", popup, "LEFT", 2 + (index - 1) * (Size() + SPACING), 0)
+                choice:SetSize(size, size)
+                choice:SetPoint("LEFT", popup, "LEFT", DRAWER_PAD + (index - 1) * (size + DRAWER_GAP), 0)
                 choice:Show()
             else
                 choice:Hide()
             end
         end
-        popup:SetSize(math.max(1, #list) * (Size() + SPACING) + 2, Size() + 4)
+        popup:SetSize(math.max(1, #list) * (size + DRAWER_GAP) - DRAWER_GAP + 2 * DRAWER_PAD,
+            size + 2 * DRAWER_PAD)
         popup.count = #list
         PlacePopup(popup, owner)
     end
-    -- Stay open while the cursor crosses to the popup; close shortly after
-    -- the mouse leaves both.
-    local awayFor = 0
-    popup:SetScript("OnShow", function() awayFor = 0 end)
-    popup:SetScript("OnUpdate", function(self, elapsed)
-        if InCombatLockdown() then return end
-        if owner:IsMouseOver(8, -4, -4, 4) or self:IsMouseOver(8, -8, -8, 8) then
-            awayFor = 0
-            return
-        end
-        awayFor = awayFor + elapsed
-        if awayFor > 0.4 then self:Hide() end
-    end)
+    -- Opens only on right-click and stays until a pick, another right-click,
+    -- or the ring closing.
     popup:Hide()
     popups[#popups + 1] = popup
     header:SetFrameRef("popup" .. #popups, popup)
@@ -267,31 +312,21 @@ local function MakePopup(owner, entries, onPick)
         end
         return false
     ]])
-    -- Blizzard's flyout arrow on the top edge says "this button has a menu
-    -- above it". It dims in combat, when the menu cannot open.
-    local arrow = owner:CreateTexture(nil, "OVERLAY", nil, 7)
-    arrow:SetTexture("Interface\\Buttons\\ActionBarFlyoutButton")
-    arrow:SetTexCoord(0.625, 0.984375, 0.7421875, 0.828125)
-    -- Larger, brighter and on a dark tab just above the button, so it reads
-    -- against any icon.
-    arrow:SetSize(20, 9)
-    arrow:SetVertexColor(1, 0.92, 0.35, 1)
-    arrow:SetPoint("BOTTOM", owner, "TOP", 0, 1)
-    local back = owner:CreateTexture(nil, "OVERLAY", nil, 6)
-    back:SetColorTexture(0, 0, 0, 0.85)
-    back:SetSize(24, 11)
-    back:SetPoint("CENTER", arrow, "CENTER")
-    owner.flyoutArrow = arrow
-    owner.flyoutBack = back
-    owner:HookScript("OnEnter", function()
-        if InCombatLockdown() then return end
-        -- Only one popup at a time: entering a button closes the others now.
-        for _, other in ipairs(popups) do
-            if other ~= popup then other:Hide() end
-        end
-        popup.Refresh()
-        if popup.count and popup.count > 0 then popup:Show() end
-    end)
+    -- A small gold dot on the rim says "right-click for more".
+    local dotHolder = CreateFrame("Frame", nil, owner)
+    dotHolder:SetAllPoints(owner)
+    dotHolder:SetFrameLevel(owner:GetFrameLevel() + 4)
+    local dotEdge = dotHolder:CreateTexture(nil, "OVERLAY", nil, 6)
+    dotEdge:SetSize(9, 9)
+    dotEdge:SetPoint("CENTER", owner, "TOPRIGHT", -3, -3)
+    dotEdge:SetTexture(MASK)
+    dotEdge:SetVertexColor(0, 0, 0, 1)
+    local dot = dotHolder:CreateTexture(nil, "OVERLAY", nil, 7)
+    dot:SetSize(6, 6)
+    dot:SetPoint("CENTER", dotEdge, "CENTER")
+    dot:SetTexture(MASK)
+    dot:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 1)
+    owner.drawerDot = dotHolder
     owner.popup = popup
     return popup
 end
@@ -362,45 +397,6 @@ local function UpdateShardCount()
         state == "LOW" and 0.3 or state == "HIGH" and 0.1 or 1)
 end
 
--- The arrow points the way the drawer opens. It stays bright in combat:
--- right-click still opens the drawer.
-local function UpdateArrows()
-    if InCombatLockdown() then return end
-    for _, key in ipairs(DRAWER_KEYS) do
-        local owner = buttons[key]
-        local arrow = owner and owner.flyoutArrow
-        if arrow then
-            arrow:ClearAllPoints()
-            owner.flyoutBack:ClearAllPoints()
-            local side = Outward(owner)
-            -- Flyout art points up; flipping the coords points it down. Side
-            -- drawers use a rotated arrow.
-            if side == "DOWN" then
-                arrow:SetRotation(0)
-                arrow:SetSize(20, 9)
-                arrow:SetPoint("TOP", owner, "BOTTOM", 0, -1)
-                arrow:SetTexCoord(0.625, 0.984375, 0.828125, 0.7421875)
-                owner.flyoutBack:SetSize(24, 11)
-            elseif side == "LEFT" or side == "RIGHT" then
-                arrow:SetTexCoord(0.625, 0.984375, 0.7421875, 0.828125)
-                arrow:SetSize(20, 9)
-                arrow:SetRotation(side == "LEFT" and math.pi / 2 or -math.pi / 2)
-                if side == "LEFT" then arrow:SetPoint("RIGHT", owner, "LEFT", 5, 0)
-                else arrow:SetPoint("LEFT", owner, "RIGHT", -5, 0) end
-                owner.flyoutBack:SetSize(11, 24)
-            else
-                arrow:SetRotation(0)
-                arrow:SetSize(20, 9)
-                arrow:SetPoint("BOTTOM", owner, "TOP", 0, 1)
-                arrow:SetTexCoord(0.625, 0.984375, 0.7421875, 0.828125)
-                owner.flyoutBack:SetSize(24, 11)
-            end
-            if side == "LEFT" then owner.flyoutBack:SetPoint("RIGHT", owner, "LEFT", 0, 0)
-            elseif side == "RIGHT" then owner.flyoutBack:SetPoint("LEFT", owner, "RIGHT", 0, 0)
-            else owner.flyoutBack:SetPoint("CENTER", arrow, "CENTER") end
-        end
-    end
-end
 
 -- Ritual of Summoning pulses, with a count, while someone waits for a summon.
 function bar.UpdateSummonGlow()
@@ -424,6 +420,7 @@ end
 function bar.Anchor() return anchor end
 function bar.Header() return header end
 function bar.Popups() return popups end
+function bar.Pinned() return pinned end
 
 function bar.Refresh()
     if not anchor then return end
@@ -445,6 +442,7 @@ function bar.Refresh()
         anchor:SetShown(mode == "row")
         for _, popup in ipairs(popups) do popup:Hide() end
         currentMode = mode
+        if mode ~= "orb" then pinned:Hide() end
         if WarlockHudLauncher and WarlockHudLauncher.RingChanged then WarlockHudLauncher.RingChanged() end
     end
     if not shown then return end
@@ -460,7 +458,8 @@ function bar.Refresh()
     Apply(buttons.summon, summon)
     -- Saved order; a tile's checkmark on the Utility Bar page hides it. In
     -- the ring the orb itself is the shard counter and the windows menu.
-    local list = {}
+    local list, pins = {}, {}
+    local pinnedKeys = type(p.utilityPinned) == "table" and p.utilityPinned or {}
     for _, orderKey in ipairs(p.utilityBarOrder or { "ubshards", "ubdemon", "ubbuffs", "ubstones", "ubsacrifice", "ubsummon", "ubwindows" }) do
         local key = orderKey:sub(3)
         local button = buttons[key]
@@ -471,17 +470,24 @@ function bar.Refresh()
                 and (orderKey ~= "ubsummon" or SpellAction({ "Ritual of Summoning" }) ~= nil)
                 and not (orbMode and (key == "shards" or key == "windows"))
             button:SetShown(on)
-            if on then list[#list + 1] = button end
+            local isPinned = orbMode and pinnedKeys[key] == true
+            -- Pinned buttons live in the row under the orb, which stays out
+            -- when the ring closes; the rest belong to the ring.
+            local parent = isPinned and pinned or anchor
+            if button:GetParent() ~= parent then button:SetParent(parent) end
+            if on then
+                if isPinned then pins[#pins + 1] = button else list[#list + 1] = button end
+            end
         end
     end
     local size = Size()
     anchor:ClearAllPoints()
     if orbMode then
-        -- Buttons on a circle around the orb, starting at the top and going
-        -- clockwise. The circle grows so the buttons never overlap.
+        -- A compact circle around the orb, starting at the top and going
+        -- clockwise; it widens only when the buttons would touch.
         local orbSize = orb:GetWidth()
-        local radius = math.max(orbSize / 2 + size / 2 + 6,
-            #list * (size + 6) / (2 * math.pi))
+        local radius = math.max(orbSize / 2 + size / 2 + 4,
+            #list * (size + 5) / (2 * math.pi))
         local span = 2 * radius + size + 4
         anchor:SetSize(span, span)
         anchor:SetPoint("CENTER", orb, "CENTER", 0, 0)
@@ -491,21 +497,42 @@ function bar.Refresh()
             button:SetSize(size, size)
             button:ClearAllPoints()
             button:SetPoint("CENTER", anchor, "CENTER", dx, dy)
-            if math.abs(dy) >= math.abs(dx) * 0.9 then
-                button.outward = dy >= 0 and "UP" or "DOWN"
-            else
-                button.outward = dx >= 0 and "RIGHT" or "LEFT"
-            end
+            button.outward = dx >= -0.5 and "RIGHT" or "LEFT"
         end
+        -- Pinned row: under the orb (above it near the screen bottom), with
+        -- a thin divider line.
+        local _, orbY = orb:GetCenter()
+        local below = not orbY or orbY > UIParent:GetHeight() * 0.3
+        local rowW = math.max(1, #pins * (size + 6) - 6)
+        pinned:ClearAllPoints()
+        pinned:SetSize(math.max(rowW, size * 3), size + 10)
+        if below then pinned:SetPoint("TOP", orb, "BOTTOM", 0, -(radius - orbSize / 2 + size / 2 + 2))
+        else pinned:SetPoint("BOTTOM", orb, "TOP", 0, radius - orbSize / 2 + size / 2 + 2) end
+        pinned.line:ClearAllPoints()
+        pinned.line:SetPoint(below and "TOP" or "BOTTOM", pinned, below and "TOP" or "BOTTOM", 0, 0)
+        pinned.line:SetSize(math.max(rowW + 30, size * 3), 2)
+        for index, button in ipairs(pins) do
+            button:SetSize(size, size)
+            button:ClearAllPoints()
+            button:SetPoint(below and "TOPLEFT" or "BOTTOMLEFT", pinned, below and "TOP" or "BOTTOM",
+                -rowW / 2 + (index - 1) * (size + 6), below and -8 or 8)
+            button.outward = below and "DOWN" or "UP"
+        end
+        pinned:SetShown(#pins > 0)
+        pinned.count = #pins
+        -- Fix-it pop-outs move past the pinned row.
+        if WarlockHudFixitsChanged then WarlockHudFixitsChanged() end
     else
+        pinned:Hide()
+        pinned.count = 0
         PlaceAnchor()
         for index, button in ipairs(list) do
             button.outward = nil
             button:SetSize(size, size)
             button:ClearAllPoints()
-            button:SetPoint("LEFT", anchor, "LEFT", (index - 1) * (size + SPACING), 0)
+            button:SetPoint("LEFT", anchor, "LEFT", (index - 1) * (size + SPACING + 2), 0)
         end
-        anchor:SetSize(math.max(1, #list * (size + SPACING) - SPACING), size)
+        anchor:SetSize(math.max(1, #list * (size + SPACING + 2) - SPACING - 2), size)
     end
     -- Drawers are filled and placed now, so right-click can open them in
     -- combat without moving anything.
@@ -517,7 +544,6 @@ function bar.Refresh()
             owner:SetAttribute("whudhasdrawer", (popup.count or 0) > 0 or nil)
         end
     end
-    UpdateArrows()
 end
 
 function SavePosition()
@@ -545,6 +571,12 @@ local function Build()
     anchor = CreateFrame("Frame", "WarlockHudUtilityBarFrame", UIParent, "SecureHandlerBaseTemplate")
     header = CreateFrame("Frame", nil, UIParent, "SecureHandlerBaseTemplate")
     header:SetFrameRef("ring", anchor)
+    pinned = CreateFrame("Frame", "WarlockHudUtilityPinnedFrame", UIParent, "SecureHandlerBaseTemplate")
+    pinned:SetFrameStrata("MEDIUM")
+    pinned:Hide()
+    pinned.line = pinned:CreateTexture(nil, "BACKGROUND")
+    pinned.line:SetColorTexture(0.58, 0.51, 0.79, 0.7)
+    pinned.count = 0
     anchor:SetSize(4 * Size() + 3 * SPACING, Size())
     anchor:SetMovable(true)
     anchor:SetClampedToScreen(true)
@@ -564,7 +596,8 @@ local function Build()
         buffs = "Warlock buffs", stones = "Stones", sacrifice = "Demonic Sacrifice",
         summon = "Ritual of Summoning", windows = "Windows" }
     for index, key in ipairs(order) do
-        local button = MakeIconButton(anchor, key ~= "shards" and key ~= "windows", fallbacks[key])
+        local button = MakeIconButton(anchor, key ~= "shards" and key ~= "windows", fallbacks[key],
+            BUTTON_NAMES[key])
         button:SetPoint("LEFT", anchor, "LEFT", (index - 1) * (Size() + SPACING), 0)
         button:SetScript("OnEnter", function(self) ShowTooltip(self, titles[key]) end)
         button:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -605,21 +638,26 @@ local function Build()
         GameTooltip:Show()
     end)
 
-    shards:HookScript("OnEnter", function()
-        if InCombatLockdown() then return end
-        for _, popup in ipairs(popups) do popup:Hide() end
-    end)
     MakePopup(buttons.demon, DemonEntries, function(choice)
         local p = Profile()
         if p and choice.pick then p.missingBarDemon = choice.pick end
+    end, function()
+        local p = Profile()
+        return p and p.missingBarDemon
     end)
     MakePopup(buttons.buffs, BuffEntries, function(choice)
         local p = Profile()
         if p and choice.pick then p.utilityBarBuff = choice.pick end
+    end, function()
+        local p = Profile()
+        return p and p.utilityBarBuff or 1
     end)
     MakePopup(buttons.stones, StoneEntries, function(choice)
         local p = Profile()
         if p and choice.pick then p.utilityBarStone = choice.pick end
+    end, function()
+        local p = Profile()
+        return p and p.utilityBarStone or "healthstone"
     end)
 
     -- Windows: left-click opens the summon queue, right-click shows or hides
@@ -665,10 +703,10 @@ local function Build()
     end)
     -- Waiting-for-summon pulse and count (textures only, safe in combat).
     summon.waitGlow = summon:CreateTexture(nil, "OVERLAY", nil, 5)
-    summon.waitGlow:SetPoint("TOPLEFT", summon, "TOPLEFT", -3, 3)
-    summon.waitGlow:SetPoint("BOTTOMRIGHT", summon, "BOTTOMRIGHT", 3, -3)
-    summon.waitGlow:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
-    summon.waitGlow:SetTexCoord(0.2, 0.8, 0.2, 0.8)
+    summon.waitGlow:SetPoint("TOPLEFT", summon, "TOPLEFT", -6, 6)
+    summon.waitGlow:SetPoint("BOTTOMRIGHT", summon, "BOTTOMRIGHT", 6, -6)
+    summon.waitGlow:SetTexture(MASK)
+    summon.waitGlow:SetDrawLayer("BACKGROUND", -1)
     summon.waitGlow:SetBlendMode("ADD")
     summon.waitGlow:SetVertexColor(0.4, 1, 0.5, 1)
     summon.waitGlow:Hide()
@@ -720,7 +758,7 @@ bar.Build = Build
 local events = CreateFrame("Frame")
 for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED",
     "BAG_UPDATE_DELAYED", "SPELLS_CHANGED", "UNIT_PET", "GROUP_ROSTER_UPDATE",
-    "SPELL_UPDATE_COOLDOWN", "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_TALENT_UPDATE" }) do
+    "SPELL_UPDATE_COOLDOWN", "BAG_UPDATE_COOLDOWN", "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_TALENT_UPDATE" }) do
     events:RegisterEvent(event)
 end
 events:SetScript("OnEvent", function(_, event)
@@ -729,7 +767,7 @@ events:SetScript("OnEvent", function(_, event)
         return
     end
     if event == "PLAYER_REGEN_DISABLED" then return end
-    if event == "SPELL_UPDATE_COOLDOWN" then
+    if event == "SPELL_UPDATE_COOLDOWN" or event == "BAG_UPDATE_COOLDOWN" then
         -- Cooldown swipes are display only and safe to update in combat.
         for _, key in ipairs({ "demon", "buffs", "stones", "sacrifice", "summon" }) do
             local button = buttons[key]

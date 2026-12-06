@@ -1243,7 +1243,7 @@ SettingsWindow.AddPage("bars", "HUD Block", "HUD", WarlockHudOptionsBlock.Build(
 local utilityPanel = Panel("Warlock HUD - Utility Bar")
 do
     local b = WarlockHudUI.Builder(utilityPanel, -50)
-    b:Note("Clickable warlock tools. Right-click Demon, Buffs or Stones (also in combat), or hover them out of combat, for more choices; your pick becomes the click.")
+    b:Note("Clickable warlock tools. A gold dot marks a button with more choices: right-click it (also in combat) to slide out its drawer; your pick becomes the click. Key bindings for the ring and each tool are in Game Menu > Options > Keybindings > Warlock HUD.")
     local function RefreshBar()
         if WarlockHudLauncher and WarlockHudLauncher.Refresh then WarlockHudLauncher.Refresh() end
         if WarlockHudUtilityBar then WarlockHudUtilityBar.Refresh() end
@@ -1266,7 +1266,31 @@ do
         { type = "toggle", text = "Close the ring after a cast", key = "orbCloseAfterCast", default = true,
             rebuild = false, onChange = function() MarkChanged(false); RefreshBar() end,
             disabled = function() return Profile().utilityBarStyle == "row" end,
-            tooltip = "Ring style: casting from the ring or a drawer closes the ring, in combat too. Out of combat the ring also closes a moment after the pointer leaves it." })
+            tooltip = "Ring style: casting from the ring or a drawer closes the ring, in combat too. Off: the ring stays open until you click the orb, press its key or press Esc (out of combat)." })
+    b:Row({ type = "slider", text = "Auto-close the ring after (s)", key = "orbAutoClose", default = 0,
+            min = 0, max = 30, step = 1, rebuild = false,
+            disabled = function() return Profile().utilityBarStyle == "row" end,
+            tooltip = "0 (default): off, the ring stays open. Otherwise, out of combat, the ring closes this many seconds after the pointer leaves the orb, the ring and its drawers." },
+        { type = "spacer" })
+    b:Section("Pinned under the orb", "Ring style: pinned buttons sit in a row under the orb and stay out while the ring is closed.")
+    local function Pin(key, text)
+        return { type = "toggle", text = text, rebuild = false,
+            disabled = function() return Profile().utilityBarStyle == "row" end,
+            get = function()
+                local pins = Profile().utilityPinned
+                return type(pins) == "table" and pins[key] == true
+            end,
+            set = function(value)
+                local p = Profile()
+                if type(p.utilityPinned) ~= "table" then p.utilityPinned = {} end
+                p.utilityPinned[key] = value and true or nil
+                MarkChanged(false)
+                RefreshBar()
+            end }
+    end
+    b:Row(Pin("demon", "Demon"), Pin("buffs", "Buffs"))
+    b:Row(Pin("stones", "Stones"), Pin("sacrifice", "Demonic Sacrifice"))
+    b:Row(Pin("summon", "Ritual of Summoning"), { type = "spacer" })
     b:Section("Buttons", "Drag the gold grips to reorder. The checkmark shows or hides a button.")
     b:Custom(185)
     local resetOrder = function()

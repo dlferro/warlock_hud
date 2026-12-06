@@ -2,7 +2,9 @@
 -- screen. It shows your shard count (red when low, amber when too many) and
 -- a trim badge when you carry more than you keep.
 --   Left-click: fans the Utility Bar out in a ring around the orb (a secure
---     snippet, so it opens and closes in combat too). With the Utility Bar
+--     snippet, so it opens and closes in combat too). The ring stays open
+--     until you click the orb again, press its key binding, press Esc (out
+--     of combat), or the optional close timer runs out. With the Utility Bar
 --     set to "row" or turned off, left-click opens the windows menu.
 --   Right-click: menu of Warlock HUD windows.
 --   Drag: move (out of combat, unless locked in General settings).
@@ -308,7 +310,12 @@ local function UpdateFixits()
     local total = #shown * size + math.max(0, #shown - 1) * gap
     fixits:ClearAllPoints()
     fixits:SetSize(math.max(1, total), size)
-    if below then fixits:SetPoint("TOP", orb, "BOTTOM", 0, -8)
+    -- With a pinned row out, the pop-outs sit past it.
+    local pinned = WarlockHudUtilityBar and WarlockHudUtilityBar.Pinned and WarlockHudUtilityBar.Pinned()
+    if pinned and pinned:IsShown() and (pinned.count or 0) > 0 then
+        if below then fixits:SetPoint("TOP", pinned, "BOTTOM", 0, -4)
+        else fixits:SetPoint("BOTTOM", pinned, "TOP", 0, 4) end
+    elseif below then fixits:SetPoint("TOP", orb, "BOTTOM", 0, -8)
     else fixits:SetPoint("BOTTOM", orb, "TOP", 0, 8) end
     for index, entry in ipairs(shown) do
         local button = fixitButtons[entry.key] or MakeFixit(entry.key)
@@ -505,8 +512,9 @@ local function Create()
     end)
     orb:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-    -- Out of combat the ring closes a moment after the pointer leaves it
-    -- and the orb (in combat a cast or a click on the orb closes it).
+    -- Optional close timer (Utility Bar page, 0 = off): out of combat the
+    -- ring closes that many seconds after the pointer leaves the orb, the
+    -- ring and its drawers.
     local away, check = 0, 0
     orb:SetScript("OnUpdate", function(self, elapsed)
         check = check + elapsed
@@ -518,7 +526,10 @@ local function Create()
             launcher.Refresh()
         end
         local ring = WarlockHudUtilityBar and WarlockHudUtilityBar.Anchor and WarlockHudUtilityBar.Anchor()
-        if not ring or not ring:IsShown() or InCombatLockdown() or not self:GetAttribute("ringon") then
+        local p = Profile()
+        local limit = p and tonumber(p.orbAutoClose) or 0
+        if limit <= 0 or not ring or not ring:IsShown() or InCombatLockdown()
+            or not self:GetAttribute("ringon") then
             away = 0
             return
         end
@@ -528,9 +539,14 @@ local function Create()
                 if child:IsShown() and child:IsMouseOver(4, -4, -4, 4) then over = true; break end
             end
         end
+        if not over then
+            for _, popup in ipairs(WarlockHudUtilityBar.Popups and WarlockHudUtilityBar.Popups() or {}) do
+                if popup:IsShown() and popup:IsMouseOver(4, -4, -4, 4) then over = true; break end
+            end
+        end
         if over then away = 0; return end
         away = away + step
-        if away > 1.5 then
+        if away > limit then
             away = 0
             launcher.CloseRing()
         end
@@ -550,6 +566,48 @@ function launcher.CloseRing()
     UpdateFixits()
 end
 
+-- Esc closes the open ring out of combat: a plain frame in UISpecialFrames
+-- stands in for the protected ring, shown while the ring is open. It is
+-- hidden in combat so Esc still reaches the game menu there.
+local escProxy, escHooked
+local function SyncEsc()
+    if not escProxy then return end
+    local ring = WarlockHudUtilityBar and WarlockHudUtilityBar.Anchor and WarlockHudUtilityBar.Anchor()
+    local want = ring and ring:IsShown() and RingOn() and not InCombatLockdown() or false
+    if want ~= escProxy:IsShown() then
+        escProxy.syncing = true
+        escProxy:SetShown(want)
+        escProxy.syncing = nil
+    end
+end
+
+local function HookEsc(ring)
+    if escHooked or not ring then return end
+    escHooked = true
+    escProxy = CreateFrame("Frame", "WarlockHudRingEscProxy", UIParent)
+    escProxy:Hide()
+    tinsert(UISpecialFrames, "WarlockHudRingEscProxy")
+    escProxy:SetScript("OnHide", function(self)
+        if self.syncing or InCombatLockdown() then return end
+        launcher.CloseRing()
+    end)
+    ring:HookScript("OnShow", SyncEsc)
+    ring:HookScript("OnHide", SyncEsc)
+    local events = CreateFrame("Frame")
+    events:RegisterEvent("PLAYER_REGEN_DISABLED")
+    events:RegisterEvent("PLAYER_REGEN_ENABLED")
+    events:SetScript("OnEvent", function(_, event)
+        if event == "PLAYER_REGEN_DISABLED" then
+            escProxy.syncing = true
+            escProxy:Hide()
+            escProxy.syncing = nil
+        else
+            SyncEsc()
+        end
+    end)
+    SyncEsc()
+end
+
 -- The Utility Bar calls this when it enters or leaves ring mode.
 function launcher.RingChanged()
     if not orb or InCombatLockdown() then
@@ -559,7 +617,10 @@ function launcher.RingChanged()
     local bar = WarlockHudUtilityBar
     local ring = bar and bar.Anchor and bar.Anchor()
     local header = bar and bar.Header and bar.Header()
-    if ring then orb:SetFrameRef("ring", ring) end
+    if ring then
+        orb:SetFrameRef("ring", ring)
+        HookEsc(ring)
+    end
     if header then
         header:SetFrameRef("fixits", fixits)
         for index, popup in ipairs(bar.Popups and bar.Popups() or {}) do

@@ -369,10 +369,35 @@ Window.SetPreview("shards", { height = 90,
     update = function(frame)
         local p = Profile()
         if not p then return end
-        local size = p.shardSize or 32
+        -- With the shard orb on, the preview is the round orb.
+        local orbMode = p.launcherEnabled ~= false and p.utilityBarStyle ~= "row"
+        local size = orbMode and (p.orbSize or 42) or (p.shardSize or 32)
         FitCanvas(frame.canvas, frame, size, size, 90)
         PlaceIcon(frame.icon, size, size, DemoTexture("soulshards") or 134075)
         frame.icon.art:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        if orbMode and not frame.icon.orbMask then
+            local mask = frame.icon:CreateMaskTexture()
+            mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+            mask:SetAllPoints(frame.icon.art)
+            frame.icon.orbMask = mask
+            frame.icon.orbRim = frame.icon:CreateTexture(nil, "BORDER")
+            frame.icon.orbRim:SetPoint("TOPLEFT", frame.icon, "TOPLEFT", -3, 3)
+            frame.icon.orbRim:SetPoint("BOTTOMRIGHT", frame.icon, "BOTTOMRIGHT", 3, -3)
+            frame.icon.orbRim:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
+            frame.icon.orbRim:SetVertexColor(0.58, 0.51, 0.79, 1)
+        end
+        if frame.icon.orbMask then
+            if orbMode and not frame.icon.masked then
+                frame.icon.art:AddMaskTexture(frame.icon.orbMask)
+                frame.icon.masked = true
+            elseif not orbMode and frame.icon.masked then
+                frame.icon.art:RemoveMaskTexture(frame.icon.orbMask)
+                frame.icon.masked = nil
+            end
+            frame.icon.orbRim:SetShown(orbMode)
+        end
+        local edges = { frame.icon:GetRegions() }
+        if edges[1] and edges[1].SetAlpha then edges[1]:SetAlpha(orbMode and 0 or 1) end
         frame.icon:ClearAllPoints()
         frame.icon:SetPoint("TOPLEFT", frame.canvas, "TOPLEFT", 0, 0)
         local shards = WarlockHudShards

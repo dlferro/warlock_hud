@@ -191,6 +191,11 @@ function WarlockHudOptionsShowWhen(page, predicate)
 end
 WarlockHudOptionsModes = {
     Combined = function() return Profile().combinedMissingBar ~= false end,
+    -- The orb's fix-it pop-outs show what's missing; the combined bar stays empty.
+    OrbFixits = function()
+        local p = Profile()
+        return p.combinedMissingBar ~= false and p.launcherEnabled ~= false and p.orbFixits ~= false
+    end,
     UtilityShards = function()
         if Profile().utilityBarStyle ~= "row" and Profile().launcherEnabled ~= false then return true end
         return Profile().utilityBarEnabled ~= false and Profile().enabled.ubshards ~= false
@@ -1266,7 +1271,7 @@ do
         { type = "toggle", text = "Close the ring after a cast", key = "orbCloseAfterCast", default = true,
             rebuild = false, onChange = function() MarkChanged(false); RefreshBar() end,
             disabled = function() return Profile().utilityBarStyle == "row" end,
-            tooltip = "Ring style: casting from the ring or a drawer closes the ring, in combat too. Off: the ring stays open until you click the orb, press its key or press Esc (out of combat)." })
+            tooltip = "Ring style: casting from the ring or one of its lists closes the ring, in combat too. Off: the ring stays open until you click the orb, press its key or press Esc (out of combat)." })
     b:Row({ type = "slider", text = "Auto-close the ring after (s)", key = "orbAutoClose", default = 0,
             min = 0, max = 30, step = 1, rebuild = false,
             disabled = function() return Profile().utilityBarStyle == "row" end,

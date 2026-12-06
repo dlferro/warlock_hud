@@ -22,7 +22,7 @@ function WarlockHudOptionsShards.Build(context)
     b:Section("Shard icon", "Hidden until Drain Soul is learned by default. Enable it early to arrange it in Edit Mode.")
     local onUtilityBar = function() return WarlockHudOptionsModes.UtilityShards() end
     b:Row({ type = "toggle", text = "Standalone Soul Shards icon",
-            tooltip = "Appears automatically after Drain Soul is learned unless disabled. Off while the Utility Bar's Shards button is shown, which replaces it.",
+            tooltip = "Appears automatically after Drain Soul is learned unless disabled. Off while the shard orb (General) or the Utility Bar's Shards button stands in for it.",
             disabled = onUtilityBar,
             get = function()
                 local enabled = Profile().enabled.soulshards
@@ -33,13 +33,13 @@ function WarlockHudOptionsShards.Build(context)
         { type = "slider", text = "Icon size", key = "shardSize", min = 16, max = 64,
             disabled = onUtilityBar })
 
-    b:Section("Reserve", "Clicking the shard icon destroys one shard above your reserve, regular bags first.")
+    b:Section("Reserve", "Clicking the shard icon, or the shard orb's red trim badge, destroys one shard above your reserve, regular bags first.")
     b:Row({ type = "toggle", text = "Keep a full Soul Bag", key = "shardKeepFromBag", default = true, rebuild = false,
             tooltip = "Clicking the shard icon destroys shards above your largest equipped soul bag's size. Without a soul bag, the minimum applies." },
         { type = "slider", text = "Minimum to keep", key = "shardKeepCount", min = 0, max = 64, rebuild = false,
             disabled = function() return BagOverrides("shardKeepFromBag") end,
             tooltip = "Default 8. Greyed out while Keep a full Soul Bag applies." })
-    local warning = b:Note("Clicking the icon permanently destroys one shard. Deletion stops at your reserve and also works in combat, one shard per press.")
+    local warning = b:Note("Clicking the icon (or the orb's red trim badge) permanently destroys one shard. Deletion stops at your reserve and also works in combat, one shard per press.")
     warning:SetTextColor(1, 0.65, 0.25)
 
     b:Section("Warnings")

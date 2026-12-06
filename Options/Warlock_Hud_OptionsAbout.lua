@@ -108,8 +108,12 @@ function WarlockHudOptionsAbout.Build(context)
             tostring(db.activeProfile or "Unknown"), groupName,
             tostring(specProfile), profile.multiDotEnabled and "On" or "Off",
             profile.summonQueueEnabled and "On" or "Off",
-            profile.combinedMissingBar ~= false and "On" or "Off (separate rows)",
-            profile.utilityBarEnabled ~= false and "On" or "Off",
+            WarlockHudLauncher and WarlockHudLauncher.FixitsOn and WarlockHudLauncher.FixitsOn()
+                and "Under the shard orb"
+                or (profile.combinedMissingBar ~= false and "On" or "Off (separate rows)"),
+            profile.utilityBarEnabled == false and "Off"
+                or (profile.utilityBarStyle ~= "row" and profile.launcherEnabled ~= false
+                    and "Ring around the orb" or "Row"),
         }
         for index, row in ipairs(setupRows) do
             row.text:SetText(row.label .. ": " .. setupValues[index])

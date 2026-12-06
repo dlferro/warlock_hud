@@ -34,7 +34,7 @@ function WarlockHudOptionsRows.BuildBuffs(context)
         end
     end, tooltip = "Shows Demon Armor / Skin, Soul Link, and every tracked consume in the combined bar as missing for 15 seconds. Click again to stop. Also: /whud testbar" } })
     b:Row({ type = "toggle", text = "One missing-only bar", key = "combinedMissingBar", default = true,
-            tooltip = "On: one bar shows only your missing self-cast buffs (Demon Armor / Skin, Soul Link) and missing consumes, packed left to right. Group buffs from other players are not shown. Off: separate Buffs and Consumes rows with active timers. While auras are restricted in combat, the bar keeps the last readable state." },
+            tooltip = "On: one bar shows only your missing self-cast buffs (Demon Armor / Skin, Soul Link) and missing consumes, packed left to right. Group buffs from other players are not shown. Off: separate Buffs and Consumes rows with active timers. While auras are restricted in combat, the bar keeps the last readable state. With the shard orb's fix-it pop-outs on (General), the same items show under the orb instead." },
         { type = "slider", text = "Icon size", key = "buffSize", min = 16, max = 64,
             tooltip = "Buffs row, and the combined bar." })
     b:Row({ type = "toggle", text = "Buffs row", key = "buffsEnabled", default = true, rebuild = false,

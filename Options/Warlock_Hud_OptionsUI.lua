@@ -255,7 +255,13 @@ local function Slider(region, cfg)
     slider:SetSize(cfg.width or 110, 16)
     slider:SetPoint("RIGHT", box, "LEFT", -12, 0)
     slider:SetHitRectInsets(0, 0, -6, -6)
-    slider:SetMinMaxValues(cfg.min, cfg.max)
+    -- Sliders with limits read them now; the profile may not exist yet at
+    -- file load, so fall back to a placeholder range until the refresh.
+    if cfg.limits and (not cfg.min or not cfg.max) then
+        local ok, low, high = pcall(cfg.limits)
+        if ok and low and high then cfg.min, cfg.max = low, high end
+    end
+    slider:SetMinMaxValues(cfg.min or 0, cfg.max or 1)
     slider:SetValueStep(cfg.step or 1)
     if slider.SetObeyStepOnDrag then slider:SetObeyStepOnDrag(true) end
     local track = slider:CreateTexture(nil, "BACKGROUND")

@@ -48,9 +48,9 @@ function WarlockHudOptionsShards.Build(context)
             onChange = RefreshShardWarning,
             tooltip = "Turns yellow when you have more shards than your largest equipped soul shard bag holds, or when shards sit in regular bags while a soul bag is equipped. A full bag stays normal. Off, or without a soul bag, the Yellow slider applies." })
     b:Row({ type = "slider", text = "Red at or below", key = "shardLowThreshold", onChange = RefreshShardWarning,
-            limits = function() return 0, math.max(0, (Profile().shardHighThreshold or 1) - 1) end },
+            limits = function() return 0, math.max(0, ((Profile() or {}).shardHighThreshold or 1) - 1) end },
         { type = "slider", text = "Yellow at or above", key = "shardHighThreshold", onChange = RefreshShardWarning,
-            limits = function() return (Profile().shardLowThreshold or 0) + 1, 64 end,
+            limits = function() return ((Profile() or {}).shardLowThreshold or 0) + 1, 64 end,
             disabled = function() return BagOverrides("shardHighFromBag") end })
 
     -- Trim while casting: a macro line or key binding is the press the game

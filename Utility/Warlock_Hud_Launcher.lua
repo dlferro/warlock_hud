@@ -2,13 +2,14 @@
 -- screen. It shows your shard count (red when low, amber when too many) and
 -- a trim badge when you carry more than you keep.
 --   The Utility Bar ring stays around the orb by default (Keep the ring
---   open), and left-click opens the windows menu. With that off:
+--   open). With that off:
 --   Left-click: fans the Utility Bar out in a ring around the orb (a secure
 --     snippet, so it opens and closes in combat too). The ring stays open
 --     until you click the orb again, press its key binding, press Esc (out
 --     of combat), or the optional close timer runs out. With the Utility Bar
---     set to "row" or turned off, left-click opens the windows menu.
---   Right-click: menu of Warlock HUD windows.
+--     set to "row" or turned off, left-click does nothing.
+--   Right-click: menu of Warlock HUD windows (menus open on right-click
+--     everywhere, like the flyouts).
 --   Drag: move (out of combat, unless locked in General settings).
 -- Fix-it pop-outs sit in one row under the orb and its ring: one button
 -- for each missing armor, demon, Healthstone, Soulstone or Soul Link, and
@@ -47,8 +48,8 @@ local function RingOn()
         and bar and bar.Anchor and bar.Anchor() ~= nil
 end
 
--- Ring kept open (Utility Bar page): the orb's left-click opens the
--- windows menu instead, and nothing closes the ring.
+-- Ring kept open (Utility Bar page): nothing closes the ring, and the
+-- orb's left-click does nothing.
 local function RingFixed()
     local bar = WarlockHudUtilityBar
     return RingOn() and bar and bar.AlwaysOpen and bar.AlwaysOpen() or false
@@ -582,8 +583,6 @@ local function Create()
             -- The release that ends a drag is not a click.
         elseif mouse == "RightButton" then
             ToggleMenu()
-        elseif not orb:GetAttribute("ringon") then
-            ToggleMenu()
         else
             HideMenu()
             GameTooltip:Hide()
@@ -643,10 +642,8 @@ local function Create()
         -- One line per mouse action, so each does exactly one thing.
         if self:GetAttribute("ringon") then
             GameTooltip:AddDoubleLine("Left-click", "Tool ring", 0.4, 1, 0.4, 1, 1, 1)
-            GameTooltip:AddDoubleLine("Right-click", "Windows menu", 0.4, 1, 0.4, 1, 1, 1)
-        else
-            GameTooltip:AddDoubleLine("Click", "Windows menu", 0.4, 1, 0.4, 1, 1, 1)
         end
+        GameTooltip:AddDoubleLine("Right-click", "Windows menu", 0.4, 1, 0.4, 1, 1, 1)
         if p and p.launcherLocked then
             GameTooltip:AddDoubleLine("Drag", "Locked", 0.4, 1, 0.4, 0.6, 0.6, 0.6)
         else
@@ -771,8 +768,7 @@ function launcher.RingChanged()
             orb:SetFrameRef("popup" .. index, popup)
         end
     end
-    -- With the ring kept open the orb works as in Row style: click for
-    -- the windows menu.
+    -- With the ring kept open the orb's left-click has nothing to toggle.
     orb:SetAttribute("ringon", RingOn() and not RingFixed() and orb:IsShown() or nil)
     SyncEsc()
     UpdateFixits()

@@ -1279,7 +1279,7 @@ do
         { type = "toggle", text = "Keep the ring open", key = "orbRingAlwaysOpen", default = true,
             rebuild = false, onChange = function() MarkChanged(false); RefreshBar() end,
             disabled = function() return Profile().utilityBarStyle == "row" end,
-            tooltip = "On (default): the ring stays around the orb all the time, and clicking the orb opens the windows menu. Off: click the orb to open and close the ring." })
+            tooltip = "On (default): the ring stays around the orb all the time; right-click the orb for the windows menu. Off: click the orb to open and close the ring." })
     b:Section("Pinned under the orb", "Ring style with Keep the ring open off: pinned buttons sit in a row under the orb and stay out while the ring is closed.")
     local function Pin(key, text)
         return { type = "toggle", text = text, rebuild = false,

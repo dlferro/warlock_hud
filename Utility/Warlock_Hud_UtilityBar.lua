@@ -260,6 +260,14 @@ local function DemonEntries()
             list[#list + 1] = { action = action, title = "Summon " .. name, pick = name }
         end
     end
+    -- Temporary guardians: Infernal (Inferno, aimed at the ground) and
+    -- Doomguard (Ritual of Doom, needs party members to help). Never the
+    -- remembered pick, so a plain click keeps summoning your main demon.
+    for _, guardian in ipairs({ { "Inferno", "Summon Infernal (Inferno)" },
+        { "Ritual of Doom", "Summon Doomguard (Ritual of Doom)" } }) do
+        local action = SpellAction({ guardian[1] })
+        if action then list[#list + 1] = { action = action, title = guardian[2] } end
+    end
     return list
 end
 

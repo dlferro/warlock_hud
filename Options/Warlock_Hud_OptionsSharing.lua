@@ -7,7 +7,7 @@ function WarlockHudOptionsSharing.Build(context)
     local MarkChanged = context.MarkChanged
 
     local sharingPanel = Panel("Warlock HUD - Share Settings")
-    Text(sharingPanel, "Choose sections, then export. Paste a code to preview it before importing.",
+    Text(sharingPanel, "Choose sections, then export. Paste a code and press Check code to see what it holds before importing.",
         20, -50, "GameFontHighlightSmall")
     local share = WarlockHudSharing
     local labels = {
@@ -99,7 +99,7 @@ function WarlockHudOptionsSharing.Build(context)
         shareInput:HighlightText()
         SetShareStatus("Export ready. Press Ctrl+C to copy the selected code.", true)
     end)
-    Button(sharingPanel, "Preview Import", 135, -448, 125, function()
+    Button(sharingPanel, "Check code", 135, -448, 125, function()
         local parsed, reason = share.Decode(shareInput:GetText())
         if not parsed then SetShareStatus(reason, false); return end
         local count, included = 0, {}
@@ -112,7 +112,7 @@ function WarlockHudOptionsSharing.Build(context)
     end)
     StaticPopupDialogs.WARLOCKHUD_CONFIRM_IMPORT = {
         text = "Import from addon version %s?\n%s\nSelected settings save immediately. The HUD refreshes when safe.",
-        button1 = "Import Settings",
+        button1 = "Import",
         button2 = CANCEL,
         OnAccept = function(_, request)
             if not request then return end
@@ -129,7 +129,7 @@ function WarlockHudOptionsSharing.Build(context)
         whileDead = true,
         hideOnEscape = true,
     }
-    Button(sharingPanel, "Import Selected", 270, -448, 125, function()
+    Button(sharingPanel, "Import selected", 270, -448, 125, function()
         local parsed, reason = share.Decode(shareInput:GetText())
         if not parsed then SetShareStatus(reason, false); return end
         local chosen, snapshot = {}, {}

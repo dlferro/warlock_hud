@@ -409,7 +409,7 @@ local function ShowIconDemo()
         return
     end
     if not CanRebuild() then
-        print("|cffff7a7aWarlock HUD:|r Start the HUD demo after combat.")
+        print("|cffff7a7aWarlock HUD:|r Start the HUD test after combat.")
         return
     end
     local anchors = api.GetDemoAnchors and api.GetDemoAnchors()
@@ -422,7 +422,7 @@ local function ShowIconDemo()
         local demo = CreateFrame("Frame", nil, anchors.root)
         demo:SetAllPoints(UIParent)
         demo:SetFrameStrata("DIALOG")
-        local close = Button(demo, "End HUD demo", 0, 0, 140, function()
+        local close = Button(demo, "End HUD test", 0, 0, 140, function()
             demo:Hide()
             RefreshAll()
         end)
@@ -561,7 +561,7 @@ local function OrderSection(parent, title, orderKey, defaults, y, columns, onRes
     stripX, rowPitch, centerRows, cornerControls, cellWidth, labelWidth)
     Text(parent, title, 20, y, "GameFontNormal")
     if onReset then
-        local reset = Button(parent, "Reset Row", 480, y + 8, 100, onReset)
+        local reset = Button(parent, "Reset to default", 460, y + 8, 120, onReset)
         reset:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetText(title)
@@ -998,10 +998,10 @@ local function LinkedTargetUtilityRows(parent, startY)
             end
         end
     end
-    local reset = Button(parent, "Reset Both Rows", 300, resetY, 140, ResetBoth)
+    local reset = Button(parent, "Reset both to default", 300, resetY, 170, ResetBoth)
     reset:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText("Reset Target DoTs and Cooldowns")
+        GameTooltip:SetText("Reset Target DoTs and Cooldowns to default")
         GameTooltip:AddLine(
             "Restores both rows' icon sizes, order, and visibility. Edit Mode positions stay.",
             1, 1, 1, true)
@@ -1026,8 +1026,8 @@ ResetRowValues = function(sizeKey, orderKey, keys, defaults)
 end
 
 StaticPopupDialogs.WARLOCKHUD_RESET_PAGE = {
-    text = "Reset %s settings in the current profile?\nEdit Mode positions are kept.",
-    button1 = "Reset Page",
+    text = "Reset the %s settings to default?\nOnly the current profile changes. Edit Mode positions stay.",
+    button1 = "Reset",
     button2 = CANCEL,
     OnAccept = function(_, reset) if reset then reset() end end,
     timeout = 0,
@@ -1036,7 +1036,7 @@ StaticPopupDialogs.WARLOCKHUD_RESET_PAGE = {
 }
 
 local function ResetPageButton(parent, pageName, reset, x, y)
-    Button(parent, "Reset Page", x or 300, y or -520, 110, function()
+    Button(parent, "Reset to default", x or 300, y or -520, 130, function()
         StaticPopup_Show("WARLOCKHUD_RESET_PAGE", pageName, nil, reset)
     end)
 end
@@ -1386,7 +1386,7 @@ Text(launcher, "Warlock HUD settings now open in their own window.",
     20, -55, "GameFontHighlight")
 Text(launcher, "Open it any time with /whud, the minimap button, or a key binding.",
     20, -78, "GameFontHighlightSmall")
-Button(launcher, "Open Warlock HUD Settings", 20, -110, 220, function()
+Button(launcher, "Open settings", 20, -110, 160, function()
     WarlockHudSettingsWindow.Open()
 end)
 

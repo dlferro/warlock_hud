@@ -37,7 +37,7 @@ Target DoTs and buffs use their normal in-game colors and countdowns.
 The demo labels **Consumes**, **Buffs**, **Procs**, **Target DoTs**, **Utility**, and **Soul
 Shards** at their on-screen positions. It shows inactive and disabled icon slots
 so you can see the full layout before choosing what to track. Open it from
-**General → Demo all HUD bars** and close it with **End HUD demo**.
+**Overview → Test all HUD bars** and close it with **End HUD test**.
 
 ## Features
 
@@ -169,13 +169,13 @@ Summon button, and an X to remove the request. The window can be moved, resized,
 scaled from 50% to 100%, or opened with `/whub summons` (also `/whub summonqueue`). **Announce** invites requests in the
 current group channel. A request stays queued after clicking Summon and clears
 when the player arrives nearby. The summon and availability announcements show
-your current Soul Shard count when the client provides it. **Preview 15 requests**
+your current Soul Shard count when the client provides it. **Test requests**
 on the Summons page, or `/whub summonqueue demo`, opens a sample list for layout
 checks and screenshots without sending chat or casting a summon.
 
 The **General** settings page has **Demo all HUD bars**, which temporarily
 overlays every icon slot at its on-screen HUD position, including disabled or
-inactive buffs and procs. Each bar is labeled. Use **End HUD demo** to close it. The demo does not
+inactive buffs and procs. Each bar is labeled. Use **End HUD test** to close it. The demo does not
 change live aura tracking.
 
 Warlock HUD runs by default on Warlocks and can be turned on or off per character
@@ -232,7 +232,7 @@ addon and interface versions.
 <details>
 <summary>About</summary>
 
-Quick links open Getting Started, Edit Mode help, the full HUD demo, and Share
+Quick links open Getting started, Edit Mode, the full HUD test, and Share
 Settings. Your Setup summarizes the current profile and feature state.
 
 ![About page and quick actions](screenshots/whud_options_1_main.png)

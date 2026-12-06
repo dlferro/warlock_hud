@@ -941,9 +941,11 @@ function Builder:Custom(height)
     return frame
 end
 
--- "Reset Page" confirmation, as the other pages use.
+-- "Reset to default" with a confirmation naming what it resets.
 function UI.ResetButton(pageName, reset)
-    return { text = "Reset Page", width = 110, onClick = function()
+    return { text = "Reset to default", width = 130,
+        tooltip = "Puts the " .. pageName .. " settings back to their defaults (asks first). Edit Mode positions stay.",
+        onClick = function()
         StaticPopup_Show("WARLOCKHUD_RESET_PAGE", pageName, nil, reset)
     end }
 end

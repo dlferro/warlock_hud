@@ -85,7 +85,7 @@ function WarlockHudOptionsShards.Build(context)
 
     b:Space(6)
     b:Buttons({
-        { text = "Use warning defaults", width = 170, onClick = function()
+        { text = "Reset warnings to default", width = 200, tooltip = "Puts the low and high shard warning counts back to their defaults.", onClick = function()
             local defaults = DefaultProfile()
             Profile().shardLowThreshold = defaults.shardLowThreshold
             Profile().shardHighThreshold = defaults.shardHighThreshold

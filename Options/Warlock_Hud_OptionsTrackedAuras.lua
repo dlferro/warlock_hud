@@ -86,7 +86,7 @@ function WarlockHudOptionsTrackedAuras.Build(context)
                     text = text .. "\n|cffffd100" .. label .. " default: "
                         .. (default and "tracked" or "not tracked") .. "."
                     if specAuras.Override(Profile(), spell.name) ~= nil then
-                        text = text .. " You changed it for this spec; Reset Page restores the default."
+                        text = text .. " You changed it for this spec; Reset to default restores it."
                     end
                     text = text .. "|r"
                 end

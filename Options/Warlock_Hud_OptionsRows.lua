@@ -204,7 +204,7 @@ function WarlockHudOptionsRows.BuildProcs(context)
     -- Positions start at the centre of the screen (0, 0).
     local overlay = WarlockHudProcOverlay
     if not overlay then return procLayout end
-    b:Note("Shift-click the arrows to step 10 graphics at a time. X and Y are offsets from the screen centre; drag a slider while Preview is on to see it move.")
+    b:Note("Shift-click the arrows to step 10 graphics at a time. X and Y are offsets from the screen centre; drag a slider while Test is on to see it move.")
     local order = { "nightfall", "decimation", "powerinfusion", "soulharvest" }
     local names = { nightfall = "Shadow Trance", decimation = "Decimation",
         powerinfusion = "Power Infusion", soulharvest = "Soul Harvest" }
@@ -234,13 +234,13 @@ function WarlockHudOptionsRows.BuildProcs(context)
                 end }
         end
         b:Section(names[key], nil, {
-            { text = "Preview", width = 80, tooltip = "Shows this overlay until you click again.",
+            { text = "Test", width = 70, tooltip = "Shows this overlay until you click Test again.",
               onClick = function()
                 if WarlockHudPreview and WarlockHudPreview.ProcOverlay then
                     WarlockHudPreview.ProcOverlay(key)
                 end
             end },
-            { text = "Reset", width = 70, tooltip = "Puts its position and scale back to default.",
+            { text = "Reset to default", width = 130, tooltip = "Puts this overlay's position and scale back to default.",
               onClick = function()
                 local p = Profile()
                 p.procArtX[key], p.procArtY[key], p.procArtScale[key] = nil, nil, nil

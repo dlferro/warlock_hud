@@ -57,7 +57,7 @@ function WarlockHudOptionsStones.Build(context)
         return WarlockHudDistributionSummary and WarlockHudDistributionSummary()
             or "Distribution list unavailable"
     end, 3)
-    b:Buttons({ { text = "Reset supplied list", width = 160, onClick = function()
+    b:Buttons({ { text = "Clear supplied list", width = 160, tooltip = "Starts a new round: everyone can be offered stones again.", onClick = function()
         if WarlockHudResetDistribution then WarlockHudResetDistribution() end
         RefreshAll()
     end } })

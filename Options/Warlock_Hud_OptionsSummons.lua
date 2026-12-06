@@ -86,10 +86,10 @@ function WarlockHudOptionsSummons.Build(context)
             end },
         { type = "spacer" })
     b:Buttons({
-        { text = "Open Summon Queue", width = 170, onClick = function()
+        { text = "Open summon queue", width = 170, onClick = function()
             if WarlockHudOpenSummonQueue then WarlockHudOpenSummonQueue() end
         end },
-        { text = "Preview 15 requests", width = 170, onClick = function()
+        { text = "Test requests", width = 170, onClick = function()
             if WarlockHudOpenSummonQueueDemo then WarlockHudOpenSummonQueueDemo() end
         end, tooltip = "Sample names; its buttons do not cast or announce." },
         UI.ResetButton("Summons", function()

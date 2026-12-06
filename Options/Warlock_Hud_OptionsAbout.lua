@@ -19,13 +19,18 @@ function WarlockHudOptionsAbout.Build(context)
         24, -82, "GameFontHighlight")
 
     Text(about, "Quick Actions", 24, -122, "GameFontNormal")
-    Button(about, "Getting Started", 24, -145, 128, function()
+    Button(about, "Getting started", 24, -145, 128, function()
         if WarlockHudOpenGettingStarted then WarlockHudOpenGettingStarted() end
     end)
-    Button(about, "Edit Mode Help", 160, -145, 128, function()
-        print("|cffffc44dWarlock HUD:|r Open Blizzard Edit Mode to move HUD rows and the Soul Shards icon.")
+    Button(about, "Open Edit Mode", 160, -145, 128, function()
+        -- Blizzard's Edit Mode moves the HUD rows and the Soul Shards icon.
+        if InCombatLockdown() or not EditModeManagerFrame or not ShowUIPanel then
+            print("|cffffc44dWarlock HUD:|r Open Edit Mode (Game Menu > Edit Mode) out of combat to move HUD rows.")
+            return
+        end
+        ShowUIPanel(EditModeManagerFrame)
     end)
-    local demoButton = Button(about, "Demo All HUD Bars", 296, -145, 128,
+    local demoButton = Button(about, "Test all HUD bars", 296, -145, 128,
         context.ShowIconDemo)
     Button(about, "Share Settings", 432, -145, 128, function()
         if context.OpenSharingSettings then context.OpenSharingSettings() end
@@ -90,7 +95,7 @@ function WarlockHudOptionsAbout.Build(context)
         whileDead = true,
         hideOnEscape = true,
     }
-    Button(about, "Reset All Data", 24, -492, 140, function()
+    Button(about, "Reset everything", 24, -492, 140, function()
         StaticPopup_Show("WARLOCKHUD_RESET_ALL")
     end)
 
@@ -120,7 +125,7 @@ function WarlockHudOptionsAbout.Build(context)
             row.text:SetText(row.label .. ": " .. setupValues[index])
         end
         demoButton:SetText(context.IsDemoShown and context.IsDemoShown()
-            and "End HUD Demo" or "Demo All HUD Bars")
+            and "End HUD test" or "Test all HUD bars")
     end
     return about
 end

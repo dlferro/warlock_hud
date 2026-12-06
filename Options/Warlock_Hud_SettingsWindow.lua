@@ -365,7 +365,7 @@ local function CreateWindow()
     hint:SetJustifyH("LEFT")
     hint:SetText(HINT)
     retryButton = WarlockHudUI and WarlockHudUI.FlatButton
-        and WarlockHudUI.FlatButton(sidebar, "Retry HUD Update", SIDEBAR_WIDTH - 20, 20)
+        and WarlockHudUI.FlatButton(sidebar, "Retry HUD update", SIDEBAR_WIDTH - 20, 20)
     if retryButton then
         retryButton:SetPoint("BOTTOMLEFT", sidebar, "BOTTOMLEFT", 10, 8)
         retryButton:Hide()

@@ -116,7 +116,7 @@ function WarlockHudOptionsProfiles.Build(context)
         local isCurrentName = db and EnteredName() == db.activeProfile
         if createButton then createButton:SetEnabled(copyName ~= nil) end
         if renameButton then renameButton:SetEnabled(name ~= nil and not isCurrentName) end
-        nameStatus:SetText(isCurrentName and "Copy adds a duplicate of this profile."
+        nameStatus:SetText(isCurrentName and "Duplicate adds a copy of this profile under a new name."
             or name and "Name is available." or reason)
         local valid = isCurrentName or name ~= nil
         nameStatus:SetTextColor(valid and 0.4 or 1, valid and 1 or 0.55, 0.4)
@@ -135,7 +135,7 @@ function WarlockHudOptionsProfiles.Build(context)
         return copy
     end
 
-    createButton = Button(profiles, "Copy", 20, -225, 120, function()
+    createButton = Button(profiles, "Duplicate", 20, -225, 120, function()
         local name = CopyProfileName()
         if not name then return end
         api.GetDB().profiles[name] = api.NormalizeProfile(CopyProfile(Profile()))
@@ -199,7 +199,7 @@ function WarlockHudOptionsProfiles.Build(context)
         hideOnEscape = true,
     }
 
-    deleteButton = Button(profiles, "Delete Current", 256, -225, 125, function()
+    deleteButton = Button(profiles, "Delete profile", 256, -225, 125, function()
         local db = api.GetDB()
         if db and db.activeProfile then
             StaticPopup_Show("WARLOCKHUD_DELETE_PROFILE", db.activeProfile, nil, db.activeProfile)
@@ -262,7 +262,7 @@ function WarlockHudOptionsProfiles.Build(context)
 
     SpecProfileSelector(1, "Primary spec", -345)
     SpecProfileSelector(2, "Secondary spec", -390)
-    Text(profiles, "Create a copy above, then assign it to the other spec.",
+    Text(profiles, "Duplicate a profile above, then assign it to the other spec.",
         20, -445, "GameFontHighlightSmall")
     Text(profiles, "Selecting a profile assigns it to the current spec when automatic switching is on.",
         20, -468, "GameFontHighlightSmall")

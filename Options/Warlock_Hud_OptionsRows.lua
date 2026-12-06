@@ -48,7 +48,7 @@ function WarlockHudOptionsRows.BuildBuffs(context)
             tooltip = "Separate rows only. On (default): colour when active, grey when missing. Off reverses the colours. Missing-buff pulses stay red. The combined bar always shows its icons in colour.",
             get = function() return Profile().colorActiveBuffs ~= false end,
             set = function(value) Profile().colorActiveBuffs = (not value) and false or nil end })
-    b:Note("Combined bar: only self-cast buffs (Demon Armor / Skin, Soul Link) plus consumes. Group buffs, sacrifice buffs and Unending Breath show only in the separate Buffs row, where missing group buffs pulse when your group has the matching class.")
+    b:Note("Combined bar: only self-cast buffs (Demon Armor / Skin, Soul Link) plus consumes. Group buffs, sacrifice buffs and Unending Breath show only in the separate Buffs row, where missing group buffs pulse when your group has the matching class. With the shard orb's fix-it pop-outs on (General), what's missing shows under the orb instead and this bar stays empty; the tracker checks here still pick which consumes count.")
 
     -- Separate rows order the Buffs row; the combined bar has one order for
     -- its self-cast buffs and consumes together.

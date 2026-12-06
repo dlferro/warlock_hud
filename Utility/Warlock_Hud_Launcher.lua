@@ -10,8 +10,11 @@
 --   Drag: move (out of combat, unless locked in General settings).
 -- Fix-it pop-outs sit under the orb while the ring is closed: one button
 -- for each missing armor, demon, Healthstone, Soulstone or Soul Link, and
--- Ritual of Summoning while someone waits. They are secure buttons updated
--- out of combat from the combined missing bar's answers (no aura scans).
+-- Ritual of Summoning while someone waits; a second row for missing
+-- consumes you carry (food, flask, elixirs, oils). Only things you can fix
+-- yourself; other players' buffs are left out. They are secure buttons
+-- updated out of combat from the combined missing bar's answers (no aura
+-- scans), and while they are on that bar stays empty.
 WarlockHudLauncher = {}
 
 local launcher = WarlockHudLauncher
@@ -235,7 +238,8 @@ local function MakeFixit(key)
     button.badge:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 2, -2)
     button:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(FIXIT_TITLES[key])
+        local names = WarlockHudAPI and WarlockHudAPI.MissingNames or {}
+        GameTooltip:SetText(FIXIT_TITLES[key] or ((names[key] or key) .. " missing"))
         GameTooltip:AddLine(self.action and ("Click: " .. (self.action.label or "fix it"))
             or "Nothing to click.", 0.4, 1, 0.4, true)
         if key == "summon" then
@@ -286,12 +290,19 @@ local function UpdateFixits()
     local header = WarlockHudUtilityBar and WarlockHudUtilityBar.Header and WarlockHudUtilityBar.Header()
     if header then header:SetAttribute("fixitson", on or nil) end
     orb:SetAttribute("fixitson", on or nil)
-    local shown = {}
+    local shown, extra = {}, {}
     if on then
         local states = api.MissingStates and api.MissingStates() or {}
         for _, key in ipairs(FIXIT_KEYS) do
             local action = states[key] and api.MissingBarAction(key)
             if action then shown[#shown + 1] = { key = key, action = action } end
+        end
+        -- Consumes, in the bar's order, only when one is in your bags.
+        local consume = {}
+        for _, key in ipairs(api.ConsumeKeys or {}) do consume[key] = true end
+        for _, key in ipairs(api.MissingList and api.MissingList() or {}) do
+            local action = consume[key] and api.MissingBarAction(key)
+            if action then extra[#extra + 1] = { key = key, action = action } end
         end
         local queue = WarlockHudGetSummonQueue and WarlockHudGetSummonQueue() or {}
         local ritual = #queue > 0 and p.summonQueueEnabled ~= false
@@ -307,9 +318,19 @@ local function UpdateFixits()
     local size, gap = FixitSize(), 6
     local _, y = orb:GetCenter()
     local below = not y or y > UIParent:GetHeight() * 0.3
-    local total = #shown * size + math.max(0, #shown - 1) * gap
+    -- Warlock fixes on the first row, consumes on the next (seven a row).
+    local rows = {}
+    if #shown > 0 then rows[#rows + 1] = shown end
+    for index = 1, #extra, 7 do
+        local row = {}
+        for i = index, math.min(#extra, index + 6) do row[#row + 1] = extra[i] end
+        rows[#rows + 1] = row
+    end
+    local widest = 0
+    for _, row in ipairs(rows) do widest = math.max(widest, #row) end
+    local total = widest * size + math.max(0, widest - 1) * gap
     fixits:ClearAllPoints()
-    fixits:SetSize(math.max(1, total), size)
+    fixits:SetSize(math.max(1, total), math.max(1, #rows * size + math.max(0, #rows - 1) * gap))
     -- With a pinned row out, the pop-outs sit past it.
     local pinned = WarlockHudUtilityBar and WarlockHudUtilityBar.Pinned and WarlockHudUtilityBar.Pinned()
     if pinned and pinned:IsShown() and (pinned.count or 0) > 0 then
@@ -317,21 +338,38 @@ local function UpdateFixits()
         else fixits:SetPoint("BOTTOM", pinned, "TOP", 0, 4) end
     elseif below then fixits:SetPoint("TOP", orb, "BOTTOM", 0, -8)
     else fixits:SetPoint("BOTTOM", orb, "TOP", 0, 8) end
-    for index, entry in ipairs(shown) do
-        local button = fixitButtons[entry.key] or MakeFixit(entry.key)
-        ApplyFixit(button, entry.action)
-        button.badge:SetText(entry.badge or "")
-        button:SetSize(size, size)
-        button:ClearAllPoints()
-        button:SetPoint("LEFT", fixits, "LEFT", (index - 1) * (size + gap), 0)
-        button:Show()
+    for rowIndex, row in ipairs(rows) do
+        -- Rows run away from the orb and are centred.
+        local rowW = #row * size + math.max(0, #row - 1) * gap
+        local offsetY = (rowIndex - 1) * (size + gap)
+        for index, entry in ipairs(row) do
+            local button = fixitButtons[entry.key] or MakeFixit(entry.key)
+            ApplyFixit(button, entry.action)
+            button.badge:SetText(entry.badge or "")
+            button:SetSize(size, size)
+            button:ClearAllPoints()
+            local x = (total - rowW) / 2 + (index - 1) * (size + gap)
+            if below then button:SetPoint("TOPLEFT", fixits, "TOPLEFT", x, -offsetY)
+            else button:SetPoint("BOTTOMLEFT", fixits, "BOTTOMLEFT", x, offsetY) end
+            button:Show()
+        end
     end
     -- Hidden while the ring is open; the orb's click swaps the two.
     local ring = WarlockHudUtilityBar and WarlockHudUtilityBar.Anchor and WarlockHudUtilityBar.Anchor()
     local ringOpen = RingOn() and ring and ring:IsShown()
-    fixits:SetShown(on and #shown > 0 and not ringOpen or false)
+    fixits:SetShown(on and #rows > 0 and not ringOpen or false)
 end
 WarlockHudFixitsChanged = UpdateFixits
+
+-- True while the orb's fix-its stand in for the combined missing bar.
+function launcher.FixitsOn()
+    local p = Profile()
+    return orb ~= nil and orb:IsShown() and p ~= nil and p.orbFixits ~= false
+end
+
+local function RelayoutMissingBar()
+    if WarlockHudAPI and WarlockHudAPI.LayoutMissingBar then WarlockHudAPI.LayoutMissingBar() end
+end
 
 ---------------------------------------------------------------------------
 -- Orb
@@ -647,6 +685,7 @@ function launcher.Refresh()
         if fixits then fixits:Hide() end
         HideMenu()
         if WarlockHudUtilityBar and WarlockHudUtilityBar.Refresh then WarlockHudUtilityBar.Refresh() end
+        RelayoutMissingBar()
         return
     end
     if not orb then Create() end
@@ -660,6 +699,7 @@ function launcher.Refresh()
     -- RingChanged when its mode changes; set the refs either way.
     if WarlockHudUtilityBar and WarlockHudUtilityBar.Refresh then WarlockHudUtilityBar.Refresh() end
     launcher.RingChanged()
+    RelayoutMissingBar()
 end
 
 function launcher.ResetPosition()

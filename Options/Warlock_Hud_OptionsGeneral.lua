@@ -118,7 +118,7 @@ function WarlockHudOptionsGeneral.Build(context)
             rebuild = false, onChange = function() Launcher() end })
     b:Row({ type = "toggle", text = "Fix-it pop-outs", key = "orbFixits", default = true, rebuild = false,
             onChange = function() Launcher() end,
-            tooltip = "Buttons under the orb while the ring is closed: missing armor, demon, Healthstone, Soulstone or Soul Link (one click fixes it), and Ritual of Summoning while someone waits. They follow the combined missing bar and update out of combat." },
+            tooltip = "Buttons under the orb while the ring is closed, one click fixes each: missing armor, demon, Healthstone, Soulstone or Soul Link, Ritual of Summoning while someone waits, and on a second row missing consumes you carry (food, flask, elixirs, oils; pick them on Buffs & Consumes). Other players' buffs are left out. While this is on, the missing buffs bar stays empty. They update out of combat, like that bar." },
         { type = "spacer" })
     refreshers[#refreshers + 1] = function() pcall(Launcher) end
 

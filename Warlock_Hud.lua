@@ -1745,15 +1745,22 @@ local function LayoutMissingBar()
     local scopes = profile.missingBarScope or {}
     local inRaid = IsInRaid and IsInRaid() or false
     local inGroup = inRaid or (IsInGroup and IsInGroup()) or false
+    -- With the shard orb's fix-its on, the orb shows what is missing and
+    -- this bar stays empty (its answers are still worked out here).
+    local orbTakes = WarlockHudLauncher and WarlockHudLauncher.FixitsOn
+        and WarlockHudLauncher.FixitsOn() or false
+    local visible = {}
     for _, key in ipairs(missingBar.order) do
         local scope = scopes[key]
         local allowed = scope == nil or (scope == "group" and inGroup)
             or (scope == "raid" and inRaid)
-        Place(holders[key] or consumeHolders[key], states[key] and allowed, key)
+        if states[key] and allowed then visible[#visible + 1] = key end
+        Place(holders[key] or consumeHolders[key], states[key] and allowed and not orbTakes, key)
     end
     Flush()
     -- The orb's fix-it pop-outs read the same answers (out of combat only).
     missingBar.states = states
+    missingBar.visible = visible
     if WarlockHudFixitsChanged then WarlockHudFixitsChanged() end
 end
 
@@ -4206,6 +4213,10 @@ WarlockHudAPI = {
     -- Shared with the utility bar.
     MissingBarAction = MissingBarAction,
     MissingStates = function() return missingBar.built and missingBar.states or nil end,
+    -- Missing keys in the bar's order, after party/raid limits.
+    MissingList = function() return missingBar.built and missingBar.visible or nil end,
+    MissingNames = missingBar.NAMES,
+    LayoutMissingBar = function() LayoutMissingBar() end,
     HighestKnownSpell = HighestKnownSpell,
     GetDemoAnchors = function()
         if not container or not hudRoot then return nil end

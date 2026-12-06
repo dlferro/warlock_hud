@@ -2683,8 +2683,11 @@ local function BuildMainAnchor(saved, mainOrder)
     -- Size the Edit Mode mover to the saved layout, even if no target spells
     -- are currently available to render.
     -- Width of the icons actually shown, for the mana and cast bars.
-    rowFrames.visibleMainWidth = #mainOrder * ICON_SIZE
-        + math.max(0, #mainOrder - 1) * ICON_SPACING
+    -- Outer edge to outer edge, icon borders included, and never narrower
+    -- than five icons, so the bars line up with the icons they sit on.
+    local barIcons = math.max(5, #mainOrder)
+    rowFrames.visibleMainWidth = barIcons * ICON_SIZE
+        + (barIcons - 1) * ICON_SPACING + 2 * BORDER_SIZE
     mainOrder = type(saved.mainOrder) == "table" and saved.mainOrder or mainOrder
     local rowWidth = math.max(1, #mainOrder * ICON_SIZE + math.max(0, #mainOrder - 1) * ICON_SPACING)
     rowFrames.hudAnchor = CreateFrame("Frame", nil, WarlockHudRowVisibility.masks.main)

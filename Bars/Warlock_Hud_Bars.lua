@@ -537,7 +537,7 @@ function bars.Attach()
         bars.Detach()
         return
     end
-    local width = math.max(120, anchors.mainWidth or row:GetWidth() or 0)
+    local width = math.max(40, anchors.mainWidth or row:GetWidth() or 0)
     local manaGap = profile.manaBarGap or MANA_GAP
 
     if profile.manaBarEnabled ~= false then

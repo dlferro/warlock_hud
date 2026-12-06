@@ -184,6 +184,8 @@ local function UpdateHud(frame)
     local dotW = p.mainSize or 48
     local dotH = math.min(dotW, p.mainHeight or math.floor(dotW * 0.75 + 0.5))
     local rowW = #dots * dotW + (#dots - 1) * spacing
+    local barIcons = math.max(5, #dots)
+    local barW = barIcons * dotW + (barIcons - 1) * spacing + 2
     -- Utility row
     local utility = OrderTextures(p.cooldownOrder, MAX_UTILITY)
     local utilW = p.cooldownSize or 24
@@ -198,9 +200,9 @@ local function UpdateHud(frame)
     local castOn = p.castBarEnabled ~= false
     local castH = p.castBarHeight or 21
     local castGap = p.castBarGap or 8
-    local castW = p.castBarMatchWidth == false and (p.castBarWidth or 240) or math.max(120, rowW)
+    local castW = p.castBarMatchWidth == false and (p.castBarWidth or 240) or barW
 
-    local blockW = math.max(rowW, utilRowW, castOn and castW or 0, manaOn and rowW or 0)
+    local blockW = math.max(rowW, utilRowW, castOn and castW or 0, manaOn and barW or 0)
     local top = manaOn and (manaH + manaGap) or 0
     local below = (#utility > 0 and (utilH + 1) or 0)
     local blockH = top + dotH + below + (castOn and (castGap + castH) or 0)
@@ -257,7 +259,7 @@ local function UpdateHud(frame)
     if manaOn then
         mana:ClearAllPoints()
         mana:SetPoint("TOP", canvas, "TOP", 0, 0)
-        mana:SetSize(math.max(rowW, 20), manaH)
+        mana:SetSize(barW, manaH)
         StyleBar(mana, p.manaBarTexture, p.manaBarColor,
             WarlockHudBars and WarlockHudBars.DefaultManaColor or "2a6fd6", 0.68)
         SetFont(mana.text, p.manaBarFontSize or Clamp(manaH + 3, 9, 16), "manaBarFontFace")

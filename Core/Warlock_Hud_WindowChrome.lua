@@ -1,6 +1,21 @@
 -- Shared dark window shell used by the auxiliary Warlock HUD windows.
 WarlockHudWindowChrome = {}
-local BORDER_COLOR = { 1, 0.82, 0.2, 0.5 }
+
+-- Warlock palette for every Warlock HUD window: fel green for accents
+-- (switches, headings, selected items), shadow purple for borders, hover
+-- and selection, on a near-black violet body.
+WarlockHudTheme = {
+    accent = { 0.52, 0.94, 0.34 },      -- fel green
+    accentLight = { 0.80, 1, 0.66 },    -- pale fel, for text on dark purple
+    shadow = { 0.58, 0.42, 0.86 },      -- shadow purple
+    body = { 0.035, 0.026, 0.05 },
+    sidebar = { 0.018, 0.012, 0.028 },
+    hover = { 0.12, 0.06, 0.17 },
+    active = { 0.20, 0.09, 0.29 },
+}
+local THEME = WarlockHudTheme
+local BORDER_COLOR = { THEME.shadow[1], THEME.shadow[2], THEME.shadow[3], 0.55 }
+local BODY = THEME.body
 
 function WarlockHudWindowChrome.SetBackground(frame, bodyAlpha, onCreated)
     local background = frame:CreateTexture(nil, "BACKGROUND")
@@ -12,11 +27,11 @@ function WarlockHudWindowChrome.SetBackground(frame, bodyAlpha, onCreated)
         if onCreated then onCreated(body) end
         body:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -25)
         body:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
-        body:SetColorTexture(0.035, 0.035, 0.045, bodyAlpha)
+        body:SetColorTexture(BODY[1], BODY[2], BODY[3], bodyAlpha)
     else
         background:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
     end
-    background:SetColorTexture(0.035, 0.035, 0.045, 0.88)
+    background:SetColorTexture(BODY[1], BODY[2], BODY[3], 0.88)
 end
 
 function WarlockHudWindowChrome.AddBorder(frame, onCreated)
@@ -75,18 +90,17 @@ function WarlockHudWindowChrome.StyleButton(button)
     local label = button:GetFontString()
     if label then
         label:SetFontObject(GameFontNormalSmall)
-        label:SetTextColor(1, 0.82, 0.2)
+        label:SetTextColor(THEME.accent[1], THEME.accent[2], THEME.accent[3])
     end
     local function SetState(hovered)
-        background:SetColorTexture(hovered and 0.20 or 0.035,
-            hovered and 0.13 or 0.035, hovered and 0.08 or 0.045,
-            hovered and 0.95 or 0.78)
+        local c = hovered and THEME.active or BODY
+        background:SetColorTexture(c[1], c[2], c[3], hovered and 0.95 or 0.78)
         for _, edge in ipairs(border) do
-            edge:SetColorTexture(1, 0.82, 0.2, hovered and 0.95 or 0.5)
+            edge:SetColorTexture(THEME.accent[1], THEME.accent[2], THEME.accent[3], hovered and 0.95 or 0.5)
         end
         if label then
-            label:SetTextColor(1, hovered and 0.88 or 0.82,
-                hovered and 0.48 or 0.2)
+            local t = hovered and THEME.accentLight or THEME.accent
+            label:SetTextColor(t[1], t[2], t[3])
         end
     end
     SetState(false)
@@ -106,7 +120,7 @@ function WarlockHudWindowChrome.StyleScrollbar(scrollBar)
         local thumb = scrollBar:GetThumbTexture()
         if thumb then
             thumb:SetSize(6, 28)
-            thumb:SetColorTexture(0.86, 0.66, 0.25, 0.78)
+            thumb:SetColorTexture(THEME.shadow[1], THEME.shadow[2], THEME.shadow[3], 0.8)
         end
     end
     local track = scrollBar:CreateTexture(nil, "BACKGROUND")
@@ -121,18 +135,18 @@ function WarlockHudWindowChrome.CreateCloseButton(frame, onClose, name)
     close:SetFrameLevel(frame:GetFrameLevel() + 5)
     local background = close:CreateTexture(nil, "BACKGROUND")
     background:SetAllPoints(close)
-    background:SetColorTexture(0.035, 0.035, 0.045, 0.88)
+    background:SetColorTexture(BODY[1], BODY[2], BODY[3], 0.88)
     local closeText = close:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     closeText:SetAllPoints(close)
     closeText:SetText("X")
     closeText:SetTextColor(0.72, 0.75, 0.80)
     close:SetScript("OnEnter", function()
-        closeText:SetTextColor(1, 0.72, 0.35)
-        background:SetColorTexture(0.20, 0.13, 0.08, 0.95)
+        closeText:SetTextColor(THEME.accentLight[1], THEME.accentLight[2], THEME.accentLight[3])
+        background:SetColorTexture(THEME.active[1], THEME.active[2], THEME.active[3], 0.95)
     end)
     close:SetScript("OnLeave", function()
         closeText:SetTextColor(0.72, 0.75, 0.80)
-        background:SetColorTexture(0.035, 0.035, 0.045, 0.88)
+        background:SetColorTexture(BODY[1], BODY[2], BODY[3], 0.88)
     end)
     close:SetScript("OnClick", onClose)
     return close
@@ -142,9 +156,45 @@ function WarlockHudWindowChrome.Apply(frame, titleText, onClose, bodyAlpha, clos
     WarlockHudWindowChrome.SetBackground(frame, bodyAlpha)
     WarlockHudWindowChrome.AddBorder(frame)
 
+    -- Title bar: a shadow-purple glow fading out to the right, a thin fel
+    -- line under it and a small soul shard before the title.
+    local glow = frame:CreateTexture(nil, "BACKGROUND", nil, 2)
+    glow:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
+    glow:SetPoint("BOTTOMRIGHT", frame, "TOPRIGHT", -1, -25)
+    glow:SetColorTexture(1, 1, 1, 1)
+    if glow.SetGradient and CreateColor then
+        pcall(glow.SetGradient, glow, "HORIZONTAL",
+            CreateColor(THEME.shadow[1], THEME.shadow[2], THEME.shadow[3], 0.35),
+            CreateColor(THEME.shadow[1], THEME.shadow[2], THEME.shadow[3], 0))
+    else
+        glow:SetColorTexture(THEME.shadow[1], THEME.shadow[2], THEME.shadow[3], 0.15)
+    end
+    local felLine = frame:CreateTexture(nil, "BORDER")
+    felLine:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -25)
+    felLine:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -1, -25)
+    felLine:SetHeight(1)
+    felLine:SetColorTexture(1, 1, 1, 1)
+    if felLine.SetGradient and CreateColor then
+        pcall(felLine.SetGradient, felLine, "HORIZONTAL",
+            CreateColor(THEME.accent[1], THEME.accent[2], THEME.accent[3], 0.7),
+            CreateColor(THEME.accent[1], THEME.accent[2], THEME.accent[3], 0.05))
+    else
+        felLine:SetColorTexture(THEME.accent[1], THEME.accent[2], THEME.accent[3], 0.4)
+    end
+    local shard = frame:CreateTexture(nil, "ARTWORK")
+    shard:SetSize(14, 14)
+    shard:SetPoint("TOPLEFT", frame, "TOPLEFT", 7, -6)
+    shard:SetTexture(C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(6265) or 134075)
+    shard:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    local mask = frame:CreateMaskTexture()
+    mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    mask:SetAllPoints(shard)
+    shard:AddMaskTexture(mask)
+
     local title = frame:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-    title:SetPoint("TOPLEFT", frame, "TOPLEFT", 9, -8)
-    title:SetWidth(math.max(1, frame:GetWidth() - 48))
+    title:SetPoint("TOPLEFT", frame, "TOPLEFT", 26, -8)
+    title:SetTextColor(THEME.accentLight[1], THEME.accentLight[2], THEME.accentLight[3])
+    title:SetWidth(math.max(1, frame:GetWidth() - 64))
     title:SetJustifyH("LEFT")
     title:SetText(titleText)
     title:SetShadowColor(0, 0, 0, 1)

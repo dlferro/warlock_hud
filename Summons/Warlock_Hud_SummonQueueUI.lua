@@ -158,11 +158,11 @@ local function CreateRowButton(parent, width, height, label, isRemove, secure)
                 hovered and 0.13 or 0.035, hovered and 0.08 or 0.045,
                 hovered and 0.95 or 0.78)
             if text then
-                text:SetTextColor(1, hovered and 0.88 or 0.82,
-                    hovered and 0.48 or 0.2)
+                local t = hovered and WarlockHudTheme.accentLight or WarlockHudTheme.accent
+                text:SetTextColor(t[1], t[2], t[3])
             end
             for _, edge in ipairs(border) do
-                edge:SetColorTexture(1, 0.82, 0.2, hovered and 0.95 or 0.5)
+                edge:SetColorTexture(WarlockHudTheme.accent[1], WarlockHudTheme.accent[2], WarlockHudTheme.accent[3], hovered and 0.95 or 0.5)
             end
         end
     end

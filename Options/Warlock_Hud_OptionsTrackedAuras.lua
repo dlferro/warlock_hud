@@ -159,7 +159,7 @@ function WarlockHudOptionsTrackedAuras.Build(context)
 
     -- Icon order: Target DoTs and Cooldowns share one drag area.
     b:Section("Icon order")
-    b:Note("Drag the gold grips to reorder, or between the two rows. Which DoTs show is set above; on Cooldowns, the checkmark shows or hides an icon. Move the rows in Edit Mode.")
+    b:Note("Drag the grips to reorder, or between the two rows. Which DoTs show is set above; on Cooldowns, the checkmark shows or hides an icon. Move the rows in Edit Mode.")
     local nameplatesY = LinkedTargetUtilityRows(spells, b.y - 6)
 
     -- Bane pick, under the order grids.

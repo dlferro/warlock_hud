@@ -25,7 +25,7 @@ function WarlockHudOptionsRows.BuildBuffs(context)
     local buffLayout = Panel("Warlock HUD - Buffs & Consumes")
     local b = UI.Builder(buffLayout, -50)
     buffLayout.whudBuilder = b
-    b:Note("Drag the gold grips to reorder; the corner check shows or hides a tracker. Move the rows in Edit Mode.")
+    b:Note("Drag the grips to reorder; the corner check shows or hides a tracker. Move the rows in Edit Mode.")
 
     b:Section("Display", nil, { { text = "Test bar", width = 90, onClick = function()
         if not api.TestMissingBar then return end

@@ -609,7 +609,7 @@ local function OrderSection(parent, title, orderKey, defaults, y, columns, onRes
                 mark:SetSize(2, 2)
                 mark:SetPoint("TOPLEFT", grip, "TOPLEFT",
                     2 + ((dot - 1) % 2) * 4, -2 - math.floor((dot - 1) / 2) * 4)
-                mark:SetColorTexture(1, 0.82, 0.25, 1)
+                mark:SetColorTexture(WarlockHudTheme.accent[1], WarlockHudTheme.accent[2], WarlockHudTheme.accent[3], 1)
             end
         end
         -- Combined-bar tiles: right-click cycles where the item may show.
@@ -644,7 +644,7 @@ local function OrderSection(parent, title, orderKey, defaults, y, columns, onRes
                     1, 1, 1, true)
             end
             if cornerControls then
-                GameTooltip:AddLine("Drag this icon tile by its gold grip to reorder it.",
+                GameTooltip:AddLine("Drag this icon tile by its grip to reorder it.",
                     1, 1, 1, true)
                 GameTooltip:AddLine("Top-right checkmark enables/shows or disables/hides this tracker.",
                     1, 1, 1, true)
@@ -860,7 +860,7 @@ local function LinkedTargetUtilityRows(parent, startY)
                 mark:SetSize(2, 2)
                 mark:SetPoint("TOPLEFT", grip, "TOPLEFT",
                     2 + ((dot - 1) % 2) * 4, -2 - math.floor((dot - 1) / 2) * 4)
-                mark:SetColorTexture(1, 0.82, 0.25, 1)
+                mark:SetColorTexture(WarlockHudTheme.accent[1], WarlockHudTheme.accent[2], WarlockHudTheme.accent[3], 1)
             end
             local check = CreateFrame("CheckButton", nil, tile, "UICheckButtonTemplate")
             check:SetSize(14, 14)
@@ -894,7 +894,7 @@ local function LinkedTargetUtilityRows(parent, startY)
                         .. " Pick its effects at the top of this page.",
                         1, 0.82, 0, true)
                 end
-                GameTooltip:AddLine("Drag this icon tile by its gold grip. Drop in either grid to reorder or move it.",
+                GameTooltip:AddLine("Drag this icon tile by its grip. Drop in either grid to reorder or move it.",
                     1, 1, 1, true)
                 GameTooltip:AddLine("Top-right checkmark enables/shows or disables/hides this tracker.",
                     1, 1, 1, true)
@@ -1296,7 +1296,7 @@ do
     b:Row(Pin("demon", "Demon"), Pin("buffs", "Buffs"))
     b:Row(Pin("stones", "Stones"), Pin("sacrifice", "Demonic Sacrifice"))
     b:Row(Pin("summon", "Ritual of Summoning"), { type = "spacer" })
-    b:Section("Buttons", "Drag the gold grips to reorder. The checkmark shows or hides a button.")
+    b:Section("Buttons", "Drag the grips to reorder. The checkmark shows or hides a button.")
     b:Custom(185)
     local resetOrder = function()
         Profile().utilityBarOrder = { "ubshards", "ubdemon", "ubbuffs", "ubstones", "ubsacrifice", "ubsummon", "ubwindows" }

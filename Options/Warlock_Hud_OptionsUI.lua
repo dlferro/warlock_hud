@@ -32,7 +32,9 @@ local PAD = 20
 local ROW_H = 40
 local HEADER_H = 34
 local POPUP_ROW_H = 36
-local GOLD = { 1, 0.82, 0.2 }
+-- The accent colour (fel green) from the shared Warlock theme.
+local GOLD = WarlockHudTheme and WarlockHudTheme.accent or { 1, 0.82, 0.2 }
+local THEME = WarlockHudTheme
 local context = { refreshers = {} }
 local openPopup
 
@@ -140,8 +142,8 @@ function UI.FlatButton(parent, text, width, height)
     local hovered = false
     local function Paint()
         local enabled = button:IsEnabled()
-        back:SetColorTexture(hovered and enabled and 0.16 or 0.09,
-            hovered and enabled and 0.13 or 0.08, hovered and enabled and 0.07 or 0.07, 0.95)
+        local c = hovered and enabled and THEME.active or THEME.hover
+        back:SetColorTexture(c[1], c[2], c[3], 0.95)
         for _, line in ipairs(edges) do
             line:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], enabled and (hovered and 0.8 or 0.4) or 0.15)
         end

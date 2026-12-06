@@ -13,7 +13,9 @@ local TITLE_HEIGHT = 25
 local PADDING = 8
 local FRAME_WIDTH = SIDEBAR_WIDTH + PADDING + PAGE_WIDTH + PADDING
 local FRAME_HEIGHT = TITLE_HEIGHT + PADDING + PAGE_HEIGHT + PADDING
-local GOLD = { 1, 0.82, 0.2 }
+-- The accent colour (fel green) from the shared Warlock theme.
+local GOLD = WarlockHudTheme and WarlockHudTheme.accent or { 1, 0.82, 0.2 }
+local THEME = WarlockHudTheme
 
 local pages = {}
 local pagesByKey = {}
@@ -124,13 +126,13 @@ local navHeaders = {}
 
 local function StyleNav(button, active, hovered)
     if active then
-        button.background:SetColorTexture(0.24, 0.15, 0.07, 0.95)
+        button.background:SetColorTexture(THEME.active[1], THEME.active[2], THEME.active[3], 0.95)
         button.marker:Show()
-        button.label:SetTextColor(1, 0.9, 0.55)
+        button.label:SetTextColor(THEME.accentLight[1], THEME.accentLight[2], THEME.accentLight[3])
     elseif hovered then
-        button.background:SetColorTexture(0.14, 0.10, 0.07, 0.85)
+        button.background:SetColorTexture(THEME.hover[1], THEME.hover[2], THEME.hover[3], 0.85)
         button.marker:Hide()
-        button.label:SetTextColor(1, 0.86, 0.4)
+        button.label:SetTextColor(THEME.accent[1], THEME.accent[2], THEME.accent[3])
     else
         button.background:SetColorTexture(0, 0, 0, 0)
         button.marker:Hide()
@@ -326,12 +328,12 @@ local function CreateWindow()
     sidebar:SetWidth(SIDEBAR_WIDTH)
     local sidebarBack = sidebar:CreateTexture(nil, "BACKGROUND", nil, 2)
     sidebarBack:SetAllPoints(sidebar)
-    sidebarBack:SetColorTexture(0.015, 0.015, 0.02, 0.9)
+    sidebarBack:SetColorTexture(THEME.sidebar[1], THEME.sidebar[2], THEME.sidebar[3], 0.92)
     local divider = sidebar:CreateTexture(nil, "ARTWORK")
     divider:SetPoint("TOPRIGHT", sidebar, "TOPRIGHT", 0, 0)
     divider:SetPoint("BOTTOMRIGHT", sidebar, "BOTTOMRIGHT", 0, 0)
     divider:SetWidth(1)
-    divider:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.3)
+    divider:SetColorTexture(THEME.shadow[1], THEME.shadow[2], THEME.shadow[3], 0.45)
 
     local logo = sidebar:CreateTexture(nil, "ARTWORK")
     logo:SetSize(34, 34)

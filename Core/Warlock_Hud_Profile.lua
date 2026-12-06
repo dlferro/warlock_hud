@@ -212,7 +212,8 @@ function WarlockHudProfile.CreateNormalizer(keys)
         -- Raid Tools: curse warnings and Banish/Fear timers.
         for key, default in pairs({ raidCurseWarn = true, raidCurseOther = true,
             raidCurseCombatOnly = true, raidCurseGroupOnly = true,
-            ccEnabled = true, ccLocked = false, ccSound = true, ccScreenWarning = true }) do
+            ccEnabled = true, ccLocked = false, ccSound = true, ccScreenWarning = true,
+            ccSoulstone = true }) do
             if type(p[key]) ~= "boolean" then p[key] = default end
         end
         for key, limits in pairs({ ccWarnSeconds = { 5, 1, 15 }, ccScale = { 100, 50, 200 } }) do

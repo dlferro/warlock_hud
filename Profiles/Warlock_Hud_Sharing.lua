@@ -8,7 +8,7 @@ local sections = {
         multiDotEnabled="boolean", multiDotThreatIndicator="boolean",
         raidCurseWarn="boolean", raidCurseOther="boolean", raidCurseCombatOnly="boolean",
         raidCurseGroupOnly="boolean", ccEnabled="boolean", ccLocked="boolean", ccSound="boolean",
-        ccScreenWarning="boolean", ccWarnSeconds="number", ccScale="number",
+        ccScreenWarning="boolean", ccSoulstone="boolean", ccWarnSeconds="number", ccScale="number",
         multiDotDamageEnabled="boolean", multiDotClickable="boolean", multiDotClickCasts="boolean",
         multiDotHideOutOfCombat="boolean",
         multiDotAlpha="number", multiDotBackgroundAlpha="number",

@@ -303,6 +303,10 @@ local function UpdateHud(frame)
         if channel then
             hud.castTime:SetText(p.castBarTotalTime ~= false and "2.4 / 5.0" or "2.4")
             hud.castBody.bar:SetValue(0.48)
+            if p.castBarChannelColor and WarlockHudBars and WarlockHudBars.ParseColor then
+                local cr, cg, cb = WarlockHudBars.ParseColor(p.castBarChannelColor, WarlockHudBars.DefaultCastColor)
+                hud.castBody.bar:SetStatusBarColor(cr, cg, cb, 1)
+            end
             if iconOn then hud.castIcon.art:SetTexture(SpellTexture("Drain Life", 136169)) end
         else
             hud.castTime:SetText(p.castBarTotalTime ~= false and "1.8 / 3.0" or "1.2")

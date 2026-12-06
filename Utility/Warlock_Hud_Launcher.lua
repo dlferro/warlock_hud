@@ -5,7 +5,7 @@
 --     snippet, so it opens and closes in combat too). With the Utility Bar
 --     set to "row" or turned off, left-click opens the windows menu.
 --   Right-click: menu of Warlock HUD windows.
---   Shift-drag: move (out of combat).
+--   Drag: move (out of combat, unless locked in General settings).
 -- Fix-it pop-outs sit under the orb while the ring is closed: one button
 -- for each missing armor, demon, Healthstone, Soulstone or Soul Link, and
 -- Ritual of Summoning while someone waits. They are secure buttons updated
@@ -410,7 +410,7 @@ local function Create()
 
     -- Left-click toggles the ring (secure: works in combat).
     orb:SetAttribute("_onclick", [[
-        if button ~= "LeftButton" or IsShiftKeyDown() then return end
+        if button ~= "LeftButton" or self:GetAttribute("whuddragged") then return end
         local ring = self:GetFrameRef("ring")
         if not ring or not self:GetAttribute("ringon") then return end
         local fix = self:GetFrameRef("fixits")
@@ -427,29 +427,58 @@ local function Create()
         end
     ]])
     orb:HookScript("OnClick", function(_, mouse)
-        if mouse == "RightButton" then
+        if orb.dragged then
+            -- The release that ends a drag is not a click.
+        elseif mouse == "RightButton" then
             ToggleMenu()
-        elseif not orb:GetAttribute("ringon") and not IsShiftKeyDown() then
+        elseif not orb:GetAttribute("ringon") then
             ToggleMenu()
         else
             HideMenu()
             GameTooltip:Hide()
         end
     end)
+    -- Drag (left button) moves the orb out of combat unless its position
+    -- is locked. The release that ends the drag must not also toggle the
+    -- ring, so a flag (and an attribute the secure snippet reads) covers it.
     orb:SetScript("OnDragStart", function(self)
         local p = Profile()
-        if InCombatLockdown() or (p and p.launcherLocked) or not IsShiftKeyDown() then return end
+        if InCombatLockdown() then
+            Print("The orb can be moved after combat.")
+            return
+        end
+        if p and p.launcherLocked then
+            Print("The orb's position is locked. Unlock it in Settings > General > Shard orb.")
+            return
+        end
         HideMenu()
         GameTooltip:Hide()
+        self.dragged = true
+        self:SetAttribute("whuddragged", true)
+        self.moving = true
         self:StartMoving()
     end)
-    orb:SetScript("OnDragStop", function(self)
+    local function EndDrag(self)
+        if not self.moving then return end
+        self.moving = nil
         self:StopMovingOrSizing()
-        if InCombatLockdown() then return end
-        SavePosition()
-        if WarlockHudUtilityBar then WarlockHudUtilityBar.Refresh() end
-        UpdateFixits()
-    end)
+        -- StartMoving can leave the orb user-placed; the saved offsets are
+        -- the only position source.
+        if self.SetUserPlaced then pcall(self.SetUserPlaced, self, false) end
+        if not InCombatLockdown() then
+            SavePosition()
+            if WarlockHudUtilityBar then WarlockHudUtilityBar.Refresh() end
+            UpdateFixits()
+        end
+        local function Clear()
+            self.dragged = nil
+            if not InCombatLockdown() then self:SetAttribute("whuddragged", nil) end
+        end
+        if C_Timer and C_Timer.After then C_Timer.After(0.15, Clear) else Clear() end
+    end
+    orb:SetScript("OnDragStop", EndDrag)
+    -- A release outside the orb doesn't always send OnDragStop.
+    orb:HookScript("OnMouseUp", function(self) if self.moving then EndDrag(self) end end)
     orb:SetScript("OnEnter", function(self)
         if menu and menu:IsShown() then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -472,7 +501,7 @@ local function Create()
         if p and p.launcherLocked then
             GameTooltip:AddLine("Position locked (General settings).", 0.6, 0.6, 0.6, true)
         else
-            GameTooltip:AddLine("Shift-drag: move.", 0.6, 0.6, 0.6, true)
+            GameTooltip:AddLine("Drag: move (out of combat). Lock it in Settings > General.", 0.6, 0.6, 0.6, true)
         end
         GameTooltip:Show()
     end)

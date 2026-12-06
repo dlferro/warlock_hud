@@ -1248,7 +1248,7 @@ SettingsWindow.AddPage("bars", "HUD Block", "HUD", WarlockHudOptionsBlock.Build(
 local utilityPanel = Panel("Warlock HUD - Utility Bar")
 do
     local b = WarlockHudUI.Builder(utilityPanel, -50)
-    b:Note("Clickable warlock tools. Demon, Buffs and Stones are flyouts (small gold arrow): click to open a list with names, click a name to cast it. The name you click becomes your favorite, which right-click casts straight away. Both work in combat. Key bindings for the ring and each tool are in Game Menu > Options > Keybindings > Warlock HUD.")
+    b:Note("Clickable warlock tools. Demon, Buffs and Stones are flyouts (small gold arrow): right-click to open a list with names, click a name to cast it. The name you click becomes your favorite, which a plain click casts straight away. Both work in combat. Key bindings for the ring and each tool are in Game Menu > Options > Keybindings > Warlock HUD.")
     local function RefreshBar()
         if WarlockHudLauncher and WarlockHudLauncher.Refresh then WarlockHudLauncher.Refresh() end
         if WarlockHudUtilityBar then WarlockHudUtilityBar.Refresh() end
@@ -1313,8 +1313,8 @@ do
         { "ubshards", "ubdemon", "ubbuffs", "ubstones", "ubsacrifice", "ubsummon", "ubwindows" }, gridY - 10, 5,
         resetOrder, 162, 68, true, true, 80, 76)
     b:Note("Shards (row only): click trims one shard above your keep count (see Soul Shards).\n"
-        .. "Demon: right-click summons your favorite. Buffs: right-click casts your favorite (your armor at first).\n"
-        .. "Stones: right-click uses or creates your favorite (a Healthstone at first).\n"
+        .. "Demon: click summons your favorite, right-click opens the list. Buffs: click casts your favorite (your armor at first).\n"
+        .. "Stones: click uses or creates your favorite (a Healthstone at first).\n"
         .. "Windows (row only): click opens the summon queue; right-click shows or hides Multi-Target DoTs.")
     b:Space(8)
     b:Section("Demons")

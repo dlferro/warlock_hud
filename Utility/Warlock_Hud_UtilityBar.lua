@@ -2,9 +2,9 @@
 -- (utilityBarStyle "orb", the default) as a ring that fans out around the
 -- shard orb (Utility/Warlock_Hud_Launcher.lua). Buttons are round. Shards
 -- trims one extra shard. Demon, Buffs and Stones are flyouts (a small gold
--- arrow): left-click opens a list of icons and names on the side away from
+-- arrow): right-click opens a list of icons and names on the side away from
 -- the orb, a click on a name casts it and makes it your favorite, and
--- right-click casts the favorite straight away (secure snippets show the
+-- left-click casts the favorite straight away (secure snippets show the
 -- list, so it works in combat). Pinned buttons sit in
 -- a row under the orb and stay out while the ring is closed. Actions come
 -- from the combined-bar code in Warlock_Hud.lua through WarlockHudAPI.
@@ -203,10 +203,10 @@ local function ShowTooltip(button, title, besideFrame)
     end
     if not shown then GameTooltip:SetText(title) end
     if button.popup and (button.popup.count or 0) > 0 then
-        GameTooltip:AddDoubleLine("Click", "Open the list", 0.4, 1, 0.4, 1, 1, 1)
-        GameTooltip:AddDoubleLine("Right-click", action and action.label or "Nothing",
+        GameTooltip:AddDoubleLine("Click", action and action.label or "Nothing",
             0.4, 1, 0.4, 1, 1, 1)
-        GameTooltip:AddLine("A name you click in the list becomes your right-click.", 0.7, 0.7, 0.7, true)
+        GameTooltip:AddDoubleLine("Right-click", "Open the list", 0.4, 1, 0.4, 1, 1, 1)
+        GameTooltip:AddLine("A name you click in the list becomes your click.", 0.7, 0.7, 0.7, true)
     else
         GameTooltip:AddLine(action and ("Click: " .. action.label)
             or "Nothing to click: not learned or none in your bags.", 0.4, 1, 0.4, true)
@@ -403,7 +403,7 @@ local function MakePopup(owner, entries, onPick, currentPick)
                 choice:SetAttribute("whudkeepopen", entry.keepOpen and true or nil)
                 Apply(choice, entry.action)
                 choice.label:SetText(entry.title)
-                -- Your favorite (the right-click) wears a star and a gold rim.
+                -- Your favorite (the left-click) wears a star and a gold rim.
                 local isPick = picked ~= nil and entry.pick == picked
                 local c = isPick and GOLD or RIM
                 choice.rim:SetVertexColor(c[1], c[2], c[3], 1)
@@ -420,17 +420,17 @@ local function MakePopup(owner, entries, onPick, currentPick)
         popup.count = #list
         PlacePopup(popup, owner)
     end
-    -- Opens on left-click and stays until a pick, another click on its
+    -- Opens on right-click and stays until a pick, another click on its
     -- button, Esc or the ring closing.
     popup:Hide()
     popups[#popups + 1] = popup
     header:SetFrameRef("popup" .. #popups, popup)
     SecureHandlerSetFrameRef(owner, "popup", popup)
-    -- Left-click opens or closes this list (and closes the others), in
-    -- combat too; that click casts nothing. Right-click falls through and
-    -- casts your favorite. With nothing to list, left-click casts too.
+    -- Right-click opens or closes this list (and closes the others), in
+    -- combat too; that click casts nothing. Left-click falls through and
+    -- casts your favorite. With nothing to list, right-click casts too.
     SecureHandlerWrapScript(owner, "OnClick", header, [[
-        if button ~= "LeftButton" or not self:GetAttribute("whudhasdrawer") then return end
+        if button ~= "RightButton" or not self:GetAttribute("whudhasdrawer") then return end
         if not down then
             local popup = self:GetFrameRef("popup")
             for index = 1, 3 do
@@ -732,14 +732,12 @@ local function Build()
         button:SetScript("OnLeave", function() GameTooltip:Hide() end)
         buttons[key] = button
         -- In the ring, a cast closes the ring when "Close after a cast" is
-        -- on (secure, so it works in combat). A left-click on a flyout
+        -- on (secure, so it works in combat). A right-click on a flyout
         -- only opens its list; Summon's right-click opens the queue.
         if key ~= "shards" and key ~= "windows" then
             SecureHandlerWrapScript(button, "OnClick", header, [[ return nil, true ]], [[
                 if down then return end
-                if self:GetAttribute("whudhasdrawer") then
-                    if button == "LeftButton" then return end
-                elseif button == "RightButton" then return end
+                if button == "RightButton" then return end
                 local ring = owner:GetFrameRef("ring")
                 if ring and owner:GetAttribute("closeaftercast") then
                     ring:Hide()

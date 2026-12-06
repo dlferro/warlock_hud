@@ -2,9 +2,9 @@
   <Binding name="WARLOCKHUD_TOGGLE_SETTINGS" header="WARLOCKHUD" category="BINDING_HEADER_WARLOCKHUD">WarlockHudToggleSettings()</Binding>
   <Binding name="WARLOCKHUD_TRIM_SHARD" category="BINDING_HEADER_WARLOCKHUD">if WarlockHudTrimShard then WarlockHudTrimShard() end</Binding>
   <Binding name="CLICK WarlockHudLauncherButton:LeftButton" category="BINDING_HEADER_WARLOCKHUD"/>
-  <Binding name="CLICK WarlockHudToolDemon:RightButton" category="BINDING_HEADER_WARLOCKHUD"/>
-  <Binding name="CLICK WarlockHudToolBuffs:RightButton" category="BINDING_HEADER_WARLOCKHUD"/>
-  <Binding name="CLICK WarlockHudToolStones:RightButton" category="BINDING_HEADER_WARLOCKHUD"/>
+  <Binding name="CLICK WarlockHudToolDemon:LeftButton" category="BINDING_HEADER_WARLOCKHUD"/>
+  <Binding name="CLICK WarlockHudToolBuffs:LeftButton" category="BINDING_HEADER_WARLOCKHUD"/>
+  <Binding name="CLICK WarlockHudToolStones:LeftButton" category="BINDING_HEADER_WARLOCKHUD"/>
   <Binding name="CLICK WarlockHudToolSacrifice:LeftButton" category="BINDING_HEADER_WARLOCKHUD"/>
   <Binding name="CLICK WarlockHudToolSummon:LeftButton" category="BINDING_HEADER_WARLOCKHUD"/>
 </Bindings>

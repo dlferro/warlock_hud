@@ -398,7 +398,7 @@ local function UpdateFixits()
     -- the row.
     local lineW = rowW + 2 * gap
     fixits:ClearAllPoints()
-    fixits:SetSize(math.max(lineW, size * 2), size + 22)
+    fixits:SetSize(math.max(lineW, size * 2), size + 28)
     local pinnedY = pinned and pinned:IsShown() and (pinned.count or 0) > 0 and select(2, pinned:GetCenter())
     local _, orbY = orb:GetCenter()
     if pinnedY and orbY and pinnedY < orbY then
@@ -433,7 +433,7 @@ local function UpdateFixits()
         end
         button:SetSize(size, size)
         button:ClearAllPoints()
-        button:SetPoint("TOPLEFT", fixits, "TOP", -rowW / 2 + (index - 1) * (size + gap), -12)
+        button:SetPoint("TOPLEFT", fixits, "TOP", -rowW / 2 + (index - 1) * (size + gap), -18)
         button:Show()
     end
     fixits:SetShown(on and count > 0 or false)

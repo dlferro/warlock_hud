@@ -152,6 +152,10 @@ local function CheckCast(unit, _, spellID)
     print("|cffffaa33Warlock HUD:|r " .. (unit == "pet" and "Your demon cast " or "You cast ")
         .. name .. " Rank "
         .. rank .. ", but Rank " .. best .. " is known.")
+    if WarlockHudFightReviewNote then
+        WarlockHudFightReviewNote("downrank", (unit == "pet" and "your demon's " or "") .. name
+            .. " Rank " .. rank .. " (Rank " .. best .. " known)")
+    end
 end
 
 local function QueueCheck()

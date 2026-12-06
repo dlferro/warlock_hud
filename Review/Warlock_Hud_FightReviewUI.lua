@@ -1,0 +1,378 @@
+-- Fight review window: shows one saved report from
+-- Review/Warlock_Hud_FightReview.lua. A plain (non-secure) frame, so it can
+-- open in combat. Opened from the orb menu, /whud review, the Fight Review
+-- settings page, or by itself after a fight when that setting is on.
+local review = WarlockHudFightReview
+local WIDTH = 560
+local PAD = 14
+local GOLD = { 1, 0.82, 0.2 }
+local FEL = { 0.58, 0.51, 0.79 }
+local COLORS = { bad = { 0.88, 0.35, 0.31 }, warn = { 0.94, 0.63, 0.13 }, good = { 0.37, 0.77, 0.42 } }
+local MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+
+local window, index = nil, 1
+local pools = {}
+
+local function Profile()
+    return WarlockHudAPI and WarlockHudAPI.GetProfile and WarlockHudAPI.GetProfile() or nil
+end
+
+local function Pct(value) return math.floor((value or 0) * 100 + 0.5) .. "%" end
+
+local function UptimeColor(value)
+    if value >= 0.9 then return COLORS.good elseif value >= 0.75 then return COLORS.warn end
+    return COLORS.bad
+end
+
+-- Reusable widgets, hidden at the start of each render.
+local function Take(kind, make)
+    local pool = pools[kind]
+    if not pool then pool = { used = 0 }; pools[kind] = pool end
+    pool.used = pool.used + 1
+    local item = pool[pool.used]
+    if not item then
+        item = make()
+        pool[pool.used] = item
+    end
+    item:Show()
+    return item
+end
+
+local function ResetPools()
+    for _, pool in pairs(pools) do
+        for i = 1, #pool do pool[i]:Hide() end
+        pool.used = 0
+    end
+end
+
+local function Text(template)
+    return Take(template or "text", function()
+        local text = window.body:CreateFontString(nil, "OVERLAY", template or "GameFontHighlight")
+        text:SetJustifyH("LEFT")
+        text:SetWordWrap(true)
+        return text
+    end)
+end
+
+local function Box()
+    return Take("box", function()
+        local texture = window.body:CreateTexture(nil, "BORDER")
+        return texture
+    end)
+end
+
+local function Heading(y, label)
+    local text = Text("GameFontNormalSmall")
+    text:ClearAllPoints()
+    text:SetPoint("TOPLEFT", window.body, "TOPLEFT", PAD, y)
+    text:SetWidth(WIDTH - 2 * PAD)
+    text:SetText(label:upper())
+    text:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+    return y - 18
+end
+
+local function Rect(x, y, w, h, r, g, b, a, layer)
+    local box = Box()
+    box:SetDrawLayer(layer or "BORDER")
+    box:ClearAllPoints()
+    box:SetPoint("TOPLEFT", window.body, "TOPLEFT", x, y)
+    box:SetSize(math.max(1, w), math.max(1, h))
+    box:SetColorTexture(r, g, b, a or 1)
+    return box
+end
+
+local function Render()
+    if not window then return end
+    ResetPools()
+    local list = review.History()
+    local report = list[index]
+    local p = Profile()
+    local showGrade = p == nil or p.reviewShowGrade ~= false
+    window.nav:SetText(#list > 0 and ("Fight " .. index .. " of " .. #list) or "")
+    window.prev:SetEnabled(index < #list)
+    window.next:SetEnabled(index > 1)
+    window.copy:SetEnabled(report ~= nil)
+    local y = -8
+    if not report then
+        local text = Text()
+        text:SetPoint("TOPLEFT", window.body, "TOPLEFT", PAD, y)
+        text:SetWidth(WIDTH - 2 * PAD)
+        text:SetText("No fights recorded yet. Fights longer than " .. (p and p.reviewMinSeconds or 20)
+            .. " seconds are kept here (the last 10). Fight something, then open this again.")
+        window.grade:Hide()
+        window:SetHeight(140)
+        return
+    end
+
+    -- Header: grade, title, details, trend.
+    local textX = PAD
+    if showGrade then
+        window.grade:Show()
+        window.grade.text:SetText(report.grade)
+        local c = report.score >= 80 and FEL or report.score >= 60 and COLORS.warn or COLORS.bad
+        window.grade.ring:SetVertexColor(c[1], c[2], c[3], 1)
+        textX = PAD + 66
+    else
+        window.grade:Hide()
+    end
+    local title = Text("GameFontNormalLarge")
+    title:SetPoint("TOPLEFT", window.body, "TOPLEFT", textX, y - 8)
+    title:SetWidth(WIDTH - textX - PAD - 70)
+    title:SetText(report.title .. "  " .. review.Clock(report.duration))
+    title:SetTextColor(1, 1, 1)
+    local detail = Text("GameFontHighlightSmall")
+    detail:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
+    detail:SetWidth(WIDTH - textX - PAD - 70)
+    local bits = {}
+    if report.zone and report.zone ~= "" then bits[#bits + 1] = report.zone end
+    if report.spec then bits[#bits + 1] = report.spec end
+    bits[#bits + 1] = report.casts .. " casts"
+    if report.boss then bits[#bits + 1] = "boss" end
+    if showGrade then bits[#bits + 1] = "score " .. report.score end
+    detail:SetText(table.concat(bits, " · "))
+    detail:SetTextColor(0.62, 0.6, 0.56)
+    -- Trend: this fight's score next to earlier fights with the same name.
+    local scores = {}
+    for i = #list, 1, -1 do
+        local other = list[i]
+        if other.title == report.title and i >= index then scores[#scores + 1] = { other.score, i == index } end
+    end
+    if showGrade and #scores > 1 then
+        local start = math.max(1, #scores - 5)
+        local x = WIDTH - PAD - 8 * 10
+        for i = start, #scores do
+            local h = math.max(3, scores[i][1] / 100 * 34)
+            local c = scores[i][2] and GOLD or FEL
+            Rect(x, y - 8 - (34 - h), 8, h, c[1], c[2], c[3], 1)
+            x = x + 10
+        end
+        local label = Text("GameFontDisableSmall")
+        label:SetPoint("TOPRIGHT", window.body, "TOPRIGHT", -PAD, y - 46)
+        label:SetText("trend")
+    end
+    y = y - 70
+
+    -- Tips.
+    y = Heading(y, report.tips[1] and report.tips[1].level == "good" and "Summary" or "Top things to fix")
+    for _, tip in ipairs(report.tips) do
+        local c = COLORS[tip.level] or COLORS.warn
+        local line = Text()
+        line:SetPoint("TOPLEFT", window.body, "TOPLEFT", PAD + 12, y - 6)
+        line:SetWidth(WIDTH - 2 * PAD - 20)
+        line:SetText(tip.text)
+        local advice = Text("GameFontHighlightSmall")
+        advice:SetPoint("TOPLEFT", line, "BOTTOMLEFT", 0, -3)
+        advice:SetWidth(WIDTH - 2 * PAD - 20)
+        advice:SetText(tip.advice or "")
+        advice:SetTextColor(0.62, 0.6, 0.56)
+        local h = 12 + line:GetStringHeight() + 3 + advice:GetStringHeight()
+        Rect(PAD, y, WIDTH - 2 * PAD, h, 1, 1, 1, 0.04, "BACKGROUND")
+        Rect(PAD, y, 3, h, c[1], c[2], c[3], 1)
+        y = y - h - 5
+    end
+
+    -- DoT uptime.
+    if #report.effects > 0 then
+        y = Heading(y - 6, "DoT uptime (est. from your casts)")
+        for _, effect in ipairs(report.effects) do
+            local name = Text("GameFontHighlightSmall")
+            name:SetPoint("TOPLEFT", window.body, "TOPLEFT", PAD, y)
+            name:SetWidth(150)
+            name:SetText(effect.name)
+            local barX, barW = PAD + 150, 230
+            Rect(barX, y - 2, barW, 9, 0.15, 0.14, 0.17, 1)
+            local c = UptimeColor(effect.uptime)
+            Rect(barX, y - 2, barW * effect.uptime, 9, c[1], c[2], c[3], 1, "ARTWORK")
+            local value = Text("GameFontHighlightSmall")
+            value:SetPoint("TOPLEFT", window.body, "TOPLEFT", barX + barW + 8, y)
+            value:SetWidth(40)
+            value:SetText(Pct(effect.uptime))
+            value:SetTextColor(c[1], c[2], c[3])
+            local extra = Text("GameFontDisableSmall")
+            extra:SetPoint("TOPLEFT", window.body, "TOPLEFT", barX + barW + 50, y)
+            extra:SetWidth(WIDTH - (barX + barW + 50) - PAD)
+            extra:SetText(effect.drops .. (effect.drops == 1 and " drop" or " drops") .. " · "
+                .. effect.clips .. (effect.clips == 1 and " clip" or " clips"))
+            y = y - 17
+        end
+    end
+
+    -- Casting stats.
+    y = Heading(y - 8, "Casting")
+    local idleColor = report.idlePct >= 0.15 and COLORS.bad or report.idlePct >= 0.08 and COLORS.warn or COLORS.good
+    local shards = (report.shardsGained > 0 and "+" or "") .. report.shardsGained .. " / -" .. report.shardsUsed
+    local stats = {
+        { Pct(report.idlePct), "idle (" .. math.floor(report.idle + 0.5) .. " s, longest "
+            .. string.format("%.1f", report.longestGap) .. " s)", idleColor },
+        { tostring(report.taps), "Life Taps · " .. #report.oom .. " mana errors",
+            #report.oom > 0 and COLORS.bad or nil },
+        { tostring(report.interrupts), "casts cut short", report.interrupts >= 3 and COLORS.warn or nil },
+        { tostring(#report.downranks), "lower-rank casts", #report.downranks > 0 and COLORS.warn or COLORS.good },
+        { shards, "shards gained / used" .. (report.shardsEnd and (" · " .. report.shardsEnd .. " left") or "") },
+        { tostring(report.petLost), "demon lost", report.petLost > 0 and COLORS.bad or COLORS.good },
+    }
+    local cellW = math.floor((WIDTH - 2 * PAD - 12) / 3)
+    for i, stat in ipairs(stats) do
+        local col, row = (i - 1) % 3, math.floor((i - 1) / 3)
+        local x, cy = PAD + col * (cellW + 6), y - row * 46
+        Rect(x, cy, cellW, 40, 1, 1, 1, 0.04, "BACKGROUND")
+        local big = Text("GameFontNormalLarge")
+        big:SetPoint("TOPLEFT", window.body, "TOPLEFT", x + 8, cy - 4)
+        big:SetWidth(cellW - 12)
+        big:SetText(stat[1])
+        local c = stat[3] or { 1, 1, 1 }
+        big:SetTextColor(c[1], c[2], c[3])
+        local small = Text("GameFontDisableSmall")
+        small:SetPoint("TOPLEFT", window.body, "TOPLEFT", x + 8, cy - 23)
+        small:SetWidth(cellW - 12)
+        small:SetWordWrap(false)
+        small:SetText(stat[2])
+    end
+    y = y - 96
+
+    -- Timeline.
+    y = Heading(y, "Timeline")
+    local stripW = WIDTH - 2 * PAD
+    Rect(PAD, y, stripW, 30, 0.09, 0.09, 0.11, 1, "BACKGROUND")
+    local scale = stripW / math.max(1, report.duration)
+    for _, mark in ipairs(report.marks or {}) do
+        local kind = mark[2]
+        local c = kind == "tap" and GOLD or kind == "int" and COLORS.bad or kind == "oom" and { 0.3, 0.55, 1 } or FEL
+        Rect(PAD + math.min(stripW - 2, mark[1] * scale), y - 3, 2, 12, c[1], c[2], c[3], 1, "ARTWORK")
+    end
+    for _, gap in ipairs(report.gaps or {}) do
+        Rect(PAD + gap[1] * scale, y - 18, math.max(2, gap[2] * scale), 8, COLORS.bad[1], COLORS.bad[2],
+            COLORS.bad[3], 0.6, "ARTWORK")
+    end
+    local legend = Text("GameFontDisableSmall")
+    legend:SetPoint("TOPLEFT", window.body, "TOPLEFT", PAD, y - 34)
+    legend:SetWidth(stripW)
+    legend:SetText("Top: |cff9482c9casts|r, |cffffd133Life Tap|r, |cffe05a4fcut short|r, "
+        .. "|cff4d8cffno mana|r. Bottom: |cffe05a4fnot casting for 1.5 s or more|r.")
+    y = y - 54
+
+    local note = Text("GameFontDisableSmall")
+    note:SetPoint("TOPLEFT", window.body, "TOPLEFT", PAD, y)
+    note:SetWidth(WIDTH - 2 * PAD)
+    note:SetText("Built from your own casts: Forever doesn't let addons read the combat log, so "
+        .. "uptime and clips are estimates from base durations.")
+    y = y - note:GetStringHeight() - 8
+    window:SetHeight(-y + 30 + 34)
+end
+
+local function ShowCopy()
+    local report = review.History()[index]
+    if not report then return end
+    local box = window.copyBox
+    box:SetText(review.Summary(report))
+    box:Show()
+    box:SetFocus()
+    box:HighlightText()
+end
+
+local function SmallButton(parent, label, width, onClick)
+    local button = CreateFrame("Button", nil, parent)
+    button:SetSize(width, 20)
+    local text = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    text:SetPoint("CENTER")
+    text:SetText(label)
+    button.text = text
+    local back = button:CreateTexture(nil, "ARTWORK")
+    back:SetAllPoints()
+    back:SetColorTexture(1, 0.82, 0.2, 0.08)
+    local edge = button:CreateTexture(nil, "BORDER")
+    edge:SetPoint("TOPLEFT", -1, 1)
+    edge:SetPoint("BOTTOMRIGHT", 1, -1)
+    edge:SetColorTexture(0, 0, 0, 0.7)
+    button:SetScript("OnClick", onClick)
+    button:SetScript("OnEnable", function() text:SetTextColor(1, 0.82, 0.2) end)
+    button:SetScript("OnDisable", function() text:SetTextColor(0.4, 0.4, 0.4) end)
+    return button
+end
+
+local function Build()
+    window = CreateFrame("Frame", "WarlockHudFightReviewFrame", UIParent)
+    window:SetSize(WIDTH, 400)
+    window:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
+    window:SetFrameStrata("DIALOG")
+    window:SetClampedToScreen(true)
+    window:SetMovable(true)
+    window:EnableMouse(true)
+    window:RegisterForDrag("LeftButton")
+    window:SetScript("OnDragStart", window.StartMoving)
+    window:SetScript("OnDragStop", window.StopMovingOrSizing)
+    window:Hide()
+    WarlockHudWindowChrome.Apply(window, "Warlock HUD · Fight Review", function() window:Hide() end, 0.96)
+    if UISpecialFrames then table.insert(UISpecialFrames, "WarlockHudFightReviewFrame") end
+
+    window.body = CreateFrame("Frame", nil, window)
+    window.body:SetPoint("TOPLEFT", window, "TOPLEFT", 0, -30)
+    window.body:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", 0, 34)
+
+    window.next = SmallButton(window, ">", 22, function()
+        index = math.max(1, index - 1); Render()
+    end)
+    window.next:SetPoint("TOPRIGHT", window, "TOPRIGHT", -30, -3)
+    window.nav = window:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    window.nav:SetPoint("RIGHT", window.next, "LEFT", -6, 0)
+    window.prev = SmallButton(window, "<", 22, function()
+        index = math.min(#review.History(), index + 1); Render()
+    end)
+    window.prev:SetPoint("RIGHT", window.nav, "LEFT", -6, 0)
+
+    -- Grade badge.
+    local grade = CreateFrame("Frame", nil, window.body)
+    grade:SetSize(54, 54)
+    grade:SetPoint("TOPLEFT", window.body, "TOPLEFT", PAD, -6)
+    grade.ring = grade:CreateTexture(nil, "BORDER")
+    grade.ring:SetAllPoints()
+    grade.ring:SetTexture(MASK)
+    local inner = grade:CreateTexture(nil, "ARTWORK")
+    inner:SetPoint("TOPLEFT", 3, -3)
+    inner:SetPoint("BOTTOMRIGHT", -3, 3)
+    inner:SetTexture(MASK)
+    inner:SetVertexColor(0.1, 0.08, 0.14, 1)
+    grade.text = grade:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+    grade.text:SetTextColor(1, 1, 1)
+    grade.text:SetPoint("CENTER", 0, 0)
+    window.grade = grade
+
+    window.copy = SmallButton(window, "Copy summary", 110, ShowCopy)
+    window.copy:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", -PAD, 9)
+    local settings = SmallButton(window, "Settings", 80, function()
+        if WarlockHudSettingsWindow and WarlockHudSettingsWindow.Open then
+            WarlockHudSettingsWindow.Open("review")
+        end
+    end)
+    settings:SetPoint("RIGHT", window.copy, "LEFT", -8, 0)
+
+    local box = CreateFrame("EditBox", nil, window, "InputBoxTemplate")
+    box:SetSize(WIDTH - 2 * PAD - 220, 20)
+    box:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT", PAD + 6, 9)
+    box:SetAutoFocus(false)
+    box:SetScript("OnEscapePressed", function(self) self:ClearFocus(); self:Hide() end)
+    box:SetScript("OnEditFocusLost", function(self) self:Hide() end)
+    box:Hide()
+    window.copyBox = box
+    window:SetScript("OnShow", Render)
+end
+
+function review.Open(which)
+    if not window then Build() end
+    index = which or 1
+    if window:IsShown() then Render() else window:Show() end
+end
+
+function review.Toggle()
+    if window and window:IsShown() then window:Hide() else review.Open(1) end
+end
+
+function review.OnNewReport(report)
+    local p = Profile()
+    if window and window:IsShown() then index = 1; Render() end
+    if p and p.reviewChatLine then
+        print("|cff9482c9Warlock HUD:|r " .. review.Summary(report) .. " (/whud review)")
+    end
+    local mode = p and p.reviewOpen or "MANUAL"
+    if mode == "ALL" or (mode == "BOSS" and report.boss) then review.Open(1) end
+end

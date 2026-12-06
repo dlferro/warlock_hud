@@ -81,6 +81,9 @@ local ITEMS = {
             WarlockHudMultiTarget.Toggle()
         end
     end },
+    { text = "Fight review", run = function()
+        if WarlockHudFightReview and WarlockHudFightReview.Open then WarlockHudFightReview.Open(1) end
+    end },
     { text = "Group assignments", run = function()
         if WarlockHudOpenAssignments then WarlockHudOpenAssignments() end
     end },
@@ -463,9 +466,9 @@ local function Create()
             GameTooltip:AddLine("Right-click a ring button for its choices; your pick becomes its click.",
                 0.4, 1, 0.4, true)
         else
-            GameTooltip:AddLine("Click: summon queue, Multi-Target, assignments, settings.", 0.4, 1, 0.4, true)
+            GameTooltip:AddLine("Click: summon queue, Multi-Target, fight review, assignments, settings.", 0.4, 1, 0.4, true)
         end
-        GameTooltip:AddLine("Right-click: Warlock HUD windows and settings.", 0.4, 1, 0.4, true)
+        GameTooltip:AddLine("Right-click: Warlock HUD windows (fight review, summon queue...) and settings.", 0.4, 1, 0.4, true)
         if p and p.launcherLocked then
             GameTooltip:AddLine("Position locked (General settings).", 0.6, 0.6, 0.6, true)
         else

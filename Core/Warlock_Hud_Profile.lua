@@ -569,6 +569,13 @@ function WarlockHudProfile.CreateNormalizer(keys)
             math.floor(tonumber(p.summonExpireMinutes) or 10)))
         p.summonAutoOpen = p.summonAutoOpen ~= false
         p.summonGlow = p.summonGlow ~= false
+        -- Fight review (Review/): recorded unless off; opens only when asked
+        -- unless reviewOpen is BOSS or ALL.
+        p.reviewEnabled = p.reviewEnabled ~= false
+        if p.reviewOpen ~= "BOSS" and p.reviewOpen ~= "ALL" then p.reviewOpen = "MANUAL" end
+        p.reviewMinSeconds = math.max(10, math.min(120, math.floor(tonumber(p.reviewMinSeconds) or 20)))
+        p.reviewShowGrade = p.reviewShowGrade ~= false
+        p.reviewChatLine = p.reviewChatLine == true
         -- Custom announcement text ("" or nil = built-in sentence) and channel.
         local channels = { AUTO = true, PARTY = true, RAID = true, RAID_WARNING = true,
             WHISPER = true, SELF = true }

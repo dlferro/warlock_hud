@@ -4006,6 +4006,11 @@ SlashCmdList.WARLOCKHUD = function(message)
         WarlockHudAnnounceAssignments()
         return
     end
+    if (message == "review" or message == "fightreview") and WarlockHudFightReview
+        and WarlockHudFightReview.Toggle then
+        WarlockHudFightReview.Toggle()
+        return
+    end
     if message == "assignments" and WarlockHudOpenAssignments then
         WarlockHudOpenAssignments()
         return

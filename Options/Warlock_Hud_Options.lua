@@ -1309,6 +1309,9 @@ SettingsWindow.AddPage("tapwise", "TapWise", "Warlock", WarlockHudOptionsTapWise
 }))
 SettingsWindow.AddPage("shards", "Soul Shards", "Warlock", shards)
 SettingsWindow.AddPage("stones", "Stones", "Warlock", stones)
+SettingsWindow.AddPage("review", "Fight Review", "Warlock", WarlockHudOptionsReview.Build({
+    Panel = Panel, Profile = Profile, MarkChanged = MarkChanged,
+}))
 
 -- Reagents page: auto-buy targets used when a vendor opens.
 local reagentsPanel = Panel("Warlock HUD - Reagents")

@@ -45,18 +45,35 @@ function WarlockHudOptionsBlock.Build(context)
         return { title = title, rows = rows }
     end
 
-    b:Note("Mana bar, Target DoTs and Utility row stacked as one block. The cast bar comes from EllesmereUI. Move it by dragging Target DoTs in Edit Mode. Icon sizes are on Rows & Layout.")
+    b:Note("Mana bar, Target DoTs and Cooldowns stacked as one block. The cast bar comes from EllesmereUI. Move it by dragging Target DoTs in Edit Mode.")
 
     b:Section("Layout")
     b:Row(
-        { type = "toggle", text = "Attach Utility row", key = "hudBlockLinked", default = true,
-          tooltip = "On: the Utility row sits right under Target DoTs and moves with it. Off: the Utility row has its own Edit Mode position again." },
+        { type = "toggle", text = "Attach Cooldowns row", key = "hudBlockLinked", default = true,
+          tooltip = "On: the Cooldowns row sits right under Target DoTs and moves with it. Off: the Cooldowns row has its own Edit Mode position again." },
         { type = "button", text = "Reference layout", button = "Apply", width = 90,
-          tooltip = "Sets every size from your Target DoT icon width to match the reference screenshot: DoT icons 3:4 tall, small square Utility icons and a thin mana bar.",
+          tooltip = "Sets every size from your Target DoT icon width to match the reference screenshot: DoT icons 3:4 tall, small square Cooldown icons and a thin mana bar.",
           onClick = function()
               bars.ApplyReferenceLayout(Profile())
               MarkChanged()
           end })
+
+    b:Section("Icon sizes")
+    b:Row({ type = "slider", text = "Target DoT width", key = "mainSize", default = 48, min = 16, max = 96 },
+        { type = "slider", text = "Target DoT height", key = "mainHeight", default = 36, min = 12, max = 96,
+          tooltip = "Never taller than the icon is wide." })
+    b:Row({ type = "slider", text = "Cooldown width", key = "cooldownSize", default = 24, min = 16, max = 64 },
+        { type = "slider", text = "Cooldown height", key = "cooldownHeight", default = 24, min = 12, max = 64,
+          tooltip = "Never taller than the icon is wide." })
+
+    b:Section("Icon text")
+    b:Row({ type = "slider", text = "Count size", key = "fontIconSize", default = 12, min = 8, max = 24,
+            tooltip = "Stack counts, the shard count and the Soulstone label." },
+        { type = "slider", text = "Countdown size", key = "fontTimerSize", default = 14, min = 8, max = 30,
+          tooltip = "Countdown numbers on Target DoTs and Cooldown icons." })
+    b:Row({ type = "font", text = "Font", key = "hudFontFace", global = true,
+            tooltip = "Global follows the font on the General page." },
+        { type = "spacer" })
 
     b:Section("Mana bar")
     b:Row(
@@ -100,6 +117,7 @@ function WarlockHudOptionsBlock.Build(context)
             p.hudBlockLinked = true
             p.manaBarEnabled, p.manaBarText, p.manaBarTextPos = true, true, nil
             p.manaBarTexture, p.manaBarColor, p.manaBarFontFace = nil, nil, nil
+            p.hudFontFace, p.fontIconSize, p.fontTimerSize = nil, nil, nil
             for _, key in ipairs({ "manaBarFontSize", "manaBarTextX", "manaBarTextY", "manaBarGap" }) do
                 p[key] = nil
             end

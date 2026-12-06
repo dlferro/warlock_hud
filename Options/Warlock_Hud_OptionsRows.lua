@@ -1,69 +1,6 @@
 -- Row settings pages. Each page is built by Options/Warlock_Hud_Options.lua after shared controls exist.
 WarlockHudOptionsRows = {}
 
-function WarlockHudOptionsRows.BuildLayout(context)
-    local api, layout = context.api, context.layout
-    local Text, Check = context.Text, context.Check
-    local SizeSlider, LinkedTargetUtilityRows = context.SizeSlider, context.LinkedTargetUtilityRows
-    local ResetRowValues, ResetPageButton = context.ResetRowValues, context.ResetPageButton
-    local DefaultProfile, Profile, MarkChanged = context.DefaultProfile, context.Profile, context.MarkChanged
-
-    Text(layout, "Top-right checks enable or disable each icon. Drag grips to reorder; move rows in Edit Mode.",
-        20, -50, "GameFontHighlightSmall")
-    local top = WarlockHudUI.Builder(layout, -62)
-    top:Section("Icon sizes")
-    top:Row({ type = "slider", text = "Target DoT width", key = "mainSize", default = 48, min = 16, max = 96 },
-        { type = "slider", text = "Target DoT height", key = "mainHeight", default = 36, min = 12, max = 96,
-          tooltip = "Never taller than the icon is wide." })
-    top:Row({ type = "slider", text = "Utility width", key = "cooldownSize", default = 24, min = 16, max = 64 },
-        { type = "slider", text = "Utility height", key = "cooldownHeight", default = 24, min = 12, max = 64,
-          tooltip = "Never taller than the icon is wide." })
-    local nameplatesY = LinkedTargetUtilityRows(layout)
-    Text(layout, "Nameplates", 20, nameplatesY, "GameFontNormal")
-    Check(layout, 20, nameplatesY - 20, "20% health marker",
-        function() return Profile().enabled.executeMarker ~= false end,
-        function(value)
-            if value then
-                Profile().enabled.executeMarker = nil
-            else
-                Profile().enabled.executeMarker = false
-            end
-        end,
-        "Show the marker on attackable nameplates, the target health bar, and Multi-Target rows.")
-    Check(layout, 235, nameplatesY - 20, "35% health marker",
-        function() return Profile().enabled.executeMarker35 ~= false end,
-        function(value)
-            if value then
-                Profile().enabled.executeMarker35 = nil
-            else
-                Profile().enabled.executeMarker35 = false
-            end
-        end,
-        "Show the marker on attackable nameplates, the target health bar, and Multi-Target rows.")
-    -- Text on the HUD icons: counts, the Soulstone label and countdowns.
-    local text = WarlockHudUI.Builder(layout, nameplatesY - 78)
-    text:Section("Icon text")
-    text:Row({ type = "slider", text = "Count size", key = "fontIconSize", default = 12, min = 8, max = 24,
-               tooltip = "Stack counts, the shard count and the Soulstone label." },
-        { type = "slider", text = "Countdown size", key = "fontTimerSize", default = 14, min = 8, max = 30,
-          tooltip = "Countdown numbers on Target DoTs and Utility icons." })
-    text:Row({ type = "font", text = "Font", key = "hudFontFace", global = true,
-               tooltip = "Global follows the font on the General page." },
-        { type = "spacer" })
-    ResetPageButton(layout, "Rows & Layout", function()
-        local defaults = DefaultProfile()
-        ResetRowValues("mainSize", "mainOrder", api.MainKeys, defaults)
-        Profile().mainHeight = math.floor(Profile().mainSize * 0.75 + 0.5)
-        Profile().cooldownHeight = Profile().cooldownSize
-        ResetRowValues("cooldownSize", "cooldownOrder", api.CooldownKeys, defaults)
-        WarlockHudSpecAuras.ResetOrder(Profile())
-        Profile().enabled.executeMarker = nil
-        Profile().enabled.executeMarker35 = nil
-        Profile().hudFontFace, Profile().fontIconSize, Profile().fontTimerSize = nil, nil, nil
-        MarkChanged()
-    end, 470, text.y - 10)
-end
-
 function WarlockHudOptionsRows.BuildConsumes(context)
     local api = context.api
     local Panel, Text, Check = context.Panel, context.Text, context.Check
@@ -71,7 +8,22 @@ function WarlockHudOptionsRows.BuildConsumes(context)
     local ResetRowValues, ResetPageButton = context.ResetRowValues, context.ResetPageButton
     local DefaultProfile, Profile, MarkChanged = context.DefaultProfile, context.Profile, context.MarkChanged
 
-    local consumeLayout = Panel("Warlock HUD - Consumes")
+    -- Built into the lower half of the Buffs & Consumes page (context.host).
+    local consumeLayout = context.host
+    Text(consumeLayout, "Consumes", 20, -20, "GameFontNormalLarge")
+    -- Size and the consume grid only apply to the separate Consumes row;
+    -- with the combined bar they hide and the rest moves up.
+    local separate = WarlockHudOptionsShowWhen(consumeLayout, function()
+        return not WarlockHudOptionsModes.Combined()
+    end)
+    local rest = CreateFrame("Frame", nil, consumeLayout)
+    rest:SetSize(720, 1)
+    rest:SetPoint("TOPLEFT", consumeLayout, "TOPLEFT", 0, 0)
+    context.refreshers[#context.refreshers + 1] = function()
+        rest:ClearAllPoints()
+        rest:SetPoint("TOPLEFT", consumeLayout, "TOPLEFT", 0,
+            WarlockHudOptionsModes.Combined() and 255 or 0)
+    end
     Text(consumeLayout, "Tile checkboxes enable or disable each tracker. Drag gold grips to reorder; move row in Edit Mode.",
         20, -50, "GameFontHighlightSmall")
     Check(consumeLayout, 20, -80, "Enable Consumes row",
@@ -80,14 +32,9 @@ function WarlockHudOptionsRows.BuildConsumes(context)
             Profile().consumesEnabled = value
             if api.RefreshRowVisibility then api.RefreshRowVisibility() end
         end, "The row stays movable in Edit Mode when disabled. In the combined bar, this hides consumes from the bar.", false)
-    Check(consumeLayout, 300, -80, "One missing-only bar with Buffs",
-        function() return Profile().combinedMissingBar ~= false end,
-        function(value) Profile().combinedMissingBar = value end,
-        "Same setting as on the Buffs page. Active consumes hide; missing ones appear after missing buffs in one bar.")
-    Text(consumeLayout, "Icon size (separate rows only; the combined bar uses the Buffs size)",
-        20, -125, "GameFontNormal")
-    SizeSlider(consumeLayout, "Consume icon size", "consumeSize", 16, 64, 20, -150)
-    local trackedFrame = CreateFrame("Frame", nil, consumeLayout)
+    Text(separate, "Icon size", 20, -125, "GameFontNormal")
+    SizeSlider(separate, "Consume icon size", "consumeSize", 16, 64, 20, -150)
+    local trackedFrame = CreateFrame("Frame", nil, separate)
     trackedFrame:SetSize(504, 144)
     trackedFrame:SetPoint("TOPLEFT", consumeLayout, "TOPLEFT", 50, -221)
     local trackedBackground = trackedFrame:CreateTexture(nil, "BACKGROUND")
@@ -104,7 +51,7 @@ function WarlockHudOptionsRows.BuildConsumes(context)
         edge:SetPoint(edgeInfo[1], trackedFrame, edgeInfo[1])
         edge:SetColorTexture(0.7, 0.54, 0.2, 0.75)
     end
-    OrderSection(consumeLayout, "Tracked consumables", "consumeOrder", api.ConsumeKeys,
+    OrderSection(separate, "Tracked consumables", "consumeOrder", api.ConsumeKeys,
         -185, 6, function()
             local defaults = DefaultProfile()
             ResetRowValues("consumeSize", "consumeOrder", api.ConsumeKeys, defaults)
@@ -115,8 +62,8 @@ function WarlockHudOptionsRows.BuildConsumes(context)
             Profile().colorActiveConsumes = nil
             MarkChanged()
         end, 80, 68, true, true, 74, 70)
-    Text(consumeLayout, "Reminder settings", 20, -380, "GameFontNormal")
-    Text(consumeLayout, "Reminder checkboxes control flashing alerts only; tile checks control tracker visibility.",
+    Text(rest, "Reminder settings", 20, -380, "GameFontNormal")
+    Text(rest, "Reminder checkboxes control flashing alerts only; tile checks control tracker visibility.",
         20, -400, "GameFontHighlightSmall")
     for index, option in ipairs({
         { "wellfed", "Well Fed" }, { "flask", "Flask" },
@@ -129,7 +76,7 @@ function WarlockHudOptionsRows.BuildConsumes(context)
         { "phalanx", "Phalanx" }, { "whale", "Whale" },
     }) do
         local key, label = option[1], option[2]
-        Check(consumeLayout, 20 + ((index - 1) % 5) * 140,
+        Check(rest, 20 + ((index - 1) % 5) * 140,
             -420 - math.floor((index - 1) / 5) * 26, label,
             function() return Profile().consumeReminders[key] == true end,
             function(value)
@@ -138,14 +85,14 @@ function WarlockHudOptionsRows.BuildConsumes(context)
             end, "Only flashes when this tracker is enabled and the effect is confirmed missing.",
             false)
     end
-    Text(consumeLayout, "Appearance", 20, -500, "GameFontNormal")
-    Check(consumeLayout, 125, -496, "Color when active; grey when missing",
+    Text(rest, "Appearance", 20, -500, "GameFontNormal")
+    Check(rest, 125, -496, "Color when active; grey when missing",
         function() return Profile().colorActiveConsumes ~= false end,
         function(value)
             if value then Profile().colorActiveConsumes = nil
             else Profile().colorActiveConsumes = false end
         end, "On (default): color when active, grey when missing. Off reverses the colors.")
-    ResetPageButton(consumeLayout, "Consumes", function()
+    ResetPageButton(rest, "Consumes", function()
         local defaults = DefaultProfile()
         ResetRowValues("consumeSize", "consumeOrder", api.ConsumeKeys, defaults)
         for _, key in ipairs(api.ConsumeKeys) do
@@ -167,7 +114,7 @@ function WarlockHudOptionsRows.BuildBuffs(context)
     local ResetRowValues, DefaultProfile = context.ResetRowValues, context.DefaultProfile
     local Profile, MarkChanged = context.Profile, context.MarkChanged
 
-    local buffLayout = Panel("Warlock HUD - Buffs")
+    local buffLayout = Panel("Warlock HUD - Buffs & Consumes")
     Text(buffLayout, "Top-right checks enable or disable each buff. Drag grips to reorder; move row in Edit Mode.",
         20, -50, "GameFontHighlightSmall")
     local separateOnly = WarlockHudOptionsShowWhen(buffLayout, function()
@@ -211,8 +158,7 @@ function WarlockHudOptionsRows.BuildBuffs(context)
         separateBuffs:SetShown(not combined)
         combinedItems:SetShown(combined)
         if buffLayout.title then
-            buffLayout.title:SetText(combined and "Warlock HUD - Buffs & Consumes"
-                or "Warlock HUD - Buffs")
+            buffLayout.title:SetText("Warlock HUD - Buffs & Consumes")
         end
     end
     OrderSection(separateBuffs, "Player buffs", "buffOrder", api.BuffKeys, -165, 8, function()

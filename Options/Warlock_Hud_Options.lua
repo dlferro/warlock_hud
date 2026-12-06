@@ -56,9 +56,9 @@ local TILE_LABELS = { motw = "Wild", breath = "Breath",
 local ICON_HELP = {
     corruption = "Target DoT. Shows its active aura countdown.",
     immolate = "Target DoT. Shows its active aura countdown.",
-    bane = "Banes share one Target DoTs icon slot. Choose its idle image on Tracked Auras.",
-    curse = "Curses share one Target DoTs icon slot. Choose its idle image on Tracked Auras.",
-    drain = "Drains share one Target DoTs icon slot. Choose its idle image on Tracked Auras.",
+    bane = "Banes share one Target DoTs icon slot. Choose its idle image at the top of this page.",
+    curse = "Curses share one Target DoTs icon slot. Choose its idle image at the top of this page.",
+    drain = "Drains share one Target DoTs icon slot. Choose its idle image at the top of this page.",
     siphonlife = "Siphon Life appears when talented and tracks its target DoT.",
     demonicbrand = "Tracks the Demonic Brand target effect when talented. Blizzard renders its duration; remaining attack counts need in-game verification.",
     healthstone = "Hidden until Create Healthstone is learned by default. Enable it early to arrange the icon; shows its item cooldown.",
@@ -506,7 +506,7 @@ local function ShowIconDemo()
         end
 
         DemoRow("Target DoTs", api.MainKeys, "mainOrder", "mainSize", anchors.main)
-        DemoRow("Utility", api.CooldownKeys, "cooldownOrder", "cooldownSize", anchors.utility)
+        DemoRow("Cooldowns", api.CooldownKeys, "cooldownOrder", "cooldownSize", anchors.utility)
         if Profile().combinedMissingBar ~= false then
             -- The combined bar shows buffs, then consumes, packed from the left.
             local combined = {}
@@ -788,14 +788,14 @@ end
 
 local DefaultProfile, ResetRowValues
 
-local function LinkedTargetUtilityRows(parent)
+local function LinkedTargetUtilityRows(parent, startY)
     local keys = { "mainOrder", "cooldownOrder" }
-    local titles = { "Target DoTs", "Utility" }
+    local titles = { "Target DoTs", "Cooldowns" }
     local strips = {}
     local allKeys = #api.MainKeys + #api.CooldownKeys
     local columns, boxColumns, cellWidth, cellHeight = 11, 12, 50, 38
     local gridRows = math.max(1, math.ceil(allKeys / columns))
-    local firstTitleY = -215
+    local firstTitleY = startY or -215
     local gridHeight = gridRows * cellHeight + 18
     local secondTitleY = firstTitleY - 20 - gridHeight - 15
     local nameplatesY = secondTitleY - 20 - gridHeight - 10
@@ -889,7 +889,7 @@ local function LinkedTargetUtilityRows(parent)
                     local spec = specAuras.IsAuto(Profile()) and specAuras.Spec()
                     GameTooltip:AddLine((spec and ("Your " .. specAuras.Labels[spec]
                         .. " spec doesn't use this.") or "No effect in this slot is tracked.")
-                        .. " Check it to add it, or pick effects on Tracked Auras.",
+                        .. " Pick its effects at the top of this page.",
                         1, 0.82, 0, true)
                 end
                 GameTooltip:AddLine("Drag this icon tile by its gold grip. Drop in either grid to reorder or move it.",
@@ -988,6 +988,8 @@ local function LinkedTargetUtilityRows(parent)
                     tile.icon:SetDesaturated(not enabled)
                     tile:SetAlpha(enabled and 1 or 0.5)
                     entry.check:SetChecked(enabled)
+                    -- Which DoTs show is chosen with the tracked effects, not here.
+                    entry.check:SetShown(not WarlockHudSpecAuras.IsTargetSlot(key))
                     entry.label:SetText(TILE_LABELS[key] or DisplayName(key))
                 end
             end
@@ -996,7 +998,7 @@ local function LinkedTargetUtilityRows(parent)
     local reset = Button(parent, "Reset Both Rows", 300, resetY, 140, ResetBoth)
     reset:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText("Reset Target DoTs and Utility")
+        GameTooltip:SetText("Reset Target DoTs and Cooldowns")
         GameTooltip:AddLine(
             "Restores both rows' icon sizes, order, and visibility. Edit Mode positions stay.",
             1, 1, 1, true)
@@ -1036,7 +1038,6 @@ local function ResetPageButton(parent, pageName, reset, x, y)
     end)
 end
 
-local layout = Panel("Warlock HUD - Rows & Layout")
 local general = Panel("Warlock HUD - General", false)
 local assignmentsPanel = Panel("Warlock HUD - Assignments", false)
 local multiDotPanel = Panel("Warlock HUD - Multi-Target DoTs", false)
@@ -1069,36 +1070,6 @@ local petHealthAlert = WarlockHudOptionsPetHealth.Build({
     MarkChanged = MarkChanged,
     refreshers = refreshers,
 })
-WarlockHudOptionsRows.BuildLayout({
-    api = api,
-    layout = layout,
-    Text = Text,
-    Check = Check,
-    SizeSlider = SizeSlider,
-    OrderSection = OrderSection,
-    LinkedTargetUtilityRows = LinkedTargetUtilityRows,
-    ResetRowValues = ResetRowValues,
-    ResetPageButton = ResetPageButton,
-    DefaultProfile = DefaultProfile,
-    Profile = Profile,
-    MarkChanged = MarkChanged,
-})
-
-local consumeLayout = WarlockHudOptionsRows.BuildConsumes({
-    api = api,
-    Panel = Panel,
-    refreshers = refreshers,
-    Text = Text,
-    Check = Check,
-    SizeSlider = SizeSlider,
-    OrderSection = OrderSection,
-    ResetRowValues = ResetRowValues,
-    ResetPageButton = ResetPageButton,
-    DefaultProfile = DefaultProfile,
-    Profile = Profile,
-    MarkChanged = MarkChanged,
-})
-
 local buffLayout = WarlockHudOptionsRows.BuildBuffs({
     api = api,
     Panel = Panel,
@@ -1113,6 +1084,26 @@ local buffLayout = WarlockHudOptionsRows.BuildBuffs({
     Profile = Profile,
     MarkChanged = MarkChanged,
 })
+-- Consumes settings sit under the buffs on the same page.
+local consumeHost = CreateFrame("Frame", nil, buffLayout)
+consumeHost:SetSize(720, 1) -- only its contents count toward the page height
+consumeHost:SetPoint("TOPLEFT", buffLayout, "TOPLEFT", 0, -560)
+WarlockHudOptionsRows.BuildConsumes({
+    api = api,
+    host = consumeHost,
+    Panel = Panel,
+    refreshers = refreshers,
+    Text = Text,
+    Check = Check,
+    SizeSlider = SizeSlider,
+    OrderSection = OrderSection,
+    ResetRowValues = ResetRowValues,
+    ResetPageButton = ResetPageButton,
+    DefaultProfile = DefaultProfile,
+    Profile = Profile,
+    MarkChanged = MarkChanged,
+})
+
 
 local procLayout = WarlockHudOptionsRows.BuildProcs({
     api = api,
@@ -1139,6 +1130,7 @@ local spells = WarlockHudOptionsTrackedAuras.Build({
     Profile = Profile,
     MarkChanged = MarkChanged,
     refreshers = refreshers,
+    LinkedTargetUtilityRows = LinkedTargetUtilityRows,
 })
 
 Text(assignmentsPanel, "Assignments Window", 20, -55, "GameFontNormal")
@@ -1256,18 +1248,12 @@ local about = WarlockHudOptionsAbout.Build({
 local SettingsWindow = WarlockHudSettingsWindow
 SettingsWindow.AddPage("overview", "Overview", nil, about)
 SettingsWindow.AddPage("general", "General", "HUD", general)
-SettingsWindow.AddPage("layout", "Rows & Layout", "HUD", layout)
-SettingsWindow.AddPage("auras", "Tracked Auras", "HUD", spells)
+SettingsWindow.AddPage("auras", "Target DoTs", "HUD", spells)
 SettingsWindow.AddPage("multitarget", "Multi-Target DoTs", "HUD", multiDotPanel)
 -- With the combined bar on, buffs and consumes are one bar, so they share
 -- the Buffs page and the Consumes page leaves the sidebar.
 local function CombinedBar() return Profile().combinedMissingBar ~= false end
-SettingsWindow.AddPage("consumes", "Consumes", "HUD", consumeLayout, {
-    visible = function() return not CombinedBar() end, fallback = "buffs",
-})
-SettingsWindow.AddPage("buffs", "Buffs", "HUD", buffLayout, {
-    label = function() return CombinedBar() and "Buffs & Consumes" or "Buffs" end,
-})
+SettingsWindow.AddPage("buffs", "Buffs & Consumes", "HUD", buffLayout)
 refreshers[#refreshers + 1] = function() SettingsWindow.Refresh() end
 SettingsWindow.AddPage("procs", "Procs", "HUD", procLayout)
 

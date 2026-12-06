@@ -3895,7 +3895,7 @@ local function DebugState()
     if profile then
         for _, row in ipairs({
             { "Target DoTs", profile.mainOrder },
-            { "Utility", profile.cooldownOrder },
+            { "Cooldowns", profile.cooldownOrder },
             { "Buffs", profile.buffOrder },
             { "Consumes", profile.consumeOrder },
             { "Procs", profile.procOrder },

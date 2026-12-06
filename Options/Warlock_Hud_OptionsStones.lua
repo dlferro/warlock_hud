@@ -56,10 +56,10 @@ function WarlockHudOptionsStones.Build(context)
     StoneCheck(-310, "Track completed Healthstone trades", "distributionTracker", true)
     StoneCheck(-345, "Auto-place one Healthstone for group members", "autoPlaceHealthstone", false,
         "Only in an empty trade with a matched group member. You must press Accept yourself.")
-    StoneCheck(-380, "Notify me after a recorded distribution", "notifyDistribution", false)
+    -- The chat line for a completed trade is on the Notifications page.
     Text(stones, "Supplied means a completed trade was recorded; current possession is unknown.",
-        48, -415, "GameFontHighlightSmall")
-    local distributionText = Text(stones, "", 20, -445, "GameFontHighlightSmall")
+        48, -380, "GameFontHighlightSmall")
+    local distributionText = Text(stones, "", 20, -410, "GameFontHighlightSmall")
     distributionText:SetWidth(610)
     distributionText:SetJustifyH("LEFT")
     refreshers[#refreshers + 1] = function()

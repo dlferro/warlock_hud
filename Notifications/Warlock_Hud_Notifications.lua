@@ -1088,10 +1088,6 @@ events:SetScript("OnEvent", function(_, event, ...)
                         suppliedAt = time(),
                     }
                     TraceTrade("DISTRIBUTION", "recorded " .. acceptedTrade.name)
-                    if StoneOptions().notifyDistribution == true then
-                        print("|cffff7a7aWarlock HUD:|r Healthstone supplied to "
-                            .. acceptedTrade.name .. ".")
-                    end
                 end
                 acceptedTrade = nil
                 tradeStoneClearedAt = nil

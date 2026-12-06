@@ -224,7 +224,7 @@ local function MakeWindow()
         22, -72, 600, "GameFontHighlight")
     welcome.basic = MakeCard(welcome, "basic", 22, "Basic",
         "Clean combat essentials.",
-        { "DoTs, Buffs & Procs", "Utility & Soul Shards", "Consumables" },
+        { "DoTs, Buffs & Procs", "Cooldowns & Soul Shards", "Consumables" },
         "Interface\\AddOns\\Warlock_Hud\\Textures\\WelcomeBasic.tga")
     welcome.advanced = MakeCard(welcome, "advanced", 333, "Advanced",
         "The complete Warlock toolkit.",

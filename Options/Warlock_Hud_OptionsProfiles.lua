@@ -291,7 +291,7 @@ function WarlockHudOptionsProfiles.Build(context)
             .. "\nSizes: " .. profile.mainSize .. " / " .. profile.cooldownSize
             .. " / " .. profile.consumeSize .. " / " .. profile.buffSize
             .. " / " .. profile.procSize .. " px"
-            .. "\n(DoTs / Utility / Consumes / Buffs / Procs)")
+            .. "\n(DoTs / Cooldowns / Consumes / Buffs / Procs)")
 
         if not db.autoSpecProfiles then
             specStatus:SetText("Automatic switching is off.")

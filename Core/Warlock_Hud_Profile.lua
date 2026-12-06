@@ -179,6 +179,14 @@ function WarlockHudProfile.CreateNormalizer(keys)
             p.consumesSchemaVersion = 1
         end
         if type(p.enabled) ~= "table" then p.enabled = {} end
+        -- Target DoT slots are no longer switched off from their icon tile:
+        -- the tracked effects decide. Clear old tile switch-offs once.
+        if not p.dotSlotTilesV1 and WarlockHudSpecAuras and WarlockHudSpecAuras.IsTargetSlot then
+            for key, value in pairs(p.enabled) do
+                if value == false and WarlockHudSpecAuras.IsTargetSlot(key) then p.enabled[key] = nil end
+            end
+            p.dotSlotTilesV1 = true
+        end
         -- Tracked Auras follow the talent spec by default. A profile saved
         -- before this option that already unchecked a spec-chosen effect
         -- keeps its manual choices. p.enabled itself is never rewritten.

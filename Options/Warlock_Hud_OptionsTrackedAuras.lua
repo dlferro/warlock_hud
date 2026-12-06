@@ -1,4 +1,4 @@
--- Tracked Auras settings page. Built by Options/Warlock_Hud_Options.lua after its shared controls exist.
+-- Target DoTs settings page: tracked effects, icon order and Bane pick. Built by Options/Warlock_Hud_Options.lua after its shared controls exist.
 WarlockHudOptionsTrackedAuras = {}
 
 function WarlockHudOptionsTrackedAuras.Build(context)
@@ -7,8 +7,9 @@ function WarlockHudOptionsTrackedAuras.Build(context)
     local Button, ResetPageButton = context.Button, context.ResetPageButton
     local Profile, MarkChanged = context.Profile, context.MarkChanged
     local refreshers = context.refreshers
+    local LinkedTargetUtilityRows = context.LinkedTargetUtilityRows
 
-    local spells = Panel("Warlock HUD - Tracked Auras")
+    local spells = Panel("Warlock HUD - Target DoTs")
     local specAuras = WarlockHudSpecAuras
     Check(spells, 20, -44, "Start from my talent spec's defaults",
         function() return specAuras.IsAuto(Profile()) end,
@@ -157,7 +158,7 @@ function WarlockHudOptionsTrackedAuras.Build(context)
     DefaultMenu("drain", "Default Drain", -85)
     local function SpellHelp(spell)
         if spell.group == 2 then
-            return "Fear and Banish appear in Utility when enabled."
+            return "Fear and Banish appear in Cooldowns when enabled."
         elseif spell.slot == 2 then
             return "Banes share one Target DoTs icon slot. Enable this aura to make it eligible."
         elseif spell.slot == 3 then
@@ -217,7 +218,7 @@ function WarlockHudOptionsTrackedAuras.Build(context)
         function(value) Profile().dotTimerMilliseconds = value end,
         "Applies to Target DoTs and Multi-Target DoTs. Saves now; native timers update when combat and aura protection allow a rebuild.",
         nil, 22, 5)
-    ResetPageButton(spells, "Tracked Auras", function()
+    ResetPageButton(spells, "Target DoTs", function()
         for _, spell in ipairs(api.Spells) do Profile().enabled[spell.name] = nil end
         Profile().autoTrackedAuras = true
         Profile().dotSpec = nil
@@ -239,5 +240,31 @@ function WarlockHudOptionsTrackedAuras.Build(context)
         GameTooltip:Show()
     end)
     test:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+    -- Icon order: Target DoTs and Cooldowns share one drag area.
+    Text(spells, "Icon order", 20, -590, "GameFontNormalLarge")
+    Text(spells, "Drag the gold grips to reorder, or between the two rows. Which DoTs show is set above; on Cooldowns, the checkmark shows or hides an icon. Move the rows in Edit Mode.",
+        20, -612, "GameFontHighlightSmall"):SetWidth(680)
+    local nameplatesY = LinkedTargetUtilityRows(spells, -650)
+
+    -- Bane pick, under the order grids.
+    local bane = WarlockHudUI.Builder(spells, nameplatesY - 85)
+    bane:Section("Bane pick", "Doom or Agony for the current target.")
+    bane:Row({ type = "toggle", text = "Show Bane pick", key = "banePickEnabled", default = true,
+            tooltip = "A small Doom or Agony icon on the Bane icon in Target DoTs: which Bane to use on your target. Doom when the target has enough time left, Agony otherwise. It learns how long each kind of enemy takes to die in your group, since Forever hides target health in combat.",
+            onChange = function() MarkChanged(false) end },
+        { type = "slider", text = "Doom needs (seconds left)", key = "banePickSeconds",
+          default = 60, min = 15, max = 180, step = 5,
+          tooltip = "Pick Doom only when the target should live at least this long.",
+          onChange = function() MarkChanged(false) end })
+    bane:Row({ type = "slider", text = "New boss: Doom above health %", key = "banePickBossHealth",
+            default = 25, min = 5, max = 90, step = 5,
+            tooltip = "For a boss you haven't killed yet in this group size, pick Doom while its health is above this. The game makes the comparison, so it works while health is hidden.",
+            onChange = function() MarkChanged(false) end },
+        { type = "button", text = "Learned kill times", button = "Forget", width = 90,
+          tooltip = "Clear the kill times Bane pick has learned.",
+          onClick = function()
+              if WarlockHudBanePick then WarlockHudBanePick.ForgetLearned() end
+          end })
     return spells
 end

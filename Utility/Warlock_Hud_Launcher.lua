@@ -482,26 +482,24 @@ local function Create()
     orb:SetScript("OnEnter", function(self)
         if menu and menu:IsShown() then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText("Soul Shards")
         local p = Profile()
         local count = WarlockHudShards and WarlockHudShards.GetCount()
         local keep = p and WarlockHudShards.KeepCount(p)
-        if count then
-            GameTooltip:AddLine(count .. " in your bags" .. (type(keep) == "number" and keep > 0
-                and (", keeping " .. keep) or "") .. ".", 1, 1, 1, true)
+        GameTooltip:SetText("Soul Shards" .. (count and (": " .. count) or ""))
+        if count and type(keep) == "number" and keep > 0 then
+            GameTooltip:AddLine("Keeping " .. keep .. "; the red badge trims extras.", 0.8, 0.8, 0.8, true)
         end
+        -- One line per mouse action, so each does exactly one thing.
         if self:GetAttribute("ringon") then
-            GameTooltip:AddLine("Click: open or close the Utility Bar ring (also in combat).", 0.4, 1, 0.4, true)
-            GameTooltip:AddLine("Right-click a ring button for its choices; your pick becomes its click.",
-                0.4, 1, 0.4, true)
+            GameTooltip:AddDoubleLine("Left-click", "Tool ring", 0.4, 1, 0.4, 1, 1, 1)
+            GameTooltip:AddDoubleLine("Right-click", "Windows menu", 0.4, 1, 0.4, 1, 1, 1)
         else
-            GameTooltip:AddLine("Click: summon queue, Multi-Target, fight review, assignments, settings.", 0.4, 1, 0.4, true)
+            GameTooltip:AddDoubleLine("Click", "Windows menu", 0.4, 1, 0.4, 1, 1, 1)
         end
-        GameTooltip:AddLine("Right-click: Warlock HUD windows (fight review, summon queue...) and settings.", 0.4, 1, 0.4, true)
         if p and p.launcherLocked then
-            GameTooltip:AddLine("Position locked (General settings).", 0.6, 0.6, 0.6, true)
+            GameTooltip:AddDoubleLine("Drag", "Locked", 0.4, 1, 0.4, 0.6, 0.6, 0.6)
         else
-            GameTooltip:AddLine("Drag: move (out of combat). Lock it in Settings > General.", 0.6, 0.6, 0.6, true)
+            GameTooltip:AddDoubleLine("Drag", "Move", 0.4, 1, 0.4, 1, 1, 1)
         end
         GameTooltip:Show()
     end)

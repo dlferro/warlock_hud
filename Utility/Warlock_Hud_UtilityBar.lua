@@ -131,8 +131,7 @@ local function ShowTooltip(button, title, besideFrame)
     GameTooltip:AddLine(action and ("Click: " .. action.label)
         or "Nothing to click: not learned or none in your bags.", 0.4, 1, 0.4, true)
     if button.popup then
-        GameTooltip:AddLine("Right-click (also in combat) or hover: more choices. Your pick becomes the click.",
-            1, 1, 1, true)
+        GameTooltip:AddLine("Right-click: more choices. Your pick becomes the click.", 0.4, 1, 0.4, true)
     end
     GameTooltip:Show()
 end

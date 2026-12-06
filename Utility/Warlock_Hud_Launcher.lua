@@ -392,8 +392,9 @@ WarlockHudFixitsChanged = UpdateFixits
 -- window). The icons are plain frames, so they can come and go in combat;
 -- a secure click layer on top renews the buff, set out of combat only.
 ---------------------------------------------------------------------------
--- Left side first, clear of the trim badge (top right) and the pop-outs.
-local SAT_ANGLES = { 150, 180, 210, 120, 0, 330 }
+-- Up to six, spread evenly around the rim, the first on the left and the
+-- rest clockwise.
+local SAT_ANGLES = { 1, 2, 3, 4, 5, 6 }
 local sats, satClicks, satHolder = {}, {}, nil
 local satClickHolder
 
@@ -510,7 +511,7 @@ local function UpdateSatellites()
         if key and not sat then sat = MakeSat(); sats[index] = sat end
         if sat then
             if key then
-                local angle = math.rad(SAT_ANGLES[index])
+                local angle = math.rad(180 - (index - 1) * 360 / math.min(#keys, #SAT_ANGLES))
                 local x, y = math.cos(angle) * radius, math.sin(angle) * radius
                 local endsAt = WarlockHudExpiring.EndTime(key) or GetTime()
                 local action = api and api.MissingBarAction and api.MissingBarAction(key)

@@ -4,7 +4,10 @@
 WarlockHudSettingsWindow = {}
 
 local Window = WarlockHudSettingsWindow
-local PAGE_WIDTH, PAGE_HEIGHT = 720, 560
+-- Pages are built on a 720x560 canvas; the window shows a little more so
+-- the sidebar fits every page with room for the status line under it.
+local PAGE_WIDTH, PAGE_HEIGHT = 720, 600
+local NAV_ROW = 21
 local SIDEBAR_WIDTH = 184
 local TITLE_HEIGHT = 25
 local PADDING = 8
@@ -22,6 +25,8 @@ local activeKey
 local previews = {}
 local previewHost
 local viewHeight = PAGE_HEIGHT
+local hint, retryButton
+local HINT = "Changes save immediately.\n/whud toggles this window."
 
 -- Pages keep their 720x560 canvas; anything placed below it scrolls. The
 -- page's real height is the lowest shown widget on it.
@@ -213,7 +218,7 @@ end
 
 local function NavButton(parent)
     local button = CreateFrame("Button", nil, parent)
-    button:SetHeight(22)
+    button:SetHeight(NAV_ROW)
     button.background = button:CreateTexture(nil, "BACKGROUND")
     button.background:SetAllPoints(button)
     button.marker = button:CreateTexture(nil, "ARTWORK")
@@ -260,10 +265,10 @@ function Window.Rebuild()
                 navHeaders[headerIndex] = header
             end
             header:ClearAllPoints()
-            header:SetPoint("TOPLEFT", nav, "TOPLEFT", 8, y - (headerIndex > 1 and 8 or 0))
+            header:SetPoint("TOPLEFT", nav, "TOPLEFT", 8, y - (headerIndex > 1 and 6 or 0))
             header:SetText(string.upper(group))
             header:Show()
-            y = y - (headerIndex > 1 and 8 or 0) - 16
+            y = y - (headerIndex > 1 and 6 or 0) - 16
         end
         for _, page in ipairs(pages) do
             if page.group == group and PageVisible(page) then
@@ -277,7 +282,7 @@ function Window.Rebuild()
                 button:SetPoint("TOPRIGHT", nav, "TOPRIGHT", 0, y)
                 button:Show()
                 StyleNav(button, page.key == activeKey, false)
-                y = y - 22
+                y = y - NAV_ROW
             end
         end
     end
@@ -342,14 +347,27 @@ local function CreateWindow()
 
     local nav = CreateFrame("Frame", nil, sidebar)
     nav:SetPoint("TOPLEFT", sidebar, "TOPLEFT", 4, -56)
-    nav:SetPoint("BOTTOMRIGHT", sidebar, "BOTTOMRIGHT", -5, 44)
+    nav:SetPoint("BOTTOMRIGHT", sidebar, "BOTTOMRIGHT", -5, 64)
     frame.nav = nav
 
-    local hint = sidebar:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    hint:SetPoint("BOTTOMLEFT", sidebar, "BOTTOMLEFT", 10, 10)
+    -- Status at the foot of the sidebar: the save hint, or a pending HUD
+    -- update with its Retry button (Window.SetStatus).
+    local footLine = sidebar:CreateTexture(nil, "ARTWORK")
+    footLine:SetHeight(1)
+    footLine:SetPoint("BOTTOMLEFT", sidebar, "BOTTOMLEFT", 8, 58)
+    footLine:SetPoint("BOTTOMRIGHT", sidebar, "BOTTOMRIGHT", -8, 58)
+    footLine:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.2)
+    hint = sidebar:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    hint:SetPoint("TOPLEFT", footLine, "BOTTOMLEFT", 2, -8)
     hint:SetWidth(SIDEBAR_WIDTH - 20)
     hint:SetJustifyH("LEFT")
-    hint:SetText("Changes save immediately.\n/whud toggles this window.")
+    hint:SetText(HINT)
+    retryButton = WarlockHudUI and WarlockHudUI.FlatButton
+        and WarlockHudUI.FlatButton(sidebar, "Retry HUD Update", SIDEBAR_WIDTH - 20, 20)
+    if retryButton then
+        retryButton:SetPoint("BOTTOMLEFT", sidebar, "BOTTOMLEFT", 10, 8)
+        retryButton:Hide()
+    end
 
     -- Pages scroll with the mouse wheel or the bar on the right when they
     -- are taller than the window.
@@ -462,6 +480,25 @@ function Window.Refresh()
     local active = activeKey and pagesByKey[activeKey]
     if active and not PageVisible(active) and frame:IsShown() then
         SelectPage(activeKey)
+    end
+end
+
+-- text nil: the usual hint. Otherwise text in orange, and a Retry button
+-- that runs onRetry (greyed while canRetry is false).
+function Window.SetStatus(text, onRetry, canRetry)
+    if not hint then return end
+    if not text then
+        hint:SetText(HINT)
+        hint:SetTextColor(0.5, 0.5, 0.5)
+        if retryButton then retryButton:Hide() end
+        return
+    end
+    hint:SetText(text)
+    hint:SetTextColor(1, 0.65, 0.25)
+    if retryButton then
+        retryButton:SetScript("OnClick", function() if onRetry then onRetry() end end)
+        retryButton:SetEnabled(canRetry and true or false)
+        retryButton:SetShown(onRetry ~= nil)
     end
 end
 

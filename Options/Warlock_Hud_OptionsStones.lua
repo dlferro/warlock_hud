@@ -2,17 +2,12 @@
 WarlockHudOptionsStones = {}
 
 function WarlockHudOptionsStones.Build(context)
-    local Panel, Text, Check, Button = context.Panel, context.Text, context.Check, context.Button
-    local Profile, RefreshAll = context.Profile, context.RefreshAll
-    local refreshers = context.refreshers
+    local Panel, Profile, RefreshAll = context.Panel, context.Profile, context.RefreshAll
+    local UI = WarlockHudUI
 
-    local stones = Panel("Warlock HUD - Stones", false)
-    Text(stones, "Soulstone", 20, -55, "GameFontNormal")
-    local soulstoneStatus = Text(stones, "", 330, -55, "GameFontHighlightSmall")
-    refreshers[#refreshers + 1] = function()
-        local status = WarlockHudSoulstoneText and WarlockHudSoulstoneText()
-        soulstoneStatus:SetText(status and ("Applied: " .. status) or "")
-    end
+    local stones = Panel("Warlock HUD - Stones")
+    local b = UI.Builder(stones, -50)
+
     local function Stones()
         local profile = Profile()
         profile.stones = profile.stones or {}
@@ -20,55 +15,51 @@ function WarlockHudOptionsStones.Build(context)
     end
     -- Name, countdown and flash draw on the Soulstone row icon, which the
     -- combined bar replaces.
-    local rowIconOnly = WarlockHudOptionsShowWhen(stones, function()
-        return not WarlockHudOptionsModes.Combined()
-    end)
-    local function StoneCheck(y, label, key, defaultOn, tooltip, onChange, parent)
-        Check(parent or stones, 20, y, label,
-            function()
+    local function CombinedBar() return WarlockHudOptionsModes.Combined() end
+    local function Stone(text, key, defaultOn, tooltip, onChange, rowIconOnly)
+        return { type = "toggle", text = text, rebuild = false,
+            tooltip = rowIconOnly and ((tooltip and (tooltip .. " ") or "")
+                .. "Drawn on the Soulstone icon, so it is off while the combined missing bar is on.") or tooltip,
+            disabled = rowIconOnly and CombinedBar or nil,
+            get = function()
                 local value = Stones()[key]
                 return value == nil and defaultOn or value == true
             end,
-            function(value)
+            set = function(value)
                 Stones()[key] = value
                 if onChange then onChange() end
-            end,
-            tooltip, false)
+            end }
     end
-    StoneCheck(-80, "Enable Soulstone tracker", "soulstoneTracker", true)
-    StoneCheck(-115, "Show recipient name", "showSoulstoneName", true,
-        nil, nil, rowIconOnly)
-    StoneCheck(-150, "Show estimated countdown", "showSoulstoneCountdown", true,
-        "Uses a safe out-of-combat aura observation. It may be stale during combat.",
-        nil, rowIconOnly)
-    StoneCheck(-185, "Notify on expiry or uncertain loss", "notifySoulstoneLoss", false)
-    StoneCheck(-220, "Flash Soulstone when available and off cooldown",
-        "soulstoneReadyFlash", true,
-        "Flashes whenever Soulstone is off cooldown, including when you need to create or carry one.",
-        function()
-            if WarlockHudRefreshSoulstoneWarning then
-                WarlockHudRefreshSoulstoneWarning()
-            end
-        end, rowIconOnly)
-    Text(rowIconOnly, "Details appear only while the Soulstone aura is confirmed active.",
-        48, -253, "GameFontHighlightSmall")
-    Text(stones, "Healthstones", 20, -285, "GameFontNormal")
-    StoneCheck(-310, "Track completed Healthstone trades", "distributionTracker", true)
-    StoneCheck(-345, "Auto-place one Healthstone for group members", "autoPlaceHealthstone", false,
-        "Only in an empty trade with a matched group member. You must press Accept yourself.")
-    -- The chat line for a completed trade is on the Notifications page.
-    Text(stones, "Supplied means a completed trade was recorded; current possession is unknown.",
-        48, -380, "GameFontHighlightSmall")
-    local distributionText = Text(stones, "", 20, -410, "GameFontHighlightSmall")
-    distributionText:SetWidth(610)
-    distributionText:SetJustifyH("LEFT")
-    refreshers[#refreshers + 1] = function()
-        distributionText:SetText(WarlockHudDistributionSummary and WarlockHudDistributionSummary()
-            or "Distribution list unavailable")
-    end
-    Button(stones, "Reset supplied list", 20, -500, 155, function()
+
+    b:Section("Soulstone")
+    b:Status(function()
+        local status = WarlockHudSoulstoneText and WarlockHudSoulstoneText()
+        return status and ("Applied: " .. status) or "No Soulstone recorded right now."
+    end)
+    b:Row(Stone("Soulstone tracker", "soulstoneTracker", true),
+        Stone("Show recipient name", "showSoulstoneName", true, nil, nil, true))
+    b:Row(Stone("Show countdown", "showSoulstoneCountdown", true,
+            "Counts down from the cast. It may be stale if the Soulstone is used or removed in combat.", nil, true),
+        Stone("Warn on expiry or loss", "notifySoulstoneLoss", false))
+    b:Row(Stone("Flash when ready", "soulstoneReadyFlash", true,
+            "Flashes whenever Soulstone is off cooldown, including when you need to create or carry one.",
+            function()
+                if WarlockHudRefreshSoulstoneWarning then WarlockHudRefreshSoulstoneWarning() end
+            end, true),
+        { type = "spacer" })
+
+    b:Section("Healthstones")
+    b:Row(Stone("Track completed trades", "distributionTracker", true,
+            "Supplied means a completed trade was recorded; current possession is unknown. The chat line for a trade is on the Notifications page."),
+        Stone("Auto-place one in trades", "autoPlaceHealthstone", false,
+            "Only in an empty trade with a matched group member. You must press Accept yourself."))
+    b:Status(function()
+        return WarlockHudDistributionSummary and WarlockHudDistributionSummary()
+            or "Distribution list unavailable"
+    end, 3)
+    b:Buttons({ { text = "Reset supplied list", width = 160, onClick = function()
         if WarlockHudResetDistribution then WarlockHudResetDistribution() end
         RefreshAll()
-    end)
+    end } })
     return stones
 end

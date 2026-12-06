@@ -6,7 +6,13 @@
 --
 -- Row settings (cfg):
 --   type     "toggle", "slider", "dropdown", "font", "texture", "button",
---            "color" (key, fallback hex), "label" or "spacer"
+--            "color" (key, fallback hex), "stepper", "input", "label" or "spacer"
+--   icon     texture shown before the label
+--   limits   sliders: function returning min, max (re-read on refresh)
+--   onDrag   sliders: function(value) while the thumb moves
+--   format   steppers: function(value) returning the shown text
+--   wrap     steppers: true wraps from max back to min
+--   width    sliders and inputs: control width
 --   text     label; tooltip: hover text for the label
 --   key      profile key to read and write, or get / set functions
 --   default  value shown while the key is nil
@@ -87,7 +93,9 @@ local function Tooltip(owner, title, body)
     owner:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(title or "")
-        if body then GameTooltip:AddLine(body, 1, 1, 1, true) end
+        -- body may be a function, read each time the tooltip opens.
+        local text = type(body) == "function" and body() or body
+        if text then GameTooltip:AddLine(text, 1, 1, 1, true) end
         GameTooltip:Show()
     end)
     owner:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -100,6 +108,96 @@ local function Font(parent, template, size)
         if path then text:SetFont(path, size, flags) end
     end
     return text
+end
+
+-- Flat dark button with a thin gold edge, used instead of Blizzard's red
+-- panel buttons on every page.
+function UI.FlatButton(parent, text, width, height)
+    local button = CreateFrame("Button", nil, parent)
+    button:SetSize(width or 120, height or 24)
+    local back = button:CreateTexture(nil, "BACKGROUND")
+    back:SetAllPoints(button)
+    local edges = {}
+    for _, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
+        local line = button:CreateTexture(nil, "BORDER")
+        if side == "TOP" or side == "BOTTOM" then
+            line:SetHeight(1)
+            line:SetPoint(side .. "LEFT", button, side .. "LEFT")
+            line:SetPoint(side .. "RIGHT", button, side .. "RIGHT")
+        else
+            line:SetWidth(1)
+            line:SetPoint("TOP" .. side, button, "TOP" .. side)
+            line:SetPoint("BOTTOM" .. side, button, "BOTTOM" .. side)
+        end
+        edges[#edges + 1] = line
+    end
+    local label = Font(button, "GameFontNormal", 12)
+    label:SetPoint("LEFT", button, "LEFT", 6, 0)
+    label:SetPoint("RIGHT", button, "RIGHT", -6, 0)
+    label:SetJustifyH("CENTER")
+    label:SetWordWrap(false)
+    button:SetFontString(label)
+    local hovered = false
+    local function Paint()
+        local enabled = button:IsEnabled()
+        back:SetColorTexture(hovered and enabled and 0.16 or 0.09,
+            hovered and enabled and 0.13 or 0.08, hovered and enabled and 0.07 or 0.07, 0.95)
+        for _, line in ipairs(edges) do
+            line:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], enabled and (hovered and 0.8 or 0.4) or 0.15)
+        end
+        if enabled then label:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+        else label:SetTextColor(0.5, 0.5, 0.5) end
+    end
+    button:HookScript("OnEnter", function() hovered = true; Paint() end)
+    button:HookScript("OnLeave", function() hovered = false; Paint() end)
+    button:HookScript("OnEnable", Paint)
+    button:HookScript("OnDisable", Paint)
+    button:SetScript("OnMouseDown", function() label:SetPoint("LEFT", button, "LEFT", 7, -1) end)
+    button:SetScript("OnMouseUp", function() label:SetPoint("LEFT", button, "LEFT", 6, 0) end)
+    button:SetText(text or "")
+    Paint()
+    return button
+end
+
+-- Repaints an older UICheckButtonTemplate checkbox as the gold switch the
+-- row kit uses; its label stays where the page placed it.
+function UI.StyleCheck(check)
+    if check.whudSwitch then return check end
+    check.whudSwitch = true
+    check:SetSize(32, 16)
+    for _, method in ipairs({ "SetNormalTexture", "SetPushedTexture", "SetHighlightTexture",
+        "SetCheckedTexture", "SetDisabledCheckedTexture", "SetDisabledTexture" }) do
+        if check[method] then pcall(check[method], check, "") end
+    end
+    for _, region in ipairs({ check:GetRegions() }) do
+        if region.GetObjectType and region:GetObjectType() == "Texture" then region:SetAlpha(0) end
+    end
+    local track = check:CreateTexture(nil, "BACKGROUND")
+    track:SetAllPoints(check)
+    track:SetAlpha(1)
+    local knob = check:CreateTexture(nil, "ARTWORK")
+    knob:SetSize(12, 12)
+    knob:SetAlpha(1)
+    local function Paint()
+        local on = check:GetChecked() and true or false
+        knob:ClearAllPoints()
+        if on then
+            track:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.85)
+            knob:SetPoint("RIGHT", check, "RIGHT", -2, 0)
+            knob:SetColorTexture(1, 1, 1, 1)
+        else
+            track:SetColorTexture(1, 1, 1, 0.14)
+            knob:SetPoint("LEFT", check, "LEFT", 2, 0)
+            knob:SetColorTexture(0.6, 0.6, 0.62, 1)
+        end
+        check:SetAlpha(check:IsEnabled() and 1 or 0.4)
+    end
+    hooksecurefunc(check, "SetChecked", Paint)
+    check:HookScript("OnClick", Paint)
+    check:HookScript("OnEnable", Paint)
+    check:HookScript("OnDisable", Paint)
+    Paint()
+    return check
 end
 
 ---------------------------------------------------------------------------
@@ -137,6 +235,7 @@ local function Toggle(region, cfg)
 end
 
 local function Clamp(cfg, value)
+    if cfg.limits and (not cfg.min or not cfg.max) then cfg.min, cfg.max = cfg.limits() end
     local step = cfg.step or 1
     value = math.floor(value / step + 0.5) * step
     return math.max(cfg.min, math.min(cfg.max, value))
@@ -183,6 +282,7 @@ local function Slider(region, cfg)
     end
     slider:SetScript("OnValueChanged", function(_, value)
         if not box:HasFocus() then Show(Clamp(cfg, value)) end
+        if cfg.onDrag then pcall(cfg.onDrag, Clamp(cfg, value)) end
     end)
     slider:SetScript("OnMouseUp", function(self) Commit(self:GetValue()) end)
     slider:EnableMouseWheel(true)
@@ -200,6 +300,10 @@ local function Slider(region, cfg)
     end)
     box:SetScript("OnEditFocusLost", function() Show(Get(cfg) or cfg.min) end)
     AddRefresher(function()
+        if cfg.limits then
+            cfg.min, cfg.max = cfg.limits()
+            slider:SetMinMaxValues(cfg.min, cfg.max)
+        end
         local value = Get(cfg) or cfg.min
         slider:SetValue(value)
         Show(value)
@@ -411,13 +515,73 @@ local function TextureDropdown(region, cfg)
 end
 
 local function ButtonControl(region, cfg)
-    local button = CreateFrame("Button", nil, region, "UIPanelButtonTemplate")
-    button:SetSize(cfg.width or 170, 24)
+    local button = UI.FlatButton(region, cfg.button or cfg.text, cfg.width or 170, 24)
     button:SetPoint("RIGHT", region, "RIGHT", -12, 0)
-    button:SetText(cfg.button or cfg.text)
     button:SetScript("OnClick", function() cfg.onClick() end)
     Tooltip(button, cfg.button or cfg.text, cfg.tooltip)
     return button
+end
+
+-- [<] value [>]: steps a number; Shift steps 10 at a time.
+local function Stepper(region, cfg)
+    local holder = CreateFrame("Frame", nil, region)
+    holder:SetSize(cfg.width or 110, 22)
+    holder:SetPoint("RIGHT", region, "RIGHT", -12, 0)
+    local value = Font(holder, "GameFontHighlight", 13)
+    value:SetPoint("CENTER", holder, "CENTER", 0, 0)
+    local function Step(delta)
+        local current = Get(cfg) or cfg.min
+        local nextValue = current + delta
+        if cfg.wrap then
+            local span = cfg.max - cfg.min + 1
+            nextValue = (nextValue - cfg.min) % span + cfg.min
+        else
+            nextValue = math.max(cfg.min, math.min(cfg.max, nextValue))
+        end
+        if nextValue ~= current then Set(cfg, nextValue) end
+    end
+    local less = UI.FlatButton(holder, "<", 22, 22)
+    less:SetPoint("LEFT", holder, "LEFT", 0, 0)
+    less:SetScript("OnClick", function() Step(IsShiftKeyDown() and -10 or -1) end)
+    local more = UI.FlatButton(holder, ">", 22, 22)
+    more:SetPoint("RIGHT", holder, "RIGHT", 0, 0)
+    more:SetScript("OnClick", function() Step(IsShiftKeyDown() and 10 or 1) end)
+    AddRefresher(function()
+        local current = Get(cfg) or cfg.min
+        value:SetText(cfg.format and cfg.format(current) or tostring(current))
+    end)
+    return holder
+end
+
+-- One-line text box; Enter or leaving the box saves through cfg.set (or
+-- cfg.key). cfg.set may return false to reject the text.
+local function Input(region, cfg)
+    local box = CreateFrame("EditBox", nil, region, "InputBoxTemplate")
+    box:SetSize(cfg.width or 200, 22)
+    box:SetPoint("RIGHT", region, "RIGHT", -12, 0)
+    box:SetAutoFocus(false)
+    box:SetMaxLetters(cfg.maxLetters or 140)
+    box:SetFontObject(ChatFontNormal)
+    local function ShowValue()
+        if not box:HasFocus() then
+            box:SetText(tostring(Get(cfg) or ""))
+            box:SetCursorPosition(0)
+        end
+    end
+    local function Save()
+        local text = box:GetText() or ""
+        if text ~= tostring(Get(cfg) or "") then Set(cfg, text) end
+    end
+    box:SetScript("OnEnterPressed", function(self)
+        Save()
+        self:SetText(tostring(Get(cfg) or ""))
+        self:ClearFocus()
+    end)
+    box:SetScript("OnEscapePressed", function(self) self:ClearFocus(); ShowValue() end)
+    box:SetScript("OnEditFocusLost", function() Save(); ShowValue() end)
+    box:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+    AddRefresher(ShowValue)
+    return box
 end
 
 ---------------------------------------------------------------------------
@@ -434,14 +598,18 @@ local function Swatch(region, anchor, swatch)
     local color = button:CreateTexture(nil, "ARTWORK")
     color:SetPoint("TOPLEFT", 2, -2)
     color:SetPoint("BOTTOMRIGHT", -2, 2)
+    -- swatch.get() / swatch.set(r, g, b) / swatch.reset() replace the hex
+    -- key for colours stored another way.
     local function Current()
+        if swatch.get then return swatch.get() end
         local p = Profile()
         return bars.ParseColor(p and p[swatch.key], swatch.fallback)
     end
     local function Save(r, g, b)
         local p = Profile()
         if not p then return end
-        p[swatch.key] = bars.FormatColor(r, g, b)
+        if swatch.set then swatch.set(r, g, b)
+        else p[swatch.key] = bars.FormatColor(r, g, b) end
         color:SetColorTexture(r, g, b)
         if swatch.onChange then swatch.onChange() elseif context.MarkChanged then context.MarkChanged(false) end
     end
@@ -449,8 +617,10 @@ local function Swatch(region, anchor, swatch)
     button:SetScript("OnClick", function(_, mouse)
         if mouse == "RightButton" then
             local p = Profile()
-            if p then p[swatch.key] = nil end
-            Save(Current())
+            if swatch.reset then swatch.reset()
+            elseif p then p[swatch.key] = nil end
+            if not swatch.set then Save(Current()) else color:SetColorTexture(Current()) end
+            if swatch.onChange then swatch.onChange() end
             return
         end
         local r, g, b = Current()
@@ -571,7 +741,24 @@ BuildHalf = function(region, cfg, inPopup)
     local label
     if cfg.type ~= "button" or cfg.button then
         label = Font(region, "GameFontHighlight", inPopup and 12 or 13)
-        label:SetPoint("LEFT", region, "LEFT", inPopup and 12 or 14, 0)
+        local labelX = inPopup and 12 or 14
+        if cfg.icon then
+            local icon = region:CreateTexture(nil, "ARTWORK")
+            icon:SetSize(22, 22)
+            icon:SetPoint("LEFT", region, "LEFT", labelX, 0)
+            icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+            if type(cfg.icon) == "function" then
+                AddRefresher(function()
+                    local texture, r, g, b = cfg.icon()
+                    icon:SetTexture(texture or 134400)
+                    icon:SetVertexColor(r or 1, g or 1, b or 1)
+                end)
+            else
+                icon:SetTexture(cfg.icon)
+            end
+            labelX = labelX + 30
+        end
+        label:SetPoint("LEFT", region, "LEFT", labelX, 0)
         label:SetJustifyH("LEFT")
         label:SetWordWrap(false)
         label:SetText(cfg.text or "")
@@ -590,13 +777,16 @@ BuildHalf = function(region, cfg, inPopup)
     elseif kind == "font" then control = FontDropdown(region, cfg)
     elseif kind == "texture" then control = TextureDropdown(region, cfg)
     elseif kind == "button" then control = ButtonControl(region, cfg)
+    elseif kind == "stepper" then control = Stepper(region, cfg)
+    elseif kind == "input" then control = Input(region, cfg)
     elseif kind == "color" then
         -- A colour square on its own: cfg.key, cfg.fallback, cfg.onChange.
         local right = CreateFrame("Frame", nil, region)
         right:SetSize(1, 1)
         right:SetPoint("RIGHT", region, "RIGHT", -6, 0)
         control = Swatch(region, right, { key = cfg.key, fallback = cfg.fallback,
-            title = cfg.text, onChange = cfg.onChange })
+            title = cfg.text, onChange = cfg.onChange,
+            get = cfg.getColor, set = cfg.setColor, reset = cfg.resetColor })
     end
     -- Dropdown art starts about 16 px inside the template frame.
     local anchor = control
@@ -635,7 +825,7 @@ function UI.Builder(panel, startY)
         width = width - PAD * 2 }, Builder)
 end
 
-function Builder:Section(title, tooltip)
+function Builder:Section(title, tooltip, actions)
     local frame = CreateFrame("Frame", nil, self.panel)
     frame:SetSize(self.width, HEADER_H)
     frame:SetPoint("TOPLEFT", self.panel, "TOPLEFT", PAD, self.y)
@@ -649,6 +839,20 @@ function Builder:Section(title, tooltip)
     line:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
     line:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.25)
     if tooltip then Tooltip(frame, title, tooltip) end
+    -- Small buttons on the right of the header: { { text, onClick, width, tooltip } }.
+    local right = frame
+    for index = #(actions or {}), 1, -1 do
+        local item = actions[index]
+        local button = UI.FlatButton(frame, item.text, item.width or 80, 20)
+        if right == frame then
+            button:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 5)
+        else
+            button:SetPoint("RIGHT", right, "LEFT", -6, 0)
+        end
+        button:SetScript("OnClick", item.onClick)
+        Tooltip(button, item.tooltip and item.text, item.tooltip)
+        right = button
+    end
     self.y = self.y - HEADER_H - 4
     self.index = 0
     return frame
@@ -701,18 +905,38 @@ end
 
 -- Plain buttons in a line: { { text, onClick, width, tooltip }, ... }.
 function Builder:Buttons(list)
+    local buttons = {}
     local x = PAD
     local y = self.y - 10
     for _, item in ipairs(list) do
-        local button = CreateFrame("Button", nil, self.panel, "UIPanelButtonTemplate")
-        button:SetSize(item.width or 140, 24)
+        local button = UI.FlatButton(self.panel, item.text, item.width or 140, 24)
         button:SetPoint("TOPLEFT", self.panel, "TOPLEFT", x, y)
-        button:SetText(item.text)
         button:SetScript("OnClick", item.onClick)
         Tooltip(button, item.tooltip and item.text, item.tooltip)
+        buttons[#buttons + 1] = button
         x = x + (item.width or 140) + 10
     end
     self.y = y - 34
+    return buttons
+end
+
+-- A line of text that is re-read on every refresh (status lines).
+-- lines: room to keep for text that may wrap (default 1).
+function Builder:Status(read, lines)
+    local label = self:Note(" ")
+    self.y = self.y - ((lines or 1) - 1) * 13
+    AddRefresher(function() label:SetText(read() or "") end)
+    return label
+end
+
+-- Free space for a page's own widgets (icon grids, boxes): returns a frame
+-- across the page at the current position.
+function Builder:Custom(height)
+    local frame = CreateFrame("Frame", nil, self.panel)
+    frame:SetSize(self.width, height)
+    frame:SetPoint("TOPLEFT", self.panel, "TOPLEFT", PAD, self.y)
+    self.y = self.y - height - 6
+    return frame
 end
 
 -- "Reset Page" confirmation, as the other pages use.

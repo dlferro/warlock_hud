@@ -4,6 +4,7 @@ WarlockHudOptionsGeneral = {}
 function WarlockHudOptionsGeneral.Build(context)
     local api, general = context.api, context.general
     local Profile, MarkChanged = context.Profile, context.MarkChanged
+    local refreshers = context.refreshers
     local UI = WarlockHudUI
     local b = UI.Builder(general, -50)
 
@@ -73,7 +74,7 @@ function WarlockHudOptionsGeneral.Build(context)
               MarkChanged(false)
           end })
     b:Row(EnabledFlag("Warn about lower-rank spells", "downrankWarnings",
-            "Warns when an action-bar spell is below your highest known rank and after casting a lower rank.",
+            "Warns when an action-bar or pet-bar spell is below your highest known rank, and after you or your demon cast a lower rank.",
             function()
                 if WarlockHudRefreshDownrankWarnings then WarlockHudRefreshDownrankWarnings() end
             end),
@@ -100,6 +101,17 @@ function WarlockHudOptionsGeneral.Build(context)
                 MarkChanged(false)
             end },
         { type = "spacer" })
+
+    b:Section("Floating button", "A small Warlock HUD icon you can put anywhere. Click: summon queue, Multi-Target DoTs, assignments and settings. Right-click: settings. Shift-drag: move.",
+        { { text = "Reset position", width = 120, onClick = function()
+            if WarlockHudLauncher then WarlockHudLauncher.ResetPosition() end
+        end } })
+    local function Launcher() if WarlockHudLauncher then WarlockHudLauncher.Refresh() end end
+    b:Row({ type = "toggle", text = "Show floating button", key = "launcherEnabled", default = true,
+            rebuild = false, onChange = function() MarkChanged(false); Launcher() end },
+        { type = "toggle", text = "Lock position", key = "launcherLocked", default = false, rebuild = false,
+            tooltip = "Stops Shift-drag from moving the button." })
+    refreshers[#refreshers + 1] = function() pcall(Launcher) end
 
     b:Section("HUD recovery")
     b:Note("If you reload during combat, protected HUD elements may appear after combat ends.")

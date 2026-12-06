@@ -171,10 +171,8 @@ local function Text(parent, value, x, y, font)
 end
 
 local function Button(parent, label, x, y, width, onClick)
-    local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-    button:SetSize(width, 24)
+    local button = WarlockHudUI.FlatButton(parent, label, width, 24)
     button:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
-    button:SetText(label)
     button:SetScript("OnClick", onClick)
     return button
 end
@@ -200,12 +198,12 @@ WarlockHudOptionsModes = {
 
 local function Check(parent, x, y, label, getValue, setValue, tooltip, needsRebuild,
     checkSize, labelGap)
-    checkSize = checkSize or 22
-    labelGap = labelGap or 5
+    -- Drawn as the row kit's gold switch (WarlockHudUI.StyleCheck).
+    labelGap = labelGap or 10
     local check = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
-    check:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
-    check:SetSize(checkSize, checkSize)
-    local textOffset = checkSize + labelGap
+    check:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y - 3)
+    WarlockHudUI.StyleCheck(check)
+    local textOffset = 32 + labelGap
     Text(parent, label, x + textOffset, y - 5, "GameFontHighlight")
     check:SetScript("OnClick", function(self)
         setValue(self:GetChecked() and true or false)
@@ -237,40 +235,38 @@ local function RetryHudUpdate()
     RefreshAll()
 end
 
-local function ApplyFooter(parent)
-    local status = Text(parent, "", 20, -530, "GameFontHighlightSmall")
-    local button = Button(parent, "Retry HUD Update", 430, -520, 150, RetryHudUpdate)
-    local function RefreshFooter()
-        button:SetShown(dirty)
-        button:SetEnabled(dirty and CanRebuild())
-        if not dirty then
-            status:SetText("")
-        elseif InCombatLockdown() then
-            status:SetText("Saved; HUD updates after combat.")
-        elseif not CanRebuild() then
-            status:SetText("Saved; waiting for aura access.")
-        else
-            status:SetText("Saved; HUD update pending.")
-        end
+-- "HUD update pending" lives at the bottom of the settings window's
+-- sidebar (one place for every page), with its Retry button.
+local function RefreshFooter()
+    local window = WarlockHudSettingsWindow
+    if not window or not window.SetStatus then return end
+    if not dirty then
+        window.SetStatus(nil)
+    elseif InCombatLockdown() then
+        window.SetStatus("Saved; HUD updates after combat.", RetryHudUpdate, false)
+    elseif not CanRebuild() then
+        window.SetStatus("Saved; waiting for aura access.", RetryHudUpdate, false)
+    else
+        window.SetStatus("Saved; HUD update pending.", RetryHudUpdate, true)
     end
-    parent:SetScript("OnUpdate", function(self, elapsed)
-        if not dirty then return end
-        self.refreshElapsed = (self.refreshElapsed or 0) + elapsed
-        if self.refreshElapsed >= 0.5 then
-            self.refreshElapsed = 0
-            RefreshFooter()
-        end
-    end)
-    refreshers[#refreshers + 1] = RefreshFooter
 end
+refreshers[#refreshers + 1] = RefreshFooter
+local footerTicker = CreateFrame("Frame")
+footerTicker:SetScript("OnUpdate", function(self, elapsed)
+    if not dirty then return end
+    self.elapsed = (self.elapsed or 0) + elapsed
+    if self.elapsed >= 0.5 then
+        self.elapsed = 0
+        RefreshFooter()
+    end
+end)
 
-local function Panel(name, hasFooter)
+local function Panel(name)
     local frame = CreateFrame("Frame")
     frame:SetSize(720, 560)
     frame.title = Text(frame, name, 20, -20, "GameFontNormalLarge")
     frame:SetScript("OnShow", RefreshAll)
     panels[#panels + 1] = frame
-    if hasFooter ~= false then ApplyFooter(frame) end
     return frame
 end
 
@@ -1084,13 +1080,10 @@ local buffLayout = WarlockHudOptionsRows.BuildBuffs({
     Profile = Profile,
     MarkChanged = MarkChanged,
 })
--- Consumes settings sit under the buffs on the same page.
-local consumeHost = CreateFrame("Frame", nil, buffLayout)
-consumeHost:SetSize(720, 1) -- only its contents count toward the page height
-consumeHost:SetPoint("TOPLEFT", buffLayout, "TOPLEFT", 0, -560)
+-- Consumes settings continue under the buffs on the same page.
 WarlockHudOptionsRows.BuildConsumes({
     api = api,
-    host = consumeHost,
+    page = buffLayout,
     Panel = Panel,
     refreshers = refreshers,
     Text = Text,
@@ -1133,39 +1126,20 @@ local spells = WarlockHudOptionsTrackedAuras.Build({
     LinkedTargetUtilityRows = LinkedTargetUtilityRows,
 })
 
-Text(assignmentsPanel, "Assignments Window", 20, -55, "GameFontNormal")
-Text(assignmentsPanel, "Open the group assignment window.",
-    20, -82, "GameFontHighlightSmall")
-Button(assignmentsPanel, "Group Assignments", 20, -108, 165, function()
-    if WarlockHudOpenAssignments then WarlockHudOpenAssignments() end
-end)
-Text(assignmentsPanel, "Scale applies to the Assignments window only.",
-    20, -150, "GameFontHighlightSmall")
-Text(assignmentsPanel, "Window scale", 20, -190, "GameFontHighlight")
-local assignmentScaleValue = Text(assignmentsPanel, "100%", 400, -190,
-    "GameFontHighlight")
-local assignmentScaleSlider = CreateFrame("Slider", nil, assignmentsPanel,
-    "OptionsSliderTemplate")
-assignmentScaleSlider:SetSize(165, 17)
-assignmentScaleSlider:SetPoint("TOPLEFT", assignmentsPanel, "TOPLEFT", 203, -187)
-assignmentScaleSlider:SetMinMaxValues(50, 100)
-assignmentScaleSlider:SetValueStep(5)
-assignmentScaleSlider:SetScript("OnValueChanged", function(_, value)
-    local percent = math.max(50,
-        math.min(100, math.floor(value / 5 + 0.5) * 5))
-    assignmentScaleValue:SetText(percent .. "%")
-    local p = Profile()
-    if p and p.assignmentWindowScale ~= percent / 100 then
-        p.assignmentWindowScale = percent / 100
-        if WarlockHudSetAssignmentWindowScale then
-            WarlockHudSetAssignmentWindowScale(p.assignmentWindowScale)
-        end
-        MarkChanged(false)
-    end
-end)
-refreshers[#refreshers + 1] = function()
-    assignmentScaleSlider:SetValue(math.floor(((Profile().assignmentWindowScale
-        or 1) * 100) / 5 + 0.5) * 5)
+do
+    local b = WarlockHudUI.Builder(assignmentsPanel, -50)
+    b:Note("The group window where Warlocks share curse, banish and summon duties.")
+    b:Section("Assignments window")
+    b:Row({ type = "slider", text = "Window scale %", min = 50, max = 100, step = 5, rebuild = false,
+            get = function() return math.floor((Profile().assignmentWindowScale or 1) * 100 + 0.5) end,
+            set = function(value)
+                Profile().assignmentWindowScale = value / 100
+                if WarlockHudSetAssignmentWindowScale then
+                    WarlockHudSetAssignmentWindowScale(Profile().assignmentWindowScale)
+                end
+            end },
+        { type = "button", text = "Open the window", button = "Group Assignments", width = 160,
+            onClick = function() if WarlockHudOpenAssignments then WarlockHudOpenAssignments() end end })
 end
 
 local profiles = WarlockHudOptionsProfiles.Build({
@@ -1266,36 +1240,38 @@ SettingsWindow.AddPage("bars", "HUD Block", "HUD", WarlockHudOptionsBlock.Build(
 
 -- Utility Bar page: show it, and order or hide its buttons.
 local utilityPanel = Panel("Warlock HUD - Utility Bar")
-Text(utilityPanel, "Clickable warlock tools. Hover Demon, Buffs and Stones out of combat for more choices; move the bar in Edit Mode.",
-    20, -50, "GameFontHighlightSmall")
-Check(utilityPanel, 20, -75, "Show the utility bar",
-    function() return Profile().utilityBarEnabled ~= false end,
-    function(value)
-        Profile().utilityBarEnabled = value
-        if WarlockHudUtilityBar then WarlockHudUtilityBar.Refresh() end
-    end, "Its Shards button replaces the standalone Soul Shards icon.")
-OrderSection(utilityPanel, "Buttons", "utilityBarOrder",
-    { "ubshards", "ubdemon", "ubbuffs", "ubstones", "ubsacrifice", "ubsummon", "ubwindows" }, -120, 5, function()
+do
+    local b = WarlockHudUI.Builder(utilityPanel, -50)
+    b:Note("Clickable warlock tools. Hover Demon, Buffs and Stones out of combat for more choices; move the bar in Edit Mode.")
+    b:Section("Bar")
+    b:Row({ type = "toggle", text = "Show the Utility Bar", rebuild = false,
+            tooltip = "Its Shards button replaces the standalone Soul Shards icon.",
+            get = function() return Profile().utilityBarEnabled ~= false end,
+            set = function(value)
+                Profile().utilityBarEnabled = value
+                if WarlockHudUtilityBar then WarlockHudUtilityBar.Refresh() end
+            end },
+        { type = "slider", text = "Button size", key = "utilityBarSize", min = 16, max = 64 })
+    b:Section("Buttons", "Drag the gold grips to reorder. The checkmark shows or hides a button.")
+    b:Custom(185)
+    local resetOrder = function()
         Profile().utilityBarOrder = { "ubshards", "ubdemon", "ubbuffs", "ubstones", "ubsacrifice", "ubsummon", "ubwindows" }
         for _, key in ipairs(Profile().utilityBarOrder) do Profile().enabled[key] = nil end
         MarkChanged(false)
-    end, 162, 68, true, true, 80, 76)
-Text(utilityPanel, "Drag the gold grips to reorder. The checkmark shows or hides a button.",
-    20, -300, "GameFontHighlightSmall")
-Text(utilityPanel, "Shards: click trims one shard above your keep count (see Soul Shards).",
-    20, -326, "GameFontHighlightSmall")
-Text(utilityPanel, "Demon: click summons your last pick. Buffs: click casts your armor.",
-    20, -344, "GameFontHighlightSmall")
-Text(utilityPanel, "Stones: click uses or creates a Healthstone; hover for Soulstone and weapon stone.",
-    20, -362, "GameFontHighlightSmall")
-Text(utilityPanel, "Windows: click opens the summon queue; right-click shows or hides the Multi-Target DoTs window.",
-    20, -380, "GameFontHighlightSmall")
-Text(utilityPanel, "Icon size", 20, -415, "GameFontNormal")
-SizeSlider(utilityPanel, "Utility button size", "utilityBarSize", 16, 64, 20, -440)
-do
-    local demons = WarlockHudUI.Builder(utilityPanel, -480)
-    demons:Section("Demons")
-    demons:Row({ type = "dropdown", text = "Sayaad", key = "sayaadPick", default = "Succubus",
+    end
+    -- OrderSection draws from y - 29 below its title; the title line sits
+    -- just above the grid box.
+    local gridY = b.y + 185 + 6
+    OrderSection(utilityPanel, "", "utilityBarOrder",
+        { "ubshards", "ubdemon", "ubbuffs", "ubstones", "ubsacrifice", "ubsummon", "ubwindows" }, gridY - 10, 5,
+        resetOrder, 162, 68, true, true, 80, 76)
+    b:Note("Shards: click trims one shard above your keep count (see Soul Shards).\n"
+        .. "Demon: click summons your last pick. Buffs: click casts your armor.\n"
+        .. "Stones: click uses or creates a Healthstone; hover for Soulstone and weapon stone.\n"
+        .. "Windows: click opens the summon queue; right-click shows or hides the Multi-Target DoTs window.")
+    b:Space(8)
+    b:Section("Demons")
+    b:Row({ type = "dropdown", text = "Sayaad", key = "sayaadPick", default = "Succubus",
         tooltip = "Succubus and Incubus have separate summon spells and abilities. When you know both, every demon summon (Utility Bar, missing-demon icon, Demonic Sacrifice steps) uses this one.",
         values = { { key = "Succubus", label = "Succubus" }, { key = "Incubus", label = "Incubus" } } },
         { type = "spacer" })
@@ -1321,40 +1297,24 @@ SettingsWindow.AddPage("stones", "Stones", "Warlock", stones)
 
 -- Reagents page: auto-buy targets used when a vendor opens.
 local reagentsPanel = Panel("Warlock HUD - Reagents")
-Text(reagentsPanel, "When you open a vendor that sells these, Warlock HUD buys up to your target count.",
-    20, -50, "GameFontHighlightSmall")
-Check(reagentsPanel, 20, -75, "Restock reagents automatically at vendors",
-    function() return Profile().restockEnabled == true end,
-    function(value) Profile().restockEnabled = value end,
-    "Buys only what is missing up to each target, never more than the gold cap per visit, and prints what it bought.",
-    false)
-local function ReagentSlider(label, y, minimum, maximum, getValue, setValue, suffix)
-    Text(reagentsPanel, label, 20, y - 5, "GameFontHighlight")
-    local valueText = Text(reagentsPanel, "", 400, y - 5, "GameFontHighlight")
-    local slider = CreateFrame("Slider", nil, reagentsPanel, "OptionsSliderTemplate")
-    slider:SetSize(165, 17)
-    slider:SetPoint("TOPLEFT", reagentsPanel, "TOPLEFT", 210, y - 3)
-    slider:SetMinMaxValues(minimum, maximum)
-    slider:SetValueStep(1)
-    slider:SetObeyStepOnDrag(true)
-    slider:SetScript("OnValueChanged", function(_, value)
-        value = math.floor(value + 0.5)
-        valueText:SetText(value .. (suffix or ""))
-        if getValue() ~= value then setValue(value) end
-    end)
-    refreshers[#refreshers + 1] = function() slider:SetValue(getValue()) end
+do
+    local b = WarlockHudUI.Builder(reagentsPanel, -50)
+    b:Note("When you open a vendor that sells these, Warlock HUD buys up to your target count.")
+    b:Section("Restock")
+    b:Row({ type = "toggle", text = "Restock at vendors", key = "restockEnabled", default = false, rebuild = false,
+            tooltip = "Buys only what is missing up to each target, never more than the gold cap per visit, and prints what it bought." },
+        { type = "slider", text = "Gold cap per visit", min = 1, max = 100, rebuild = false,
+            get = function() return Profile().restockGoldCap or 5 end,
+            set = function(value) Profile().restockGoldCap = value end })
+    b:Section("Targets")
+    local cfgs = {}
+    for _, reagent in ipairs(WarlockHudRestock.Reagents) do
+        cfgs[#cfgs + 1] = { type = "slider", text = reagent.name, min = 0, max = 20, rebuild = false,
+            get = function() return WarlockHudRestock.Target(Profile(), reagent) end,
+            set = function(value) Profile().restockTargets[reagent.key] = value end }
+    end
+    for index = 1, #cfgs, 2 do b:Row(cfgs[index], cfgs[index + 1] or { type = "spacer" }) end
 end
-Text(reagentsPanel, "Targets", 20, -120, "GameFontNormal")
-for index, reagent in ipairs(WarlockHudRestock.Reagents) do
-    ReagentSlider(reagent.name, -150 - (index - 1) * 35, 0, 20,
-        function() return WarlockHudRestock.Target(Profile(), reagent) end,
-        function(value) Profile().restockTargets[reagent.key] = value end)
-end
-local capY = -150 - #WarlockHudRestock.Reagents * 35 - 20
-Text(reagentsPanel, "Spending", 20, capY, "GameFontNormal")
-ReagentSlider("Gold cap per vendor visit", capY - 30, 1, 100,
-    function() return Profile().restockGoldCap or 5 end,
-    function(value) Profile().restockGoldCap = value end, "g")
 SettingsWindow.AddPage("reagents", "Reagents", "Warlock", reagentsPanel)
 SettingsWindow.AddPage("summons", "Summons", "Group", summons)
 SettingsWindow.AddPage("assignments", "Assignments", "Group", assignmentsPanel)

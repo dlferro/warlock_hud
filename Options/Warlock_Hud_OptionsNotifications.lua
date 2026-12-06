@@ -2,49 +2,39 @@
 WarlockHudOptionsNotifications = {}
 
 function WarlockHudOptionsNotifications.Build(context)
-    local Panel, Text, Check = context.Panel, context.Text, context.Check
-    local ResetPageButton = context.ResetPageButton
-    local Profile, MarkChanged = context.Profile, context.MarkChanged
+    local Panel, Profile, MarkChanged = context.Panel, context.Profile, context.MarkChanged
+    local UI = WarlockHudUI
 
     local notifications = Panel("Warlock HUD - Notifications")
-    Text(notifications, "Choose which Warlock actions show a chat notification.",
-        20, -50, "GameFontHighlightSmall")
-    Text(notifications, "Announcements", 20, -85, "GameFontNormal")
-    local notificationChoices = {
-        { "notifySummon", "Ritual of Summoning", -115 },
-        { "notifySoulstone", "Soulstone cast on a player", -180 },
-        { "notifyHealthstone", "Healthstone trade completed", -245 },
-    }
-    for _, choice in ipairs(notificationChoices) do
-        local key = choice[1]
-        Check(notifications, 20, choice[3], choice[2],
-            function() return Profile().enabled[key] ~= false end,
-            function(value)
-                if value then Profile().enabled[key] = nil
-                else Profile().enabled[key] = false end
-            end, nil, false)
+    local b = UI.Builder(notifications, -50)
+    b:Note("Choose which Warlock actions post a chat line. Hover a setting for an example.")
+
+    local keys = { "notifySummon", "notifySoulstone", "notifyHealthstone" }
+    local function Announce(key, text, example)
+        return { type = "toggle", text = text, tooltip = "Example: " .. example, rebuild = false,
+            get = function() return Profile().enabled[key] ~= false end,
+            set = function(value) Profile().enabled[key] = (not value) and false or nil end }
     end
-    Text(notifications, "Example: Summoning Player. Please click the portal.",
-        48, -148, "GameFontHighlightSmall")
-    Text(notifications, "Example: Soulstone cast on Player.",
-        48, -213, "GameFontHighlightSmall")
-    Text(notifications, "Example: Healthstone trade completed with Player.",
-        48, -278, "GameFontHighlightSmall")
-    Text(notifications, "Delivery", 20, -325, "GameFontNormal")
-    Check(notifications, 20, -355, "Send summon and Healthstone trade notices to group chat",
-        function() return Profile().notificationChannel == "GROUP" end,
-        function(value) Profile().notificationChannel = value and "GROUP" or "SELF" end,
-        nil, false)
-    Text(notifications, "When off, summon and trade notices appear only in your chat window.",
-        48, -390, "GameFontHighlightSmall")
-    Text(notifications, "Soulstone goes to party, raid, or instance chat when grouped regardless of this setting.",
-        20, -420, "GameFontHighlightSmall")
-    ResetPageButton(notifications, "Notifications", function()
-        for _, choice in ipairs(notificationChoices) do
-            Profile().enabled[choice[1]] = nil
-        end
+
+    b:Section("Announcements")
+    b:Row(Announce("notifySummon", "Ritual of Summoning", "Summoning Player. Please click the portal."),
+        Announce("notifySoulstone", "Soulstone cast on a player", "Soulstone cast on Player."))
+    b:Row(Announce("notifyHealthstone", "Healthstone trade completed", "Healthstone trade completed with Player."),
+        { type = "spacer" })
+
+    b:Section("Delivery")
+    b:Row({ type = "toggle", text = "Send to group chat", rebuild = false,
+            tooltip = "Summon and Healthstone trade notices go to party, raid or instance chat. Off: they appear only in your chat window.",
+            get = function() return Profile().notificationChannel == "GROUP" end,
+            set = function(value) Profile().notificationChannel = value and "GROUP" or "SELF" end },
+        { type = "spacer" })
+    b:Note("Soulstone goes to party, raid, or instance chat when grouped regardless of this setting.")
+
+    b:Space(6)
+    b:Buttons({ UI.ResetButton("Notifications", function()
+        for _, key in ipairs(keys) do Profile().enabled[key] = nil end
         Profile().notificationChannel = "SELF"
         MarkChanged(false)
-    end)
+    end) })
     return notifications
 end

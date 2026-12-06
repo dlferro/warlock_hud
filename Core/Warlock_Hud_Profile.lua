@@ -123,6 +123,12 @@ function WarlockHudProfile.CreateNormalizer(keys)
         -- One packed bar of missing buffs and consumes. An explicit false keeps
         -- the separate Buffs and Consumes rows; their saved keys are unchanged.
         p.combinedMissingBar = p.combinedMissingBar ~= false
+        -- Floating Warlock HUD button (Utility/Warlock_Hud_Launcher.lua).
+        p.launcherEnabled = p.launcherEnabled ~= false
+        p.launcherLocked = p.launcherLocked == true
+        if type(p.launcherX) ~= "number" or type(p.launcherY) ~= "number" then
+            p.launcherX, p.launcherY = nil, nil
+        end
         -- New profiles show MTD; an explicit saved off choice stays off.
         p.multiDotEnabled = p.multiDotEnabled ~= false
         p.multiDotThreatIndicator = p.multiDotThreatIndicator ~= false

@@ -291,7 +291,72 @@ end
 
 Window.SetPreview("consumes", RowPreview("consumeOrder", "consumeSize", 24))
 Window.SetPreview("buffs", RowPreview("buffOrder", "buffSize", 24))
-Window.SetPreview("procs", RowPreview("procOrder", "procSize", 32))
+-- Procs: the overlay graphic of each enabled proc in its colour, or the
+-- icon row, depending on the display style.
+local PROC_ORDER = { "nightfall", "decimation", "powerinfusion", "soulharvest" }
+local PROC_NAMES = { nightfall = "Shadow Trance", decimation = "Decimation",
+    powerinfusion = "Power Infusion", soulharvest = "Soul Harvest" }
+
+local function ProcIcon(key)
+    local api = WarlockHudAPI
+    for _, proc in ipairs(api and api.Procs or {}) do
+        if proc.key == key then return SpellTexture(proc.ids[1], SpellTexture(proc.name)) end
+    end
+    return 134400
+end
+
+Window.SetPreview("procs", { height = 110,
+    build = function(frame)
+        frame.canvas = NewCanvas(frame)
+        frame.slots = {}
+        for index = 1, #PROC_ORDER do
+            local slot = CreateFrame("Frame", nil, frame.canvas)
+            slot.art = slot:CreateTexture(nil, "ARTWORK")
+            slot.art:SetPoint("TOP", slot, "TOP", 0, 0)
+            slot.icon = NewIcon(slot)
+            slot.label = slot:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            slot.label:SetPoint("BOTTOM", slot, "BOTTOM", 0, 0)
+            frame.slots[index] = slot
+        end
+    end,
+    update = function(frame)
+        local p = Profile()
+        if not p then return end
+        local overlay = WarlockHudProcOverlay
+        local overlayMode = p.procStyle ~= "icons" and overlay
+        local shown = {}
+        for _, key in ipairs(PROC_ORDER) do
+            if not p.enabled or p.enabled[key] ~= false then shown[#shown + 1] = key end
+        end
+        local slotW, slotH = 130, 80
+        FitCanvas(frame.canvas, frame, math.max(1, #shown) * slotW, slotH, 110)
+        for index, slot in ipairs(frame.slots) do
+            local key = shown[index]
+            slot:SetShown(key ~= nil)
+            if key then
+                slot:ClearAllPoints()
+                slot:SetSize(slotW, slotH)
+                slot:SetPoint("TOPLEFT", frame.canvas, "TOPLEFT", (index - 1) * slotW, 0)
+                slot.label:SetText(PROC_NAMES[key])
+                local layer = overlayMode and overlay.Layers and overlay.Layers(key)
+                layer = layer and layer[1]
+                if layer then
+                    slot.icon:Hide()
+                    slot.art:Show()
+                    slot.art:SetSize(60, 60)
+                    slot.art:SetTexture(overlay.ArtPath .. layer.art)
+                    slot.art:SetVertexColor(layer.color[1], layer.color[2], layer.color[3], 1)
+                    slot.art:SetBlendMode("ADD")
+                else
+                    slot.art:Hide()
+                    local size = math.min(p.procSize or 32, 56)
+                    PlaceIcon(slot.icon, size, size, ProcIcon(key))
+                    slot.icon:ClearAllPoints()
+                    slot.icon:SetPoint("TOP", slot, "TOP", 0, -((60 - size) / 2))
+                end
+            end
+        end
+    end })
 
 ---------------------------------------------------------------------------
 -- Soul Shards

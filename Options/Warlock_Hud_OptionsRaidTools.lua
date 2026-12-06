@@ -2,167 +2,86 @@
 WarlockHudOptionsRaidTools = {}
 
 function WarlockHudOptionsRaidTools.Build(context)
-    local Panel, Text, Check, Button = context.Panel, context.Text,
-        context.Check, context.Button
-    local Profile, MarkChanged = context.Profile, context.MarkChanged
+    local Panel, Profile, MarkChanged = context.Panel, context.Profile, context.MarkChanged
     local refreshers = context.refreshers
-    local panel = Panel("Warlock HUD - Raid Tools", true)
+    local UI = WarlockHudUI
+    local panel = Panel("Warlock HUD - Raid Tools")
     local raid = WarlockHudRaidTools
+    local b = UI.Builder(panel, -50)
 
     local function Refresh()
+        MarkChanged(false)
         if raid and raid.Refresh then raid.Refresh() end
     end
-    local function Toggle(x, y, label, key, tooltip, needsRebuild)
-        Check(panel, x, y, label,
-            function() return Profile()[key] ~= false end,
-            function(value)
-                Profile()[key] = value
-                Refresh()
-            end, tooltip, needsRebuild or false)
+    local function Toggle(text, key, tooltip, needsRebuild)
+        return { type = "toggle", text = text, tooltip = tooltip, default = true,
+            get = function() return Profile()[key] ~= false end,
+            set = function(value) Profile()[key] = value end,
+            onChange = needsRebuild and function()
+                MarkChanged()
+                if raid and raid.Refresh then raid.Refresh() end
+            end or Refresh }
     end
 
     -- Curse assignment ------------------------------------------------------
-    Text(panel, "Curse assignment", 20, -55, "GameFontNormal")
-    Text(panel, "Your raid curse. This is the same choice as the Curse column in Group Assignments,",
-        20, -77, "GameFontHighlightSmall")
-    Text(panel, "so other Warlocks using Warlock HUD see it too.",
-        20, -91, "GameFontHighlightSmall")
-    local choices = raid and raid.Curses or {}
-    local curseChecks = {}
-    for index, choice in ipairs(choices) do
-        local x = 20 + (index - 1) * 112
-        local ok, check = pcall(CreateFrame, "CheckButton", nil, panel, "UIRadioButtonTemplate")
-        if not ok or not check then
-            check = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
-        end
-        check:SetPoint("TOPLEFT", panel, "TOPLEFT", x, -112)
-        check:SetSize(20, 20)
-        Text(panel, choice[2], x + 24, -115, "GameFontHighlight")
-        check:SetScript("OnClick", function()
-            if raid then raid.SetCurse(choice[1]) end
-            for _, refresh in ipairs(refreshers) do refresh() end
-        end)
-        curseChecks[#curseChecks + 1] = { check = check, key = choice[1] }
+    b:Section("Curse assignment", "The same choice as the Curse column in Group Assignments, so other Warlocks using Warlock HUD see it too.")
+    local curseValues = {}
+    for _, choice in ipairs(raid and raid.Curses or {}) do
+        curseValues[#curseValues + 1] = { key = choice[1], label = choice[2] }
     end
-    refreshers[#refreshers + 1] = function()
-        local current = raid and raid.CurseKey() or "NONE"
-        local enabled = Profile().assignmentsEnabled ~= false
-        for _, entry in ipairs(curseChecks) do
-            entry.check:SetChecked(entry.key == current)
-            entry.check:SetEnabled(enabled)
-        end
-    end
-
-    Toggle(20, -142, "Warn when my curse is missing on my target", "raidCurseWarn",
-        "The HUD's Curse slot turns red and pulses while your assigned curse is not on your target. Your own curse, or another Warlock's copy, covers the warning.")
-    Toggle(370, -142, "Show another Warlock's copy", "raidCurseOther",
-        "When another Warlock already has your assigned curse on the target, the Curse slot shows it with a teal border and OTHER, so you know yours is not needed. Applies after the HUD rebuilds (out of combat).",
-        true)
-    Toggle(20, -170, "Only in combat", "raidCurseCombatOnly",
-        "Warn only while you are in combat.")
-    Toggle(370, -170, "Only in a party or raid", "raidCurseGroupOnly",
-        "Warn only while you are grouped.")
-    local curseStatus = Text(panel, "", 20, -202, "GameFontHighlightSmall")
-    curseStatus:SetWidth(680)
-    curseStatus:SetJustifyH("LEFT")
-    refreshers[#refreshers + 1] = function()
+    b:Row({ type = "dropdown", text = "My raid curse", values = curseValues,
+            tooltip = "Your raid curse. Other Warlocks using Warlock HUD see it in Group Assignments.",
+            disabled = function() return Profile().assignmentsEnabled == false end,
+            get = function() return raid and raid.CurseKey() or "NONE" end,
+            set = function(key) if raid then raid.SetCurse(key) end end,
+            onChange = function() for _, refresh in ipairs(refreshers) do refresh() end end },
+        Toggle("Warn when it's missing", "raidCurseWarn",
+            "The HUD's Curse slot turns red and pulses while your assigned curse is not on your target. Your own curse, or another Warlock's copy, covers the warning."))
+    b:Row(Toggle("Show another Warlock's copy", "raidCurseOther",
+            "When another Warlock already has your assigned curse on the target, the Curse slot shows it with a teal border and OTHER, so you know yours is not needed. Applies after the HUD rebuilds (out of combat).",
+            true),
+        Toggle("Only in combat", "raidCurseCombatOnly", "Warn only while you are in combat."))
+    b:Row(Toggle("Only in a party or raid", "raidCurseGroupOnly", "Warn only while you are grouped."),
+        { type = "spacer" })
+    b:Status(function()
         local status = raid and raid.CurseStatus and raid.CurseStatus()
-        if status then
-            curseStatus:SetText("|cffffd200Status:|r " .. status)
-        else
-            curseStatus:SetText("|cff7fff7fStatus:|r the warning is armed for your assigned curse.")
-        end
-    end
+        if status then return "|cffffd200Status:|r " .. status end
+        return "|cff7fff7fStatus:|r the warning is armed for your assigned curse."
+    end, 2)
 
     -- Banish / Fear --------------------------------------------------------
-    Text(panel, "Banish and Fear timers", 20, -240, "GameFontNormal")
-    Text(panel, "A bar for your current Banish and Fear target, with its raid marker, and a warning before it ends.",
-        20, -262, "GameFontHighlightSmall")
-    Toggle(20, -284, "Show Banish / Fear timers", "ccEnabled",
-        "Starts a timer when your Banish or Fear lands a cast. Uses your rank's duration. If the client lets addons read the combat log, resists and early breaks are shown too.")
-    Check(panel, 370, -284, "Lock position",
-        function() return Profile().ccLocked == true end,
-        function(value)
-            Profile().ccLocked = value
-            Refresh()
-        end, "When unlocked, drag the timer window to move it (out of combat).", false)
-    Toggle(20, -312, "Play a sound before it ends", "ccSound",
-        "Plays the raid warning sound at the warning time, and when a cast is resisted or breaks early.")
-    Toggle(370, -312, "Center-screen warning", "ccScreenWarning",
-        "Shows a local raid-warning style message. Nothing is sent to chat.")
+    b:Section("Banish and Fear timers", "A bar for your current Banish and Fear target, with its raid marker, and a warning before it ends.")
+    b:Row(Toggle("Banish / Fear timers", "ccEnabled",
+            "Starts a timer when your Banish or Fear lands a cast. Uses your rank's duration. If the client lets addons read the combat log, resists and early breaks are shown too."),
+        { type = "toggle", text = "Lock position", key = "ccLocked", default = false, onChange = Refresh,
+            tooltip = "When unlocked, drag the timer window to move it (out of combat)." })
+    b:Row(Toggle("Sound before it ends", "ccSound",
+            "Plays the raid warning sound at the warning time, and when a cast is resisted or breaks early."),
+        Toggle("Center-screen warning", "ccScreenWarning",
+            "Shows a local raid-warning style message. Nothing is sent to chat."))
+    b:Row({ type = "slider", text = "Warn before end (sec)", key = "ccWarnSeconds", min = 1, max = 15,
+            onChange = Refresh,
+            tooltip = "The bar turns red and pulses, and the warning plays, this many seconds before the timer runs out." },
+        { type = "slider", text = "Timer window scale %", key = "ccScale", min = 50, max = 200, step = 10,
+            onChange = Refresh })
+    b:Buttons({
+        { text = "Test timers", width = 140, onClick = function() if raid then raid.Test() end end },
+        { text = "Reset position", width = 140, onClick = function()
+            if raid then raid.ResetPosition() end
+        end },
+    })
+    b:Status(function()
+        return raid and raid.Status and ("Durations: " .. raid.Status()) or ""
+    end, 2)
+    b:Note("|cff9a9aa0Fear can break early from damage. Without combat log access the bar shows when it should end, not when it broke.|r")
 
-    local function AddSlider(label, key, minimum, maximum, step, y, suffix, tooltip)
-        local labelText = Text(panel, label, 20, y, "GameFontHighlight")
-        local slider = CreateFrame("Slider", nil, panel, "OptionsSliderTemplate")
-        slider:SetSize(200, 17)
-        slider:SetPoint("TOPLEFT", panel, "TOPLEFT", 290, y + 2)
-        slider:SetMinMaxValues(minimum, maximum)
-        slider:SetValueStep(step)
-        local valueText = Text(panel, "", 535, y, "GameFontHighlight")
-        local function Round(value)
-            return math.max(minimum, math.min(maximum,
-                math.floor(value / step + 0.5) * step))
-        end
-        slider:SetScript("OnValueChanged", function(_, value)
-            valueText:SetText(Round(value) .. suffix)
-        end)
-        local function Commit(value)
-            value = Round(value)
-            if Profile()[key] ~= value then
-                Profile()[key] = value
-                MarkChanged(false)
-                Refresh()
-            end
-            slider:SetValue(value)
-        end
-        slider:SetScript("OnMouseUp", function(self) Commit(self:GetValue()) end)
-        Button(panel, "-", 258, y + 4, 24, function() Commit(Profile()[key] - step) end)
-        Button(panel, "+", 500, y + 4, 24, function() Commit(Profile()[key] + step) end)
-        if tooltip then
-            local hover = CreateFrame("Frame", nil, panel)
-            hover:SetAllPoints(labelText)
-            hover:SetScript("OnEnter", function(self)
-                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                GameTooltip:SetText(label)
-                GameTooltip:AddLine(tooltip, 1, 1, 1, true)
-                GameTooltip:Show()
-            end)
-            hover:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        end
-        refreshers[#refreshers + 1] = function()
-            local value = Profile()[key]
-            slider:SetValue(value)
-            valueText:SetText(value .. suffix)
-        end
-    end
-    AddSlider("Warn before it ends", "ccWarnSeconds", 1, 15, 1, -350, " sec",
-        "The bar turns red and pulses, and the warning plays, this many seconds before the timer runs out.")
-    AddSlider("Timer window scale", "ccScale", 50, 200, 10, -385, "%")
-
-    Button(panel, "Test timers", 20, -420, 140, function()
-        if raid then raid.Test() end
-    end)
-    Button(panel, "Reset position", 170, -418, 140, function()
-        if raid then raid.ResetPosition() end
-    end)
-    local ccStatus = Text(panel, "", 20, -455, "GameFontHighlightSmall")
-    ccStatus:SetWidth(680)
-    ccStatus:SetJustifyH("LEFT")
-    refreshers[#refreshers + 1] = function()
-        ccStatus:SetText(raid and raid.Status and ("Durations: " .. raid.Status()) or "")
-    end
-    Text(panel, "Fear can break early from damage. Without combat log access the bar shows when it should end, not when it broke.",
-        20, -475, "GameFontDisableSmall")
-    if raid then
+    if raid and WarlockHudRefreshAssignmentIcons then
         -- Assignments can change from the group window or another Warlock.
-        local previous = WarlockHudRefreshAssignmentIcons
-        if previous then
-            hooksecurefunc("WarlockHudRefreshAssignmentIcons", function()
-                if panel:IsVisible() then
-                    for _, refresh in ipairs(refreshers) do refresh() end
-                end
-            end)
-        end
+        hooksecurefunc("WarlockHudRefreshAssignmentIcons", function()
+            if panel:IsVisible() then
+                for _, refresh in ipairs(refreshers) do refresh() end
+            end
+        end)
     end
     return panel
 end

@@ -1,98 +1,85 @@
 -- Row settings pages. Each page is built by Options/Warlock_Hud_Options.lua after shared controls exist.
 WarlockHudOptionsRows = {}
 
+local GRID_TOP = 10 -- OrderSection's title line sits this far into a Custom block
+
+-- An icon grid (OrderSection) in a Custom block of the builder b, drawn on
+-- parent (the page or one of its ShowWhen layers).
+local function Grid(context, b, parent, height, orderKey, keys, columns, cellWidth, onReset)
+    b:Custom(height)
+    local top = b.y + height + 6
+    local stripX = 20 + math.floor((680 - columns * cellWidth) / 2)
+    context.OrderSection(parent, "", orderKey, keys, top - GRID_TOP, columns, onReset,
+        stripX, 68, true, true, cellWidth, cellWidth)
+end
+
+function WarlockHudOptionsRows.BuildBuffs(context)
+    local api = context.api
+    local Panel = context.Panel
+    local ResetRowValues, DefaultProfile = context.ResetRowValues, context.DefaultProfile
+    local Profile, MarkChanged = context.Profile, context.MarkChanged
+    local UI = WarlockHudUI
+    local function Combined() return WarlockHudOptionsModes.Combined() end
+    local function Separate() return not Combined() end
+
+    local buffLayout = Panel("Warlock HUD - Buffs & Consumes")
+    local b = UI.Builder(buffLayout, -50)
+    buffLayout.whudBuilder = b
+    b:Note("Drag the gold grips to reorder; the corner check shows or hides a tracker. Move the rows in Edit Mode.")
+
+    b:Section("Display", nil, { { text = "Test bar", width = 90, onClick = function()
+        if not api.TestMissingBar then return end
+        if not api.TestMissingBar(15) then
+            print("|cffff7a7aWarlock HUD:|r Turn on the combined bar first. The HUD must be built (out of combat).")
+        end
+    end, tooltip = "Shows Demon Armor / Skin, Soul Link, and every tracked consume in the combined bar as missing for 15 seconds. Click again to stop. Also: /whud testbar" } })
+    b:Row({ type = "toggle", text = "One missing-only bar", key = "combinedMissingBar", default = true,
+            tooltip = "On: one bar shows only your missing self-cast buffs (Demon Armor / Skin, Soul Link) and missing consumes, packed left to right. Group buffs from other players are not shown. Off: separate Buffs and Consumes rows with active timers. While auras are restricted in combat, the bar keeps the last readable state." },
+        { type = "slider", text = "Icon size", key = "buffSize", min = 16, max = 64,
+            tooltip = "Buffs row, and the combined bar." })
+    b:Row({ type = "toggle", text = "Buffs row", key = "buffsEnabled", default = true, rebuild = false,
+            disabled = Combined,
+            tooltip = "Separate rows only. The row stays available in Edit Mode when hidden.",
+            onChange = function()
+                MarkChanged(false)
+                if api.RefreshRowVisibility then api.RefreshRowVisibility() end
+            end },
+        { type = "toggle", text = "Colour when active", disabled = Combined,
+            tooltip = "Separate rows only. On (default): colour when active, grey when missing. Off reverses the colours. Missing-buff pulses stay red. The combined bar always shows its icons in colour.",
+            get = function() return Profile().colorActiveBuffs ~= false end,
+            set = function(value) Profile().colorActiveBuffs = (not value) and false or nil end })
+    b:Note("Combined bar: only self-cast buffs (Demon Armor / Skin, Soul Link) plus consumes. Group buffs, sacrifice buffs and Unending Breath show only in the separate Buffs row, where missing group buffs pulse when your group has the matching class.")
+
+    -- Separate rows order the Buffs row; the combined bar has one order for
+    -- its self-cast buffs and consumes together.
+    b:Section("Icons")
+    local separateBuffs = WarlockHudOptionsShowWhen(buffLayout, Separate)
+    local combinedItems = WarlockHudOptionsShowWhen(buffLayout, Combined)
+    local mark = b.y
+    Grid(context, b, separateBuffs, 175, "buffOrder", api.BuffKeys, 8, 50, function()
+        ResetRowValues("buffSize", "buffOrder", api.BuffKeys, DefaultProfile())
+        Profile().colorActiveBuffs = nil
+        MarkChanged()
+    end)
+    b.y = mark
+    Grid(context, b, combinedItems, 190, "missingBarOrder", api.MissingBarKeys,
+        math.ceil(#api.MissingBarKeys / 2), 50, function()
+            ResetRowValues("buffSize", "missingBarOrder", {}, DefaultProfile())
+            MarkChanged()
+        end)
+    return buffLayout
+end
+
+-- Built onto the Buffs & Consumes page, under the buffs (context.page).
 function WarlockHudOptionsRows.BuildConsumes(context)
     local api = context.api
-    local Panel, Text, Check = context.Panel, context.Text, context.Check
-    local SizeSlider, OrderSection = context.SizeSlider, context.OrderSection
-    local ResetRowValues, ResetPageButton = context.ResetRowValues, context.ResetPageButton
+    local ResetRowValues = context.ResetRowValues
     local DefaultProfile, Profile, MarkChanged = context.DefaultProfile, context.Profile, context.MarkChanged
-
-    -- Built into the lower half of the Buffs & Consumes page (context.host).
-    local consumeLayout = context.host
-    Text(consumeLayout, "Consumes", 20, -20, "GameFontNormalLarge")
-    -- Size and the consume grid only apply to the separate Consumes row;
-    -- with the combined bar they hide and the rest moves up.
-    local separate = WarlockHudOptionsShowWhen(consumeLayout, function()
-        return not WarlockHudOptionsModes.Combined()
-    end)
-    local rest = CreateFrame("Frame", nil, consumeLayout)
-    rest:SetSize(720, 1)
-    rest:SetPoint("TOPLEFT", consumeLayout, "TOPLEFT", 0, 0)
-    context.refreshers[#context.refreshers + 1] = function()
-        rest:ClearAllPoints()
-        rest:SetPoint("TOPLEFT", consumeLayout, "TOPLEFT", 0,
-            WarlockHudOptionsModes.Combined() and 255 or 0)
-    end
-    Text(consumeLayout, "Tile checkboxes enable or disable each tracker. Drag gold grips to reorder; move row in Edit Mode.",
-        20, -50, "GameFontHighlightSmall")
-    Check(consumeLayout, 20, -80, "Enable Consumes row",
-        function() return Profile().consumesEnabled ~= false end,
-        function(value)
-            Profile().consumesEnabled = value
-            if api.RefreshRowVisibility then api.RefreshRowVisibility() end
-        end, "The row stays movable in Edit Mode when disabled. In the combined bar, this hides consumes from the bar.", false)
-    Text(separate, "Icon size", 20, -125, "GameFontNormal")
-    SizeSlider(separate, "Consume icon size", "consumeSize", 16, 64, 20, -150)
-    local trackedFrame = CreateFrame("Frame", nil, separate)
-    trackedFrame:SetSize(504, 144)
-    trackedFrame:SetPoint("TOPLEFT", consumeLayout, "TOPLEFT", 50, -221)
-    local trackedBackground = trackedFrame:CreateTexture(nil, "BACKGROUND")
-    trackedBackground:SetAllPoints(trackedFrame)
-    trackedBackground:SetColorTexture(0.025, 0.035, 0.05, 0.55)
-    for _, edgeInfo in ipairs({
-        { "TOP", trackedFrame:GetWidth(), 1 },
-        { "BOTTOM", trackedFrame:GetWidth(), 1 },
-        { "LEFT", 1, trackedFrame:GetHeight() },
-        { "RIGHT", 1, trackedFrame:GetHeight() },
-    }) do
-        local edge = trackedFrame:CreateTexture(nil, "BORDER")
-        edge:SetSize(edgeInfo[2], edgeInfo[3])
-        edge:SetPoint(edgeInfo[1], trackedFrame, edgeInfo[1])
-        edge:SetColorTexture(0.7, 0.54, 0.2, 0.75)
-    end
-    OrderSection(separate, "Tracked consumables", "consumeOrder", api.ConsumeKeys,
-        -185, 6, function()
-            local defaults = DefaultProfile()
-            ResetRowValues("consumeSize", "consumeOrder", api.ConsumeKeys, defaults)
-            for _, key in ipairs(api.ConsumeKeys) do
-                Profile().enabled[key] = defaults.enabled[key]
-            end
-            Profile().consumeReminders = defaults.consumeReminders
-            Profile().colorActiveConsumes = nil
-            MarkChanged()
-        end, 80, 68, true, true, 74, 70)
-    Text(rest, "Reminder settings", 20, -380, "GameFontNormal")
-    Text(rest, "Reminder checkboxes control flashing alerts only; tile checks control tracker visibility.",
-        20, -400, "GameFontHighlightSmall")
-    for index, option in ipairs({
-        { "wellfed", "Well Fed" }, { "flask", "Flask" },
-        { "spelldamage", "Spell Damage" }, { "shadow", "Shadow Damage" },
-        { "fire", "Fire Damage" }, { "wizardoil", "Weapon Stone" },
-        { "weaponoil", "Wizard Oil" },
-        { "manaregen", "Mana Regeneration" }, { "owl", "Owl" },
-        { "wickedregen", "Wicked Regen" },
-        { "greaterfortitude", "Greater Fortitude" },
-        { "phalanx", "Phalanx" }, { "whale", "Whale" },
-    }) do
-        local key, label = option[1], option[2]
-        Check(rest, 20 + ((index - 1) % 5) * 140,
-            -420 - math.floor((index - 1) / 5) * 26, label,
-            function() return Profile().consumeReminders[key] == true end,
-            function(value)
-                Profile().consumeReminders[key] = value
-                if api.RefreshConsumableGlows then api.RefreshConsumableGlows() end
-            end, "Only flashes when this tracker is enabled and the effect is confirmed missing.",
-            false)
-    end
-    Text(rest, "Appearance", 20, -500, "GameFontNormal")
-    Check(rest, 125, -496, "Color when active; grey when missing",
-        function() return Profile().colorActiveConsumes ~= false end,
-        function(value)
-            if value then Profile().colorActiveConsumes = nil
-            else Profile().colorActiveConsumes = false end
-        end, "On (default): color when active, grey when missing. Off reverses the colors.")
-    ResetPageButton(rest, "Consumes", function()
+    local UI = WarlockHudUI
+    local page = context.page
+    local b = page.whudBuilder
+    local function Combined() return WarlockHudOptionsModes.Combined() end
+    local function ResetConsumes()
         local defaults = DefaultProfile()
         ResetRowValues("consumeSize", "consumeOrder", api.ConsumeKeys, defaults)
         for _, key in ipairs(api.ConsumeKeys) do
@@ -103,187 +90,124 @@ function WarlockHudOptionsRows.BuildConsumes(context)
         Profile().showOutOfCombat.consumes = nil
         Profile().colorActiveConsumes = nil
         MarkChanged()
-    end, 450, -496)
-    return consumeLayout
-end
-
-function WarlockHudOptionsRows.BuildBuffs(context)
-    local api = context.api
-    local Panel, Text, Check = context.Panel, context.Text, context.Check
-    local SizeSlider, OrderSection = context.SizeSlider, context.OrderSection
-    local ResetRowValues, DefaultProfile = context.ResetRowValues, context.DefaultProfile
-    local Profile, MarkChanged = context.Profile, context.MarkChanged
-
-    local buffLayout = Panel("Warlock HUD - Buffs & Consumes")
-    Text(buffLayout, "Top-right checks enable or disable each buff. Drag grips to reorder; move row in Edit Mode.",
-        20, -50, "GameFontHighlightSmall")
-    local separateOnly = WarlockHudOptionsShowWhen(buffLayout, function()
-        return not WarlockHudOptionsModes.Combined()
-    end)
-    Check(separateOnly, 430, -78, "Enable Buffs row",
-        function() return Profile().buffsEnabled ~= false end,
-        function(value)
-            Profile().buffsEnabled = value
-            if api.RefreshRowVisibility then api.RefreshRowVisibility() end
-        end,
-        "Show or hide the Buffs row. The row stays available in Edit Mode when disabled.",
-        false)
-    Text(buffLayout, "Icon size", 20, -85, "GameFontNormal")
-    SizeSlider(buffLayout, "Buff icon size", "buffSize", 16, 64, 20, -110)
-    local trackedFrame = CreateFrame("Frame", nil, buffLayout)
-    trackedFrame:SetSize(504, 152)
-    trackedFrame:SetPoint("TOPLEFT", buffLayout, "TOPLEFT", 50, -201)
-    local trackedBackground = trackedFrame:CreateTexture(nil, "BACKGROUND")
-    trackedBackground:SetAllPoints(trackedFrame)
-    trackedBackground:SetColorTexture(0.025, 0.035, 0.05, 0.55)
-    for _, edgeInfo in ipairs({
-        { "TOP", trackedFrame:GetWidth(), 1 },
-        { "BOTTOM", trackedFrame:GetWidth(), 1 },
-        { "LEFT", 1, trackedFrame:GetHeight() },
-        { "RIGHT", 1, trackedFrame:GetHeight() },
-    }) do
-        local edge = trackedFrame:CreateTexture(nil, "BORDER")
-        edge:SetSize(edgeInfo[2], edgeInfo[3])
-        edge:SetPoint(edgeInfo[1], trackedFrame, edgeInfo[1])
-        edge:SetColorTexture(0.7, 0.54, 0.2, 0.75)
     end
-    -- Separate rows order the Buffs row; the combined bar has one order for
-    -- its self-cast buffs and consumes together.
-    local separateBuffs = CreateFrame("Frame", nil, buffLayout)
-    separateBuffs:SetAllPoints(buffLayout)
-    local combinedItems = CreateFrame("Frame", nil, buffLayout)
-    combinedItems:SetAllPoints(buffLayout)
-    context.refreshers[#context.refreshers + 1] = function()
-        local combined = Profile().combinedMissingBar ~= false
-        separateBuffs:SetShown(not combined)
-        combinedItems:SetShown(combined)
-        if buffLayout.title then
-            buffLayout.title:SetText("Warlock HUD - Buffs & Consumes")
+
+    b:Space(10)
+    b:Section("Consumes", nil, { UI.ResetButton("Consumes", ResetConsumes) })
+    b:Row({ type = "toggle", text = "Show consumes", key = "consumesEnabled", default = true, rebuild = false,
+            tooltip = "The row stays movable in Edit Mode when hidden. In the combined bar, this hides consumes from the bar.",
+            onChange = function()
+                MarkChanged(false)
+                if api.RefreshRowVisibility then api.RefreshRowVisibility() end
+            end },
+        { type = "toggle", text = "Colour when active",
+            tooltip = "On (default): colour when active, grey when missing. Off reverses the colours.",
+            get = function() return Profile().colorActiveConsumes ~= false end,
+            set = function(value) Profile().colorActiveConsumes = (not value) and false or nil end })
+
+    b:Section("Flash when missing", "These control flashing alerts only. The tile checks below (or in the combined bar's icons) control which trackers show. A reminder flashes only when its tracker is on and the effect is confirmed missing.")
+    local reminders = {
+        { "wellfed", "Well Fed" }, { "flask", "Flask" },
+        { "spelldamage", "Spell Damage" }, { "shadow", "Shadow Damage" },
+        { "fire", "Fire Damage" }, { "wizardoil", "Weapon Stone" },
+        { "weaponoil", "Wizard Oil" }, { "manaregen", "Mana Regeneration" },
+        { "owl", "Owl" }, { "wickedregen", "Wicked Regen" },
+        { "greaterfortitude", "Greater Fortitude" }, { "phalanx", "Phalanx" },
+        { "whale", "Whale" },
+    }
+    local cfgs = {}
+    for _, option in ipairs(reminders) do
+        local key = option[1]
+        cfgs[#cfgs + 1] = { type = "toggle", text = option[2], rebuild = false,
+            get = function() return Profile().consumeReminders[key] == true end,
+            set = function(value) Profile().consumeReminders[key] = value end,
+            onChange = function()
+                MarkChanged(false)
+                if api.RefreshConsumableGlows then api.RefreshConsumableGlows() end
+            end }
+    end
+    for index = 1, #cfgs, 2 do b:Row(cfgs[index], cfgs[index + 1] or { type = "spacer" }) end
+
+    -- The consume row's own size and order only apply to separate rows;
+    -- the combined bar orders its consumes with the icons above.
+    local separate = WarlockHudOptionsShowWhen(page, function() return not Combined() end)
+    local sb = UI.Builder(separate, b.y)
+    sb:Section("Consumes row", "Separate rows only. With the combined bar, consumes are ordered with the bar's icons above.")
+    sb:Row({ type = "slider", text = "Icon size", key = "consumeSize", min = 16, max = 64 }, { type = "spacer" })
+    Grid(context, sb, separate, 245, "consumeOrder", api.ConsumeKeys, 6, 74, function()
+        local defaults = DefaultProfile()
+        ResetRowValues("consumeSize", "consumeOrder", api.ConsumeKeys, defaults)
+        for _, key in ipairs(api.ConsumeKeys) do
+            Profile().enabled[key] = defaults.enabled[key]
         end
-    end
-    OrderSection(separateBuffs, "Player buffs", "buffOrder", api.BuffKeys, -165, 8, function()
-        ResetRowValues("buffSize", "buffOrder", api.BuffKeys, DefaultProfile())
-        Profile().colorActiveBuffs = nil
+        Profile().consumeReminders = defaults.consumeReminders
+        Profile().colorActiveConsumes = nil
         MarkChanged()
-    end, 102, 68, true, true, 50, 50)
-    -- 17 items: 9 columns keep them in two rows inside the framed area.
-    local combinedColumns = math.ceil(#api.MissingBarKeys / 2)
-    OrderSection(combinedItems, "Combined bar items", "missingBarOrder", api.MissingBarKeys,
-        -165, combinedColumns, function()
-            ResetRowValues("buffSize", "missingBarOrder", {}, DefaultProfile())
-            MarkChanged()
-        end, 50 + (504 - combinedColumns * 50) / 2, 68, true, true, 50, 50)
-    Text(buffLayout, "Display", 20, -390, "GameFontNormal")
-    Check(buffLayout, 20, -408, "One missing-only bar for buffs and consumes",
-        function() return Profile().combinedMissingBar ~= false end,
-        function(value) Profile().combinedMissingBar = value end,
-        "On: one bar shows only your missing self-cast buffs (Demon Armor / Skin, Soul Link) and missing consumes, packed left to right. Group buffs from other players are not shown. Off: separate Buffs and Consumes rows with active timers. While auras are restricted in combat, the bar keeps the last readable state.")
-    local testButton = context.Button(buffLayout, "Test bar", 470, -406, 110, function(self)
-        if not api.TestMissingBar then return end
-        if not api.TestMissingBar(15) then
-            print("|cffff7a7aWarlock HUD:|r Turn on the combined bar first. The HUD must be built (out of combat).")
-        end
     end)
-    testButton:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText("Test bar")
-        GameTooltip:AddLine("Shows Demon Armor / Skin, Soul Link, and every tracked consume in the combined bar as missing for 15 seconds. Click again to stop. Also: /whud testbar", 1, 1, 1, true)
-        GameTooltip:Show()
-    end)
-    testButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    Text(buffLayout, "Combined bar: only self-cast buffs (Demon Armor / Skin, Soul Link) plus consumes.",
-        20, -436, "GameFontHighlightSmall")
-    Text(buffLayout, "Group buffs, sacrifice buffs, and Unending Breath show only in the separate Buffs row.",
-        20, -454, "GameFontHighlightSmall")
-    Text(buffLayout, "Separate rows: missing group buffs pulse when your group has the matching class.",
-        20, -472, "GameFontHighlightSmall")
-    Check(separateOnly, 20, -490, "Color when active; grey when missing (separate rows)",
-        function() return Profile().colorActiveBuffs ~= false end,
-        function(value)
-            if value then Profile().colorActiveBuffs = nil
-            else Profile().colorActiveBuffs = false end
-        end,
-        "Separate rows only. On (default): color when active, grey when missing. Off reverses the colors. Missing-buff pulses stay red. The combined bar always shows its icons in color.")
-    return buffLayout
+    return page
 end
 
 function WarlockHudOptionsRows.BuildProcs(context)
     local api = context.api
-    local Panel, Text = context.Panel, context.Text
-    local SizeSlider, OrderSection = context.SizeSlider, context.OrderSection
-    local ResetRowValues, DefaultProfile = context.ResetRowValues, context.DefaultProfile
-    local MarkChanged = context.MarkChanged
-    local function OverlayMode() return context.Profile().procStyle ~= "icons" end
+    local Panel, Profile, MarkChanged = context.Panel, context.Profile, context.MarkChanged
+    local UI = WarlockHudUI
+    local function OverlayMode() return Profile().procStyle ~= "icons" end
+    local function IconMode() return not OverlayMode() end
 
     local procLayout = Panel("Warlock HUD - Procs")
-    Text(procLayout, "Procs show only while active. Untick a proc to never show it.",
-        20, -50, "GameFontHighlightSmall")
+    local b = UI.Builder(procLayout, -50)
+    b:Note("Procs show only while active. Turn one off to never show it.")
 
-    -- Active procs: one checkbox each.
-    Text(procLayout, "Active procs", 20, -85, "GameFontNormal")
-    for index, key in ipairs(api.ProcKeys) do
-        local name = key
+    local function ProcName(key)
         for _, proc in ipairs(api.Procs or {}) do
-            if proc.key == key then name = proc.name end
+            if proc.key == key then return proc.name end
         end
-        local x = 20 + (index - 1) * 170
-        local icon = procLayout:CreateTexture(nil, "ARTWORK")
-        icon:SetSize(22, 22)
-        icon:SetPoint("TOPLEFT", procLayout, "TOPLEFT", x + 26, -112)
-        icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        return key
+    end
+    local function ProcIcon(key)
         for _, proc in ipairs(api.Procs or {}) do
             if proc.key == key then
-                icon:SetTexture(C_Spell.GetSpellTexture(proc.ids[1]) or C_Spell.GetSpellTexture(proc.name))
+                return C_Spell.GetSpellTexture(proc.ids[1]) or C_Spell.GetSpellTexture(proc.name)
             end
         end
-        context.Check(procLayout, x, -112, "      " .. name,
-            function() return context.Profile().enabled[key] ~= false end,
-            function(value) context.Profile().enabled[key] = value and true or false end)
     end
 
-    -- Display.
-    Text(procLayout, "Display", 20, -160, "GameFontNormal")
-    context.Check(procLayout, 20, -188, "Show procs as overlays around your character",
-        function() return OverlayMode() end,
-        function(value) context.Profile().procStyle = value and "overlay" or "icons" end,
-        "WeakAuras-style designs around your character, using ForeverAuras' Power Auras art. Choose each proc's graphic, colour, position and scale below. Off: a row of proc icons, placed in Edit Mode.")
-    context.Check(procLayout, 20, -220, "Graphic drains from the top as the proc runs out",
-        function() return context.Profile().procArtTimer ~= false end,
-        function(value) context.Profile().procArtTimer = value and true or false end,
-        "Uses each overlay graphic as a timer: full when the proc starts, gone when it ends.")
-    context.Button(procLayout, "Test procs", 20, -260, 120, function()
+    b:Section("Procs")
+    local toggles = {}
+    for _, key in ipairs(api.ProcKeys) do
+        toggles[#toggles + 1] = { type = "toggle", text = ProcName(key), icon = ProcIcon(key),
+            get = function() return Profile().enabled[key] ~= false end,
+            set = function(value) Profile().enabled[key] = value and true or false end }
+    end
+    for index = 1, #toggles, 2 do b:Row(toggles[index], toggles[index + 1] or { type = "spacer" }) end
+
+    b:Section("Display", nil, { { text = "Test procs", width = 100, onClick = function()
         if not (WarlockHudPreview and WarlockHudPreview.Procs()) then
             print("|cffff7a7aWarlock HUD:|r The HUD must be built and a proc enabled to preview.")
         end
-    end)
-    Text(procLayout, "Plays each enabled proc in turn, as it will appear.",
-        154, -266, "GameFontHighlightSmall")
+    end, tooltip = "Plays each enabled proc in turn, as it will appear." } })
+    b:Row({ type = "toggle", text = "Overlays around your character",
+            tooltip = "WeakAuras-style designs around your character, using ForeverAuras' Power Auras art. Choose each proc's graphic, colour, position and scale below. Off: a row of proc icons, placed in Edit Mode.",
+            get = OverlayMode,
+            set = function(value) Profile().procStyle = value and "overlay" or "icons" end },
+        { type = "toggle", text = "Graphic drains as it runs out", key = "procArtTimer", default = true,
+            disabled = IconMode,
+            tooltip = "Uses each overlay graphic as a timer: full when the proc starts, gone when it ends." })
+    b:Row({ type = "slider", text = "Icon size (icon row)", key = "procSize", min = 20, max = 64,
+            disabled = OverlayMode, tooltip = "Only for the icon row. Move the row in Edit Mode." },
+        { type = "spacer" })
 
-    -- Icon mode only: the icon size (the row is placed in Edit Mode).
-    local iconLayer = WarlockHudOptionsShowWhen(procLayout, function() return not OverlayMode() end)
-    Text(iconLayer, "Proc icons", 20, -315, "GameFontNormal")
-    SizeSlider(iconLayer, "Icon size", "procSize", 20, 64, 20, -342)
-    Text(iconLayer, "Move the icon row in Edit Mode.", 20, -380, "GameFontHighlightSmall")
-
-    -- Overlay mode only: each proc's graphic, colour, position and scale.
+    -- Overlay mode: each proc's graphic, colour, position and scale.
     -- Positions start at the centre of the screen (0, 0).
     local overlay = WarlockHudProcOverlay
     if not overlay then return procLayout end
-    local layer = WarlockHudOptionsShowWhen(procLayout, OverlayMode)
-    Text(layer, "Overlay graphics", 20, -315, "GameFontNormal")
-    Text(layer, "Arrows change the graphic (Shift: 10 at a time). X and Y are offsets from the screen centre. Show toggles a live preview.",
-        20, -335, "GameFontHighlightSmall")
+    b:Note("Shift-click the arrows to step 10 graphics at a time. X and Y are offsets from the screen centre; drag a slider while Preview is on to see it move.")
+    local order = { "nightfall", "decimation", "powerinfusion", "soulharvest" }
     local names = { nightfall = "Shadow Trance", decimation = "Decimation",
         powerinfusion = "Power Infusion", soulharvest = "Soul Harvest" }
-    local order = { "nightfall", "decimation", "powerinfusion", "soulharvest" }
-    local function Art(key)
-        return tonumber(context.Profile().procArt[key]) or overlay.Designs[key][1].art
-    end
-    local function ColorIndex(key)
-        local p = context.Profile()
-        for index, color in ipairs(overlay.Colors) do
-            if color.key == p.procArtColor[key] then return index end
-        end
+    local colorValues = { { key = nil, label = "Default" } }
+    for _, color in ipairs(overlay.Colors) do
+        colorValues[#colorValues + 1] = { key = color.key, label = color.label }
     end
     -- A held preview is rebuilt so it shows the new pick.
     local function Changed()
@@ -293,114 +217,59 @@ function WarlockHudOptionsRows.BuildProcs(context)
             WarlockHudPreview.ProcOverlay(held, true)
         end
     end
-    local ROW = 112
-    for index, key in ipairs(order) do
-        local y = -370 - (index - 1) * ROW
-        -- Card behind each proc.
-        local card = layer:CreateTexture(nil, "BACKGROUND")
-        card:SetPoint("TOPLEFT", layer, "TOPLEFT", 14, y + 8)
-        card:SetSize(680, ROW - 14)
-        card:SetColorTexture(0.025, 0.035, 0.05, 0.55)
-        Text(layer, names[key], 28, y - 8, "GameFontNormal")
-
-        -- Line 1: graphic, colour, preview, reset.
-        local swatch = layer:CreateTexture(nil, "ARTWORK")
-        swatch:SetSize(36, 36)
-        swatch:SetPoint("TOPLEFT", layer, "TOPLEFT", 170, y)
-        local back = layer:CreateTexture(nil, "BORDER")
-        back:SetAllPoints(swatch)
-        back:SetColorTexture(0, 0, 0, 0.8)
-        local function Step(delta)
-            local value = (Art(key) + delta - 1) % overlay.ArtCount + 1
-            context.Profile().procArt[key] = value
-            Changed()
+    for _, key in ipairs(order) do
+        local function Art() return tonumber(Profile().procArt[key]) or overlay.Designs[key][1].art end
+        local function Offset(field, id, text)
+            return { type = "slider", text = text, min = -400, max = 400, width = 140,
+                disabled = IconMode, onChange = Changed,
+                get = function() return tonumber(Profile()[field][key]) or 0 end,
+                set = function(value) Profile()[field][key] = value ~= 0 and value or nil end,
+                onDrag = function(value)
+                    if WarlockHudPreview and WarlockHudPreview.MoveProc then
+                        WarlockHudPreview.MoveProc(key, id, value)
+                    end
+                end }
         end
-        context.Button(layer, "<", 220, y - 6, 24, function() Step(IsShiftKeyDown() and -10 or -1) end)
-        local number = Text(layer, "", 252, y - 12, "GameFontHighlight")
-        context.Button(layer, ">", 296, y - 6, 24, function() Step(IsShiftKeyDown() and 10 or 1) end)
-        local colorButton = context.Button(layer, "", 340, y - 6, 96, function()
-            local p = context.Profile()
-            local nextIndex = (ColorIndex(key) or 0) % #overlay.Colors + 1
-            p.procArtColor[key] = overlay.Colors[nextIndex].key
-            Changed()
-        end)
-        context.Button(layer, "Show", 452, y - 6, 80, function()
-            if WarlockHudPreview and WarlockHudPreview.ProcOverlay then
-                WarlockHudPreview.ProcOverlay(key)
-            end
-        end)
-        context.Button(layer, "Reset", 548, y - 6, 80, function()
-            local p = context.Profile()
-            p.procArtX[key], p.procArtY[key], p.procArtScale[key] = nil, nil, nil
-            Changed()
-        end)
-
-        -- Line 2: X, Y and scale sliders. Values show while dragging and
-        -- save on release; the open preview follows the drag.
-        local sliders = {}
-        local specs = {
-            { id = "X", field = "procArtX", label = "X offset", min = -400, max = 400, step = 1,
-              x = 170, fallback = 0, fmt = "%d px" },
-            { id = "Y", field = "procArtY", label = "Y offset", min = -400, max = 400, step = 1,
-              x = 350, fallback = 0, fmt = "%d px" },
-            { id = "S", field = "procArtScale", label = "Scale", min = 50, max = 200, step = 5,
-              x = 530, fallback = 100, fmt = "%d%%" },
-        }
-        for _, spec in ipairs(specs) do
-            local label = Text(layer, "", spec.x, y - 52, "GameFontHighlightSmall")
-            local slider = CreateFrame("Slider", nil, layer, "OptionsSliderTemplate")
-            slider:SetSize(150, 17)
-            slider:SetPoint("TOPLEFT", layer, "TOPLEFT", spec.x, y - 68)
-            slider:SetMinMaxValues(spec.min, spec.max)
-            slider:SetValueStep(spec.step)
-            slider:SetObeyStepOnDrag(true)
-            for _, part in ipairs({ "Low", "High", "Text" }) do
-                if slider[part] then slider[part]:SetText("") end
-            end
-            local function Round(value)
-                return math.floor(value / spec.step + 0.5) * spec.step
-            end
-            local function Stored(value)
-                -- Scale is stored as a multiplier (1 = 100%).
-                if spec.id == "S" then return value / 100 end
-                return value
-            end
-            slider:SetScript("OnValueChanged", function(_, value)
-                value = Round(value)
-                label:SetText(spec.label .. ": " .. string.format(spec.fmt, value))
-                if WarlockHudPreview and WarlockHudPreview.MoveProc then
-                    WarlockHudPreview.MoveProc(key, spec.id, Stored(value))
+        b:Section(names[key], nil, {
+            { text = "Preview", width = 80, tooltip = "Shows this overlay until you click again.",
+              onClick = function()
+                if WarlockHudPreview and WarlockHudPreview.ProcOverlay then
+                    WarlockHudPreview.ProcOverlay(key)
                 end
-            end)
-            slider:SetScript("OnMouseUp", function(self)
-                local value = Round(self:GetValue())
-                local p = context.Profile()
-                local current = tonumber(p[spec.field][key])
-                local new = value ~= spec.fallback and Stored(value) or nil
-                if current ~= new then
-                    p[spec.field][key] = new
-                    Changed()
-                end
-            end)
-            slider:EnableMouseWheel(false)
-            label:SetText(spec.label .. ": " .. string.format(spec.fmt, spec.fallback))
-            sliders[spec.id] = { slider = slider, spec = spec }
-        end
-        context.refreshers[#context.refreshers + 1] = function()
-            local p = context.Profile()
-            for _, entry in pairs(sliders) do
-                local stored = tonumber(p[entry.spec.field][key])
-                local value = stored and (entry.spec.id == "S" and stored * 100 or stored)
-                    or entry.spec.fallback
-                entry.slider:SetValue(value)
-            end
-            local art = overlay.Layers(key)[1]
-            swatch:SetTexture(overlay.ArtPath .. art.art)
-            swatch:SetVertexColor(art.color[1], art.color[2], art.color[3], 1)
-            number:SetText("#" .. art.art)
-            local colorIndex = ColorIndex(key)
-            colorButton:SetText(colorIndex and overlay.Colors[colorIndex].label or "Default")
-        end
+            end },
+            { text = "Reset", width = 70, tooltip = "Puts its position and scale back to default.",
+              onClick = function()
+                local p = Profile()
+                p.procArtX[key], p.procArtY[key], p.procArtScale[key] = nil, nil, nil
+                Changed()
+            end },
+        })
+        b:Row({ type = "stepper", text = "Graphic", min = 1, max = overlay.ArtCount, wrap = true,
+                disabled = IconMode, onChange = Changed,
+                icon = function()
+                    local art = overlay.Layers(key)[1]
+                    return overlay.ArtPath .. art.art, art.color[1], art.color[2], art.color[3]
+                end,
+                format = function(value) return "#" .. value end,
+                get = Art,
+                set = function(value) Profile().procArt[key] = value end },
+            { type = "dropdown", text = "Colour", values = colorValues, disabled = IconMode, onChange = Changed,
+                get = function() return Profile().procArtColor[key] end,
+                set = function(value) Profile().procArtColor[key] = value end })
+        b:Row(Offset("procArtX", "X", "X offset"), Offset("procArtY", "Y", "Y offset"))
+        b:Row({ type = "slider", text = "Scale %", min = 50, max = 200, step = 5, width = 140,
+                disabled = IconMode, onChange = Changed,
+                get = function()
+                    local stored = tonumber(Profile().procArtScale[key])
+                    return stored and math.floor(stored * 100 + 0.5) or 100
+                end,
+                set = function(value) Profile().procArtScale[key] = value ~= 100 and value / 100 or nil end,
+                onDrag = function(value)
+                    if WarlockHudPreview and WarlockHudPreview.MoveProc then
+                        WarlockHudPreview.MoveProc(key, "S", value / 100)
+                    end
+                end },
+            { type = "spacer" })
     end
     return procLayout
 end

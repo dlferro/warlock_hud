@@ -1,13 +1,15 @@
 -- Expiring soon: your own buffs and consumes that run out within a few
 -- minutes (armor, food, flask and elixirs, weapon oil or stone). Out of
 -- combat, when the game lets addons read your own auras, it notes when each
--- one ends. The shard orb then pops it out early with a countdown and an
--- amber ring, and can pulse the orb gold and play a sound.
+-- one ends. The shard orb then shows it as a small icon on its rim with a
+-- gold ring that drains as the time runs out, and can pulse the orb gold
+-- and play a sound.
 --
 -- Auras are read only out of combat and only while they are not secret.
--- In combat nothing is read: the countdowns keep running from the end time
--- noted before the fight, and pop-outs can't appear or go away (they are
--- secure buttons), so a buff refreshed mid-fight updates after combat.
+-- In combat nothing is read: the rings keep draining from the end time
+-- noted before the fight, and a buff renewed mid-fight updates after
+-- combat. The rim icons can appear in combat; clicking one to renew it
+-- works out of combat.
 WarlockHudExpiring = {}
 local expiring = WarlockHudExpiring
 local effects = WarlockHudPlayerEffects
@@ -132,6 +134,10 @@ function expiring.List()
 end
 
 function expiring.EndTime(key) return ends[key] end
+function expiring.Window()
+    local p = Profile()
+    return (p and tonumber(p.expiryMinutes) or 5) * 60
+end
 
 -- Seconds as "4m" or "0:42".
 function expiring.Format(left)
@@ -142,16 +148,18 @@ end
 local function Check()
     if not InCombatLockdown() then expiring.Scan() end
     local list = expiring.List()
-    local keys = {}
+    local keys, parts = {}, {}
     for key in pairs(list) do keys[#keys + 1] = key end
     table.sort(keys)
-    local signature = table.concat(keys, ",")
+    -- End times are part of the signature, so a renewed buff redraws.
+    for _, key in ipairs(keys) do parts[#parts + 1] = key .. ":" .. math.floor(ends[key] or 0) end
+    local signature = table.concat(parts, ",")
     if signature == lastSignature then return end
     -- A sound when something new enters the window.
     local p = Profile()
     if p and p.expirySound and #keys > 0 then
         for _, key in ipairs(keys) do
-            if not (("," .. lastSignature .. ","):find("," .. key .. ",", 1, true)) then
+            if not (("," .. lastSignature):find("," .. key .. ":", 1, true)) then
                 if PlaySound and SOUNDKIT and SOUNDKIT.RAID_WARNING then
                     PlaySound(SOUNDKIT.RAID_WARNING, "Master")
                 end

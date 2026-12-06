@@ -321,21 +321,7 @@ local function UpdateFixits()
             local action = consume[key] and api.MissingBarAction(key)
             if action then extra[#extra + 1] = { key = key, action = action } end
         end
-        -- About to run out: popped out early with a countdown and an amber
-        -- ring, when you can renew it (spell known or item in your bags).
-        local soon = WarlockHudExpiring and WarlockHudExpiring.List() or {}
-        local soonKeys = {}
-        for key in pairs(soon) do
-            if not states[key] then soonKeys[#soonKeys + 1] = key end
-        end
-        table.sort(soonKeys, function(a, b) return soon[a] < soon[b] end)
-        for _, key in ipairs(soonKeys) do
-            local action = api.MissingBarAction(key)
-            if action then
-                local entry = { key = key, action = action, expiresAt = WarlockHudExpiring.EndTime(key) }
-                if key == "armor" then shown[#shown + 1] = entry else extra[#extra + 1] = entry end
-            end
-        end
+
         local queue = WarlockHudGetSummonQueue and WarlockHudGetSummonQueue() or {}
         local ritual = #queue > 0 and p.summonQueueEnabled ~= false
             and api.HighestKnownSpell({ "Ritual of Summoning" })
@@ -400,10 +386,178 @@ local function UpdateFixits()
 end
 WarlockHudFixitsChanged = UpdateFixits
 
+---------------------------------------------------------------------------
+-- Expiring soon: small icons on the orb's rim, each with a gold ring that
+-- drains as the buff runs out (a native cooldown swipe over the warning
+-- window). The icons are plain frames, so they can come and go in combat;
+-- a secure click layer on top renews the buff, set out of combat only.
+---------------------------------------------------------------------------
+-- Left side first, clear of the trim badge (top right) and the pop-outs.
+local SAT_ANGLES = { 150, 180, 210, 120, 0, 330 }
+local sats, satClicks, satHolder = {}, {}, nil
+local satClickHolder
+
+local function SatSize()
+    local p = Profile()
+    return math.max(16, math.floor((p and p.orbSize or 42) * 0.46))
+end
+
+local function SatTexture(key, action)
+    if action and action.itemID and C_Item and C_Item.GetItemIconByID then
+        return C_Item.GetItemIconByID(action.itemID)
+    elseif action and action.spell and C_Spell and C_Spell.GetSpellTexture then
+        return C_Spell.GetSpellTexture(action.spell)
+    end
+    for _, effect in ipairs(WarlockHudPlayerEffects and WarlockHudPlayerEffects.Consumables or {}) do
+        if effect.key == key and effect.itemID and C_Item and C_Item.GetItemIconByID then
+            return C_Item.GetItemIconByID(effect.itemID)
+        end
+    end
+    if key == "armor" and C_Spell and C_Spell.GetSpellTexture then return C_Spell.GetSpellTexture(706) end
+    return 134400
+end
+
+local function SatTooltip(self)
+    if not self.key then return end
+    local names = WarlockHudAPI and WarlockHudAPI.MissingNames or {}
+    local left = math.max(0, (self.endsAt or 0) - GetTime())
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetText((names[self.key] or self.key) .. " runs out in " .. WarlockHudExpiring.Format(left))
+    if self.action then
+        GameTooltip:AddLine("Click: " .. (self.action.label or "renew it") .. (InCombatLockdown()
+            and " (after combat)" or ""), 0.4, 1, 0.4, true)
+    else
+        GameTooltip:AddLine("Nothing in your bags to renew it.", 1, 0.5, 0.5, true)
+    end
+    GameTooltip:Show()
+end
+
+local function MakeSat()
+    local sat = CreateFrame("Frame", nil, satHolder)
+    sat:EnableMouse(true)
+    -- The gold ring: a round cooldown swipe slightly larger than the icon;
+    -- the gold part is the time left and shrinks to nothing at expiry.
+    sat.ring = CreateFrame("Cooldown", nil, sat, "CooldownFrameTemplate")
+    sat.ring:SetAllPoints(sat)
+    sat.ring:SetDrawBling(false)
+    sat.ring:SetDrawEdge(false)
+    if sat.ring.SetSwipeTexture then sat.ring:SetSwipeTexture(MASK) end
+    sat.ring:SetSwipeColor(GOLD[1], GOLD[2], GOLD[3], 1)
+    if sat.ring.SetHideCountdownNumbers then sat.ring:SetHideCountdownNumbers(true) end
+    local face = CreateFrame("Frame", nil, sat)
+    face:SetPoint("TOPLEFT", sat, "TOPLEFT", 3, -3)
+    face:SetPoint("BOTTOMRIGHT", sat, "BOTTOMRIGHT", -3, 3)
+    face:SetFrameLevel(sat.ring:GetFrameLevel() + 2)
+    local back = face:CreateTexture(nil, "BACKGROUND")
+    back:SetPoint("TOPLEFT", face, "TOPLEFT", -1, 1)
+    back:SetPoint("BOTTOMRIGHT", face, "BOTTOMRIGHT", 1, -1)
+    back:SetTexture(MASK)
+    back:SetVertexColor(0, 0, 0, 1)
+    sat.icon = face:CreateTexture(nil, "ARTWORK")
+    sat.icon:SetAllPoints(face)
+    sat.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    Round(sat.icon, face)
+    sat:SetScript("OnEnter", SatTooltip)
+    sat:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    return sat
+end
+
+local function MakeSatClick()
+    local button = CreateFrame("Button", nil, satClickHolder, "SecureActionButtonTemplate")
+    button:RegisterForClicks("AnyUp", "AnyDown")
+    button:SetFrameStrata("MEDIUM")
+    local highlight = button:CreateTexture(nil, "HIGHLIGHT")
+    highlight:SetAllPoints(button)
+    highlight:SetTexture(MASK)
+    highlight:SetVertexColor(1, 1, 1, 0.2)
+    button:SetScript("OnEnter", SatTooltip)
+    button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    button:Hide()
+    return button
+end
+
+local function UpdateSatellites()
+    if not orb then return end
+    if not satHolder then
+        satHolder = CreateFrame("Frame", nil, orb)
+        satHolder:SetAllPoints(orb)
+        satHolder:SetFrameLevel(orb:GetFrameLevel() + 3)
+    end
+    if not satClickHolder then
+        if InCombatLockdown() then pending = true return end
+        -- Protected, so the orb's snippet can hide the click layer when the
+        -- ring opens in combat.
+        satClickHolder = CreateFrame("Frame", nil, UIParent, "SecureHandlerBaseTemplate")
+        satClickHolder:SetFrameStrata("MEDIUM")
+        satClickHolder:SetAllPoints(orb)
+        orb:SetFrameRef("satclicks", satClickHolder)
+    end
+    local p = Profile()
+    local list = WarlockHudExpiring and WarlockHudExpiring.List() or {}
+    local keys = {}
+    if p and p.expiryEnabled ~= false and orb:IsShown() then
+        for key in pairs(list) do keys[#keys + 1] = key end
+        table.sort(keys, function(a, b) return list[a] < list[b] end)
+    end
+    local api = WarlockHudAPI
+    local size = SatSize() + 6
+    local radius = orb:GetWidth() / 2 + size / 2 - 2
+    local window = WarlockHudExpiring and WarlockHudExpiring.Window() or 300
+    local combat = InCombatLockdown()
+    for index = 1, #SAT_ANGLES do
+        local key = keys[index]
+        local sat = sats[index]
+        if key and not sat then sat = MakeSat(); sats[index] = sat end
+        if sat then
+            if key then
+                local angle = math.rad(SAT_ANGLES[index])
+                local x, y = math.cos(angle) * radius, math.sin(angle) * radius
+                local endsAt = WarlockHudExpiring.EndTime(key) or GetTime()
+                local action = api and api.MissingBarAction and api.MissingBarAction(key)
+                sat.key, sat.endsAt, sat.action = key, endsAt, action
+                sat:SetSize(size, size)
+                sat:ClearAllPoints()
+                sat:SetPoint("CENTER", orb, "CENTER", x, y)
+                sat.icon:SetTexture(SatTexture(key, action))
+                sat.icon:SetDesaturated(action == nil)
+                sat.ring:SetCooldown(endsAt - window, window)
+                sat:Show()
+                -- Click layer: out of combat only (secure attributes).
+                if not combat then
+                    local click = satClicks[index] or MakeSatClick()
+                    satClicks[index] = click
+                    click.key, click.endsAt, click.action = key, endsAt, action
+                    click:SetAttribute("type", action and action.type or nil)
+                    click:SetAttribute("spell", action and action.spell or nil)
+                    click:SetAttribute("item", action and action.item or nil)
+                    click:SetAttribute("macrotext", action and action.macrotext or nil)
+                    click:SetSize(size, size)
+                    click:ClearAllPoints()
+                    click:SetPoint("CENTER", orb, "CENTER", x, y)
+                    click:SetFrameLevel(orb:GetFrameLevel() + 8)
+                    click:SetShown(action ~= nil)
+                end
+            else
+                sat.key = nil
+                sat:Hide()
+                if not combat and satClicks[index] then satClicks[index]:Hide() end
+            end
+        end
+    end
+    if combat then pending = true end
+    -- Out of the way while the tool ring is open.
+    local ring = WarlockHudUtilityBar and WarlockHudUtilityBar.Anchor and WarlockHudUtilityBar.Anchor()
+    local ringOpen = RingOn() and ring and ring:IsShown()
+    satHolder:SetShown(not ringOpen)
+    if not combat then satClickHolder:SetShown(not ringOpen) end
+end
+launcher.UpdateSatellites = UpdateSatellites
+
 -- Expiring module: something entered or left the warning window.
 function launcher.ExpiringChanged(any)
     launcher.expiring = any and true or nil
     launcher.UpdateCount()
+    UpdateSatellites()
 end
 
 -- True while the orb's fix-its stand in for the combined missing bar.
@@ -520,6 +674,7 @@ local function Create()
         local ring = self:GetFrameRef("ring")
         if not ring or not self:GetAttribute("ringon") then return end
         local fix = self:GetFrameRef("fixits")
+        local sats = self:GetFrameRef("satclicks")
         if ring:IsShown() then
             ring:Hide()
             for index = 1, 3 do
@@ -527,9 +682,11 @@ local function Create()
                 if popup then popup:Hide() end
             end
             if fix and self:GetAttribute("fixitson") then fix:Show() end
+            if sats then sats:Show() end
         else
             ring:Show()
             if fix then fix:Hide() end
+            if sats then sats:Hide() end
         end
     ]])
     orb:HookScript("OnClick", function(_, mouse)
@@ -692,6 +849,16 @@ local function HookEsc(ring)
     end)
     ring:HookScript("OnShow", SyncEsc)
     ring:HookScript("OnHide", SyncEsc)
+    -- Rim icons step aside while the ring is open (plain frames: fine in
+    -- combat).
+    ring:HookScript("OnShow", function()
+        if satHolder and RingOn() then satHolder:Hide() end
+        if satClickHolder and RingOn() and not InCombatLockdown() then satClickHolder:Hide() end
+    end)
+    ring:HookScript("OnHide", function()
+        if satHolder then satHolder:Show() end
+        if satClickHolder and not InCombatLockdown() then satClickHolder:Show() end
+    end)
     local events = CreateFrame("Frame")
     events:RegisterEvent("PLAYER_REGEN_DISABLED")
     events:RegisterEvent("PLAYER_REGEN_ENABLED")
@@ -744,6 +911,7 @@ function launcher.Refresh()
     if not show then
         if orb then orb:Hide() end
         if fixits then fixits:Hide() end
+        if satClickHolder then satClickHolder:Hide() end
         HideMenu()
         if WarlockHudUtilityBar and WarlockHudUtilityBar.Refresh then WarlockHudUtilityBar.Refresh() end
         RelayoutMissingBar()
@@ -761,6 +929,7 @@ function launcher.Refresh()
     if WarlockHudUtilityBar and WarlockHudUtilityBar.Refresh then WarlockHudUtilityBar.Refresh() end
     launcher.RingChanged()
     RelayoutMissingBar()
+    UpdateSatellites()
 end
 
 function launcher.ResetPosition()

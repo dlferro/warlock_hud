@@ -120,11 +120,11 @@ function WarlockHudOptionsGeneral.Build(context)
             onChange = function() Launcher() end,
             tooltip = "Buttons under the orb while the ring is closed, one click fixes each: missing armor, demon, Healthstone, Soulstone or Soul Link, Ritual of Summoning while someone waits, and on a second row missing consumes you carry (food, flask, elixirs, oils; pick them on Buffs & Consumes). Other players' buffs are left out. While this is on, the missing buffs bar stays empty. They update out of combat, like that bar." },
         { type = "spacer" })
-    b:Section("Expiring soon", "A few minutes before your own buffs and consumes run out, they show as small icons on the orb's rim, each with a gold ring that drains as the time runs out. Click one to renew it (out of combat). Timers are read before a fight; in combat the rings keep draining.")
+    b:Section("Expiring soon", "A few minutes before your own buffs and consumes run out, they pop out under the orb in the same spots as missing items, with a gold ring that drains as the time runs out. One click renews it. Pop-outs can't appear or go away in combat; rings already out keep draining.")
     local function Expiry() if WarlockHudExpiring then WarlockHudExpiring.Check() end end
     b:Row({ type = "toggle", text = "Warn before buffs run out", key = "expiryEnabled", default = true,
             rebuild = false, onChange = function() Expiry(); Launcher() end,
-            tooltip = "Needs the shard orb. Up to six icons sit around its rim, soonest first; hover one for the time left. Greyed out when there is nothing in your bags to renew it. They step aside while the tool ring is open." },
+            tooltip = "Needs the shard orb and its fix-it pop-outs. Hover one for the time left. Shown only when you can renew it: spell known, or the item in your bags." },
         { type = "slider", text = "Minutes before", key = "expiryMinutes", default = 5, min = 1, max = 15, step = 1,
             rebuild = false, onChange = function() Expiry(); Launcher() end })
     local function ExpiryItem(group)

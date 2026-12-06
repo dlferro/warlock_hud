@@ -1,15 +1,14 @@
 -- Expiring soon: your own buffs and consumes that run out within a few
 -- minutes (armor, food, flask and elixirs, weapon oil or stone). Out of
 -- combat, when the game lets addons read your own auras, it notes when each
--- one ends. The shard orb then shows it as a small icon on its rim with a
--- gold ring that drains as the time runs out, and can pulse the orb gold
--- and play a sound.
+-- one ends. The shard orb then pops it out under the orb, in the same
+-- spots as missing items, with a gold ring that drains as the time runs
+-- out, and can pulse the orb gold and play a sound.
 --
 -- Auras are read only out of combat and only while they are not secret.
 -- In combat nothing is read: the rings keep draining from the end time
--- noted before the fight, and a buff renewed mid-fight updates after
--- combat. The rim icons can appear in combat; clicking one to renew it
--- works out of combat.
+-- noted before the fight. Pop-outs are secure buttons, so they can't appear
+-- or go away mid-fight; those changes wait for the end of combat.
 WarlockHudExpiring = {}
 local expiring = WarlockHudExpiring
 local effects = WarlockHudPlayerEffects

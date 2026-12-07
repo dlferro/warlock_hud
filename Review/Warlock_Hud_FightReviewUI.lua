@@ -87,6 +87,16 @@ local function Rect(x, y, w, h, r, g, b, a, layer)
     return box
 end
 
+-- Section bounds for the guide: each Begin closes the section before it.
+local function Begin(key, y)
+    local sections = window.sections
+    if window.lastSection then sections[window.lastSection].bottom = y end
+    window.lastSection = key
+    if key then sections[key] = { top = y } end
+end
+
+local ApplyGuide -- the guide's step, put back after each render
+
 -- "Hogger · Dec 06 03:58 · B" for the fight picker.
 local function FightLabel(fight, withGrade)
     local bits = { fight.title or "Fight" }
@@ -109,6 +119,8 @@ local function Render()
     window.next:SetEnabled(index > 1)
     window.copy:SetEnabled(report ~= nil)
     local y = -8
+    window.sections, window.lastSection = {}, nil
+    Begin("header", -2)
     if not report then
         local text = Text()
         text:SetPoint("TOPLEFT", window.body, "TOPLEFT", PAD, y)
@@ -118,6 +130,7 @@ local function Render()
         window.grade:Hide()
         window.body:SetHeight(120)
         window.scroll:SetVerticalScroll(0)
+        ApplyGuide()
         return
     end
 
@@ -190,6 +203,7 @@ local function Render()
     y = y - 70
 
     -- Tips.
+    Begin("tips", y)
     y = Heading(y, report.tips[1] and report.tips[1].level == "good" and "Summary" or "Top things to fix")
     for _, tip in ipairs(report.tips) do
         local c = COLORS[tip.level] or COLORS.warn
@@ -210,6 +224,7 @@ local function Render()
 
     -- DoT uptime.
     if #report.effects > 0 then
+        Begin("dots", y)
         y = Heading(y - 6, "DoT uptime (est. from your casts)")
         for _, effect in ipairs(report.effects) do
             local name = Text("GameFontHighlightSmall")
@@ -235,6 +250,7 @@ local function Render()
     end
 
     -- Casting stats.
+    Begin("casting", y)
     y = Heading(y - 8, "Casting")
     local idleColor = report.idlePct >= 0.15 and COLORS.bad or report.idlePct >= 0.08 and COLORS.warn or COLORS.good
     local shards = (report.shardsGained > 0 and "+" or "") .. report.shardsGained .. " / -" .. report.shardsUsed
@@ -284,6 +300,7 @@ local function Render()
 
     -- Death recap: the last hits you took.
     if report.died then
+        Begin("death", y)
         y = Heading(y, "Death at " .. review.Clock(report.died))
         local hits = report.deathHits or {}
         if #hits == 0 then
@@ -307,6 +324,7 @@ local function Render()
 
     -- What you cast, most first, in two columns.
     if report.spells and #report.spells > 0 then
+        Begin("spells", y)
         y = Heading(y, "Spells cast")
         local shown = math.min(16, #report.spells)
         local colW = math.floor((WIDTH - 2 * PAD) / 2)
@@ -337,6 +355,7 @@ local function Render()
     end
 
     -- Timeline.
+    Begin("timeline", y)
     y = Heading(y, "Timeline")
     local stripW = WIDTH - 2 * PAD
     Rect(PAD, y, stripW, 30, 0.09, 0.09, 0.11, 1, "BACKGROUND")
@@ -361,6 +380,7 @@ local function Render()
         .. "|cffe673ccchannel cut|r, |cfff0a121failed cast|r, |cff4d8cffno mana|r, |cffffffffdeath|r. "
         .. "Bottom: |cffe05a4fnot casting for 1.5 s or more|r.")
     y = y - 40 - legend:GetStringHeight()
+    Begin(nil, y)
 
     local note = Text("GameFontDisableSmall")
     note:SetPoint("TOPLEFT", window.body, "TOPLEFT", PAD, y)
@@ -368,9 +388,11 @@ local function Render()
     note:SetText("Built from your own casts: Forever doesn't let addons read the combat log, so "
         .. "uptime and clips are estimates from base durations.")
     y = y - note:GetStringHeight() - 8
-    -- Fixed window: the content scrolls.
-    window.body:SetHeight(-y)
+    -- Fixed window: the content scrolls. Room at the bottom so the guide's
+    -- card never covers the last section.
+    window.body:SetHeight(-y + (window.guideStep and 150 or 0))
     window.scroll:SetVerticalScroll(0)
+    ApplyGuide()
 end
 
 local function ShowCopy()
@@ -401,6 +423,160 @@ local function SmallButton(parent, label, width, onClick)
     button:SetScript("OnEnable", function() text:SetTextColor(1, 0.82, 0.2) end)
     button:SetScript("OnDisable", function() text:SetTextColor(0.4, 0.4, 0.4) end)
     return button
+end
+
+---------------------------------------------------------------------------
+-- Guide: a short walkthrough. Each step scrolls the report to its section,
+-- outlines it, and explains it in a card at the bottom of the window.
+---------------------------------------------------------------------------
+local GUIDE = {
+    { title = "Welcome to Fight Review",
+      text = "This short guide explains each part of a review and what to do about it. Grimoire records "
+          .. "every fight longer than 20 seconds from your own casts and keeps the last 10 for each "
+          .. "character. Pick a fight with the menu at the top, or step through them with the arrows." },
+    { section = "header", title = "Your grade",
+      text = "The score starts at 100 and loses points for DoTs falling off, time not casting, early "
+          .. "re-casts, mana errors, interrupted or failed casts, cut channels, lower ranks, losing your "
+          .. "demon and dying. The bars on the right compare it with earlier fights against the same enemy." },
+    { section = "tips", title = "Top things to fix",
+      text = "The three things that cost you the most, worst first. Red is serious, orange is worth fixing. "
+          .. "Work on the first one until it stops showing up, then move to the next." },
+    { section = "dots", title = "DoT uptime",
+      text = "How much of each target's fight your DoTs and curse were up. Aim for 90% or more on long "
+          .. "fights. A drop means it fell off before you refreshed it: refresh sooner. A clip means you "
+          .. "re-cast it with lots of time left, which wastes a GCD and mana. These are estimates from your "
+          .. "casts, so a resisted DoT still counts as up." },
+    { section = "casting", title = "Casting",
+      text = "Idle is time you weren't casting, channelling or wanding: keep a filler or your wand going. "
+          .. "A mana error means you should have used Life Tap earlier. Interrupted casts come from moving "
+          .. "or being kicked mid-cast. Lower ranks mean an old rank is still on your bars." },
+    { section = "casting", title = "Failed casts, cut channels, deaths",
+      text = "Failed casts are presses the game refused: out of range, out of line of sight, facing the wrong "
+          .. "way, moving, or no target. Cut channels are Drain Life, Drain Soul or Hellfire stopped early. A "
+          .. "Drain Soul that ends because the target died counts as a kill, not a cut." },
+    { section = "death", title = "Death recap",
+      text = "When you die, the review shows when and the last hits you took, newest first, with their "
+          .. "school. Look for one big hit or many small ones, and whether a Healthstone, Death Coil or "
+          .. "one less Life Tap would have saved you. Shown only for fights where you died." },
+    { section = "spells", title = "Spells cast",
+      text = "Every spell you cast, most first. \"Instant\" on a spell that normally has a cast bar is a "
+          .. "proc, such as Nightfall's instant Shadow Bolt. \"Item\" marks potions, Healthstones and "
+          .. "trinkets, so you can check you used them in a hard fight." },
+    { section = "timeline", title = "Timeline",
+      text = "Each mark on the top line is a cast, coloured for Life Taps, interrupted and failed casts, cut "
+          .. "channels, mana errors and death. Red blocks underneath are gaps of 1.5 s or more without "
+          .. "casting: clusters of them show where to tighten up." },
+    { title = "Make it a habit",
+      text = "After a fight, read the top tip and change one thing on the next pull. Copy summary gives you "
+          .. "a one-line recap to paste in chat. In Settings you can have this window open by itself after "
+          .. "boss fights. Reopen this guide any time with the ? button." },
+}
+
+local function ShowGuideStep()
+    local step = GUIDE[window.guideStep]
+    local card, outline = window.guideCard, window.guideOutline
+    if not step then
+        card:Hide()
+        outline:Hide()
+        return
+    end
+    card.count:SetText(window.guideStep .. " of " .. #GUIDE)
+    card.title:SetText(step.title)
+    card.text:SetText(step.text)
+    card.back:SetEnabled(window.guideStep > 1)
+    card.next.text:SetText(window.guideStep == #GUIDE and "Done" or "Next")
+    card:Show()
+    local section = step.section and window.sections and window.sections[step.section]
+    if section and section.bottom then
+        outline:ClearAllPoints()
+        outline:SetPoint("TOPLEFT", window.body, "TOPLEFT", PAD - 6, section.top + 2)
+        outline:SetSize(WIDTH - 2 * PAD + 12, math.max(20, section.top - section.bottom))
+        outline:Show()
+        local range = math.max(0, window.body:GetHeight() - window.scroll:GetHeight())
+        window.scroll:SetVerticalScroll(math.min(range, math.max(0, -section.top - 6)))
+    else
+        outline:Hide()
+        window.scroll:SetVerticalScroll(0)
+    end
+end
+
+ApplyGuide = function()
+    if window and window.guideCard then ShowGuideStep() end
+end
+
+local function GuideStart()
+    WarlockHudDB = WarlockHudDB or {}
+    WarlockHudDB.fightReviewGuideSeen = true
+    window.guideStep = 1
+    Render()
+end
+
+local function GuideStop()
+    window.guideStep = nil
+    Render()
+end
+
+local function BuildGuide()
+    local outline = CreateFrame("Frame", nil, window.body)
+    outline:SetFrameLevel(window.body:GetFrameLevel() + 5)
+    local edges = {
+        { "TOPLEFT", "TOPRIGHT", nil, 2 }, { "BOTTOMLEFT", "BOTTOMRIGHT", nil, 2 },
+        { "TOPLEFT", "BOTTOMLEFT", 2, nil }, { "TOPRIGHT", "BOTTOMRIGHT", 2, nil },
+    }
+    for _, edge in ipairs(edges) do
+        local line = outline:CreateTexture(nil, "OVERLAY")
+        line:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.9)
+        line:SetPoint(edge[1])
+        line:SetPoint(edge[2])
+        if edge[3] then line:SetWidth(edge[3]) else line:SetHeight(edge[4]) end
+    end
+    local wash = outline:CreateTexture(nil, "BACKGROUND")
+    wash:SetAllPoints()
+    wash:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.05)
+    outline:Hide()
+    window.guideOutline = outline
+
+    local card = CreateFrame("Frame", nil, window)
+    card:SetFrameLevel(window:GetFrameLevel() + 20)
+    card:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT", 8, 36)
+    card:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", -8, 36)
+    card:SetHeight(140)
+    card:EnableMouse(true)
+    local back = card:CreateTexture(nil, "BACKGROUND")
+    back:SetAllPoints()
+    back:SetColorTexture(0.07, 0.06, 0.1, 0.97)
+    local top = card:CreateTexture(nil, "BORDER")
+    top:SetPoint("TOPLEFT")
+    top:SetPoint("TOPRIGHT")
+    top:SetHeight(2)
+    top:SetColorTexture(FEL[1], FEL[2], FEL[3], 0.9)
+    card.title = card:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -10)
+    card.title:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+    card.count = card:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    card.count:SetPoint("TOPRIGHT", card, "TOPRIGHT", -12, -12)
+    card.text = card:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    card.text:SetPoint("TOPLEFT", card.title, "BOTTOMLEFT", 0, -6)
+    card.text:SetPoint("RIGHT", card, "RIGHT", -12, 0)
+    card.text:SetJustifyH("LEFT")
+    card.text:SetJustifyV("TOP")
+    card.text:SetWordWrap(true)
+    card.text:SetSpacing(2)
+    card.next = SmallButton(card, "Next", 70, function()
+        if window.guideStep >= #GUIDE then GuideStop() return end
+        window.guideStep = window.guideStep + 1
+        ShowGuideStep()
+    end)
+    card.next:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -10, 8)
+    card.back = SmallButton(card, "Back", 70, function()
+        window.guideStep = math.max(1, window.guideStep - 1)
+        ShowGuideStep()
+    end)
+    card.back:SetPoint("RIGHT", card.next, "LEFT", -6, 0)
+    local skip = SmallButton(card, "Close guide", 90, GuideStop)
+    skip:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 10, 8)
+    card:Hide()
+    window.guideCard = card
 end
 
 local function Build()
@@ -540,6 +716,15 @@ local function Build()
         end
     end)
     settings:SetPoint("RIGHT", window.copy, "LEFT", -8, 0)
+    local guide = SmallButton(window, "?", 22, function()
+        if window.guideStep then GuideStop() else GuideStart() end
+    end)
+    guide:SetPoint("RIGHT", settings, "LEFT", -8, 0)
+    guide:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText("How to read this review"); GameTooltip:Show()
+    end)
+    guide:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    BuildGuide()
 
     local box = CreateFrame("EditBox", nil, window, "InputBoxTemplate")
     box:SetSize(WIDTH - 2 * PAD - 220, 20)
@@ -550,12 +735,25 @@ local function Build()
     box:Hide()
     window.copyBox = box
     window:SetScript("OnShow", Render)
+    window:SetScript("OnHide", function() window.guideStep = nil end)
 end
 
 function review.Open(which)
     if not window then Build() end
     index = which or 1
+    -- The first time a review is shown, the guide starts by itself.
+    WarlockHudDB = WarlockHudDB or {}
+    if not WarlockHudDB.fightReviewGuideSeen and review.History()[1] then
+        WarlockHudDB.fightReviewGuideSeen = true
+        window.guideStep = 1
+    end
     if window:IsShown() then Render() else window:Show() end
+end
+
+-- Opens the window with the guide running (settings page button).
+function review.OpenGuide()
+    review.Open(1)
+    GuideStart()
 end
 
 function review.Toggle()

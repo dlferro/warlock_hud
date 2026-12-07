@@ -40,8 +40,6 @@ function WarlockHudOptionsRaidTools.Build(context)
     b:Row(Toggle("Show another Warlock's copy", "raidCurseOther",
             "When another Warlock already has your assigned curse on the target, the Curse slot shows it with a teal border and OTHER, so you know yours is not needed. Applies after the HUD rebuilds (out of combat).",
             true),
-        Toggle("Only in combat", "raidCurseCombatOnly", "Warn only while you are in combat."))
-    b:Row(Toggle("Only in a party or raid", "raidCurseGroupOnly", "Warn only while you are grouped."),
         { type = "spacer" })
     b:Status(function()
         local status = raid and raid.CurseStatus and raid.CurseStatus()
@@ -74,6 +72,10 @@ function WarlockHudOptionsRaidTools.Build(context)
         return raid and raid.Status and ("Durations: " .. raid.Status()) or ""
     end, 2)
     b:Note("|cff9a9aa0Fear can break early from damage. Without combat log access the bar shows when it should end, not when it broke.|r")
+
+    local adv = WarlockHudOptionsAdvanced(panel, b, "Advanced: curse warning")
+    adv:Row(Toggle("Only in combat", "raidCurseCombatOnly", "Warn only while you are in combat."),
+        Toggle("Only in a party or raid", "raidCurseGroupOnly", "Warn only while you are grouped."))
 
     if raid and WarlockHudRefreshAssignmentIcons then
         -- Assignments can change from the group window or another Warlock.

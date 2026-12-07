@@ -198,11 +198,13 @@ function WarlockHudOptionsTrackedAuras.Build(context)
     bane:Row({ type = "toggle", text = "Show Bane pick", key = "banePickEnabled", default = true,
             tooltip = "A small Doom or Agony icon on the Bane icon in Target DoTs: which Bane to use on your target. Doom when the target has enough time left, Agony otherwise. It learns how long each kind of enemy takes to die in your group, since Forever hides target health in combat.",
             onChange = function() MarkChanged(false) end },
-        { type = "slider", text = "Doom needs (seconds left)", key = "banePickSeconds",
+        { type = "spacer" })
+    local adv = WarlockHudOptionsAdvanced(spells, bane, "Advanced: Bane pick")
+    adv:Row({ type = "slider", text = "Doom needs (seconds left)", key = "banePickSeconds",
           default = 60, min = 15, max = 180, step = 5,
           tooltip = "Pick Doom only when the target should live at least this long.",
-          onChange = function() MarkChanged(false) end })
-    bane:Row({ type = "slider", text = "New boss: Doom above health %", key = "banePickBossHealth",
+          onChange = function() MarkChanged(false) end }, { type = "spacer" })
+    adv:Row({ type = "slider", text = "New boss: Doom above health %", key = "banePickBossHealth",
             default = 25, min = 5, max = 90, step = 5,
             tooltip = "For a boss you haven't killed yet in this group size, pick Doom while its health is above this. The game makes the comparison, so it works while health is hidden.",
             onChange = function() MarkChanged(false) end },

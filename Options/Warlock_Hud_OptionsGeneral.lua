@@ -32,6 +32,21 @@ function WarlockHudOptionsGeneral.Build(context)
             set = function(value) api.SetAddonEnabled(value) end },
         { type = "font", text = "Global font", key = "fontFace",
             tooltip = "Used by all addon text. Each section with text can pick its own font instead; those default to this one." })
+    b:Row({ type = "toggle", text = "Show advanced options", rebuild = false,
+            tooltip = "Adds an Advanced section to some pages with fine-tuning most players never need: proc overlay placement, pet alert flashing, Bane pick timings, raid curse conditions and TapWise's fallback tap cost.",
+            get = function() return WarlockHudOptionsModes.Advanced() end,
+            set = function(value)
+                if type(WarlockHudDB) ~= "table" then return end
+                if type(WarlockHudDB.settingsWindow) ~= "table" then WarlockHudDB.settingsWindow = {} end
+                WarlockHudDB.settingsWindow.advanced = value and true or nil
+            end,
+            onChange = function()
+                MarkChanged(false)
+                if WarlockHudSettingsWindow and WarlockHudSettingsWindow.Refresh then
+                    WarlockHudSettingsWindow.Refresh()
+                end
+            end },
+        { type = "spacer" })
 
     b:Section("Display behavior", "Hidden rows still appear during combat and Edit Mode.")
     local rows = {

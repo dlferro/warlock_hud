@@ -34,12 +34,12 @@ function WarlockHudOptionsPetHealth.Build(context)
                 p.petHealthAlertColorR, p.petHealthAlertColorG, p.petHealthAlertColorB = nil, nil, nil
             end })
 
-    b:Section("Flash", "Flash cycle is the time for one fade direction. Opacity stays between the minimum and maximum.")
-    b:Row({ type = "slider", text = "Flash cycle (sec)", key = "petHealthAlertFrequency", default = 0.5,
+    local adv = WarlockHudOptionsAdvanced(panel, b, "Advanced: flashing")
+    adv:Row({ type = "slider", text = "Flash cycle (sec)", key = "petHealthAlertFrequency", default = 0.5,
             min = 0.15, max = 1, step = 0.05, onChange = Changed,
             tooltip = "Time for one fade direction." },
         { type = "spacer" })
-    b:Row({ type = "slider", text = "Minimum opacity %", key = "petHealthAlertMinAlpha", default = 30,
+    adv:Row({ type = "slider", text = "Minimum opacity %", key = "petHealthAlertMinAlpha", default = 30,
             min = 5, max = 100, onChange = function()
                 local p = Profile()
                 if p.petHealthAlertMinAlpha > p.petHealthAlertMaxAlpha then

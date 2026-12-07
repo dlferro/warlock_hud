@@ -197,11 +197,27 @@ WarlockHudOptionsModes = {
         local p = Profile()
         return p.combinedMissingBar ~= false and p.launcherEnabled ~= false and p.orbFixits ~= false
     end,
+    -- "Show advanced options" (General). A window preference, not a profile
+    -- setting, so it is the same for every profile.
+    Advanced = function()
+        local state = type(WarlockHudDB) == "table" and WarlockHudDB.settingsWindow
+        return type(state) == "table" and state.advanced == true
+    end,
     UtilityShards = function()
         if Profile().utilityBarStyle ~= "row" and Profile().launcherEnabled ~= false then return true end
         return Profile().utilityBarEnabled ~= false and Profile().enabled.ubshards ~= false
     end,
 }
+
+-- A builder for a page's Advanced section: it continues below builder b on
+-- a layer that shows only while Show advanced options is on. Put it last
+-- on the page, since rows above it do not move when it hides.
+function WarlockHudOptionsAdvanced(page, b, title)
+    local layer = WarlockHudOptionsShowWhen(page, WarlockHudOptionsModes.Advanced)
+    local advanced = WarlockHudUI.Builder(layer, b.y)
+    advanced:Section(title or "Advanced")
+    return advanced
+end
 
 local function Check(parent, x, y, label, getValue, setValue, tooltip, needsRebuild,
     checkSize, labelGap)

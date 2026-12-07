@@ -93,7 +93,7 @@ function WarlockHudOptionsRows.BuildProcs(context)
         end
     end, tooltip = "Plays each enabled proc in turn, as it will appear." } })
     b:Row({ type = "toggle", text = "Overlays around your character",
-            tooltip = "WeakAuras-style designs around your character, using ForeverAuras' Power Auras art. Choose each proc's graphic, colour, position and scale below. Off: a row of proc icons, placed in Edit Mode.",
+            tooltip = "WeakAuras-style designs around your character, using ForeverAuras' Power Auras art. Each proc's graphic, colour, position and scale are in its Advanced section (Show advanced options, General page). Off: a row of proc icons, placed in Edit Mode.",
             get = OverlayMode,
             set = function(value) Profile().procStyle = value and "overlay" or "icons" end },
         { type = "toggle", text = "Graphic drains as it runs out", key = "procArtTimer", default = true,
@@ -107,7 +107,8 @@ function WarlockHudOptionsRows.BuildProcs(context)
     -- Positions start at the centre of the screen (0, 0).
     local overlay = WarlockHudProcOverlay
     if not overlay then return procLayout end
-    b:Note("Shift-click the arrows to step 10 graphics at a time. X and Y are offsets from the screen centre; drag a slider while Test is on to see it move.")
+    local adv = WarlockHudOptionsAdvanced(procLayout, b, "Advanced: overlay graphics")
+    adv:Note("Shift-click the arrows to step 10 graphics at a time. X and Y are offsets from the screen centre; drag a slider while Test is on to see it move.")
     local order = { "nightfall", "decimation", "powerinfusion", "soulharvest" }
     local names = { nightfall = "Shadow Trance", decimation = "Decimation",
         powerinfusion = "Power Infusion", soulharvest = "Soul Harvest" }
@@ -136,7 +137,7 @@ function WarlockHudOptionsRows.BuildProcs(context)
                     end
                 end }
         end
-        b:Section(names[key], nil, {
+        adv:Section(names[key], nil, {
             { text = "Test", width = 70, tooltip = "Shows this overlay until you click Test again.",
               onClick = function()
                 if WarlockHudPreview and WarlockHudPreview.ProcOverlay then
@@ -150,7 +151,7 @@ function WarlockHudOptionsRows.BuildProcs(context)
                 Changed()
             end },
         })
-        b:Row({ type = "stepper", text = "Graphic", min = 1, max = overlay.ArtCount, wrap = true,
+        adv:Row({ type = "stepper", text = "Graphic", min = 1, max = overlay.ArtCount, wrap = true,
                 disabled = IconMode, onChange = Changed,
                 icon = function()
                     local art = overlay.Layers(key)[1]
@@ -162,8 +163,8 @@ function WarlockHudOptionsRows.BuildProcs(context)
             { type = "dropdown", text = "Colour", values = colorValues, disabled = IconMode, onChange = Changed,
                 get = function() return Profile().procArtColor[key] end,
                 set = function(value) Profile().procArtColor[key] = value end })
-        b:Row(Offset("procArtX", "X", "X offset"), Offset("procArtY", "Y", "Y offset"))
-        b:Row({ type = "slider", text = "Scale %", min = 50, max = 200, step = 5, width = 140,
+        adv:Row(Offset("procArtX", "X", "X offset"), Offset("procArtY", "Y", "Y offset"))
+        adv:Row({ type = "slider", text = "Scale %", min = 50, max = 200, step = 5, width = 140,
                 disabled = IconMode, onChange = Changed,
                 get = function()
                     local stored = tonumber(Profile().procArtScale[key])

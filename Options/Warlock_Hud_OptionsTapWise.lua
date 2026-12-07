@@ -38,8 +38,7 @@ function WarlockHudOptionsTapWise.Build(context)
             "Never suggest a tap that would leave you under this health. Raise it on fights with heavy raid damage."))
     b:Row(Toggle("Tap while moving", "tapwiseMoveTap",
             "Moving stops your casts, so a tap then costs no casting time: the signal shows as soon as a whole tap fits in your mana bar."),
-        Percent("Tap cost if unreadable (% HP)", "tapwiseTapMargin", 1, 40, 1,
-            "TapWise reads the health cost from your Life Tap rank. This value is used only when it can't."))
+        { type = "spacer" })
 
     b:Section("Between pulls")
     b:Row(Toggle("Advice out of combat", "tapwiseRestAdvice",
@@ -56,6 +55,10 @@ function WarlockHudOptionsTapWise.Build(context)
         if WarlockHudTapWise then WarlockHudTapWise.ResetStats() end
         statsText:SetText(WarlockHudTapWise and WarlockHudTapWise.StatsText() or "")
     end } })
+    local adv = WarlockHudOptionsAdvanced(panel, b)
+    adv:Row(Percent("Tap cost if unreadable (% HP)", "tapwiseTapMargin", 1, 40, 1,
+            "TapWise reads the health cost from your Life Tap rank. This value is used only when it can't."),
+        { type = "spacer" })
     refreshers[#refreshers + 1] = function()
         statsText:SetText(WarlockHudTapWise and WarlockHudTapWise.StatsText() or "")
     end

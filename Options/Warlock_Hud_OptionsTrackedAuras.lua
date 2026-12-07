@@ -15,10 +15,10 @@ function WarlockHudOptionsTrackedAuras.Build(context)
     local function GovernedBySpec(spell)
         return specAuras.PresetValue(Profile(), spell.name) ~= nil
     end
-    -- While a spec picks an effect, its switch is only a per-spec change:
-    -- shown with Show advanced options on.
+    -- While your talents or a tree pick an effect, its switch is hidden:
+    -- choose Manual to pick effects yourself.
     local function SpecHidden(spell)
-        return GovernedBySpec(spell) and not WarlockHudOptionsModes.Advanced()
+        return GovernedBySpec(spell)
     end
 
     -- Spec ------------------------------------------------------------------
@@ -32,9 +32,8 @@ function WarlockHudOptionsTrackedAuras.Build(context)
             tooltip = "My talents (auto, default): the tree with the most points picks the DoTs, "
                 .. "Banes and Drains its rotation uses, here and in Multi-Target DoTs. A tree: use "
                 .. "its defaults whatever your talents say, for example a hybrid that plays like "
-                .. "Destruction. Either way, turn effects on or off below to change them for that "
-                .. "spec only. Manual: one list of your own. Curses, Fear and Banish always follow "
-                .. "your own choices.",
+                .. "Destruction. Manual: one list of your own. Curses, Fear and Banish are never "
+                .. "picked for you, so their switches always show.",
             get = function()
                 if not specAuras.IsAuto(Profile()) then return "manual" end
                 return Profile().dotSpec or "auto"
@@ -54,13 +53,9 @@ function WarlockHudOptionsTrackedAuras.Build(context)
             return "Manual: turn on the effects to track. Banes, Curses, and Drains share one HUD slot."
         elseif specAuras.IsForced(Profile()) then
             return "Using " .. specAuras.Labels[Profile().dotSpec]
-                .. " defaults (talents " .. split .. "). " .. (WarlockHudOptionsModes.Advanced()
-                and "Changes below stay with that spec."
-                or "Its DoTs are picked for you; Show advanced options (General) lets you change them.")
+                .. " defaults (talents " .. split .. "). Its DoTs, Banes and Drains are picked for you; choose Manual to pick them yourself."
         elseif spec then
-            return "Spec: " .. specAuras.Labels[spec] .. " (" .. split .. "). " .. (WarlockHudOptionsModes.Advanced()
-                and "Switches start from its defaults; your changes stay with this spec."
-                or "Its DoTs are picked for you; Show advanced options (General) lets you change them.")
+            return "Spec: " .. specAuras.Labels[spec] .. " (" .. split .. "). Its DoTs, Banes and Drains are picked for you; choose Manual to pick them yourself."
         end
         return "Spec not detected (" .. split .. "); using your manual choices until one tree leads."
     end, 2)

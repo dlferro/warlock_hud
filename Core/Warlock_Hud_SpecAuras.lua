@@ -343,11 +343,9 @@ end
 function specAuras.Tracked(profile, spellName)
     if type(profile) ~= "table" then return true end
     local preset = specAuras.PresetValue(profile, spellName)
-    if preset ~= nil then
-        local override = specAuras.Override(profile, spellName)
-        if override ~= nil then return override end
-        return preset
-    end
+    -- Your talents (or the chosen tree) decide; their switches are hidden
+    -- in the settings. Older per-spec changes stay saved but no longer apply.
+    if preset ~= nil then return preset end
     return type(profile.enabled) ~= "table" or profile.enabled[spellName] ~= false
 end
 

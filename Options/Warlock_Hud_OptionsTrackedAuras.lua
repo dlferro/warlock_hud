@@ -17,26 +17,29 @@ function WarlockHudOptionsTrackedAuras.Build(context)
     end
 
     -- Spec ------------------------------------------------------------------
-    b:Section("Spec defaults")
-    local specValues = { { key = nil, label = "My talents (auto)" } }
+    b:Section("Which DoTs to track")
+    local trackValues = { { key = "auto", label = "My talents (auto)" } }
     for _, tree in ipairs(specAuras.Trees) do
-        specValues[#specValues + 1] = { key = tree, label = specAuras.Labels[tree] }
+        trackValues[#trackValues + 1] = { key = tree, label = specAuras.Labels[tree] .. " defaults" }
     end
-    b:Row({ type = "toggle", text = "Start from my spec's defaults",
-            tooltip = "On (default): your spec (the talent tree with the most points) picks which "
-                .. "DoTs, Banes, and Drains its rotation uses, here and in Multi-Target DoTs. "
-                .. "Turn any of them on or off to add or remove it; changes are saved for "
-                .. "that spec only. Curses, Fear, and Banish always follow your own choices. "
-                .. "Turn this off to ignore spec defaults and use one manual list.",
-            get = function() return specAuras.IsAuto(Profile()) end,
-            set = function(value) Profile().autoTrackedAuras = value end },
-        { type = "dropdown", text = "DoTs for", values = specValues, menuWidth = 140,
-            disabled = function() return not specAuras.IsAuto(Profile()) end,
-            tooltip = "My talents (auto) uses the tree with the most talent points. "
-                .. "Pick a tree to use its DoT defaults whatever your talents say, for "
-                .. "example a Demonology/Destruction hybrid that plays like Destruction.",
-            get = function() return Profile().dotSpec end,
-            set = function(value) Profile().dotSpec = value end })
+    trackValues[#trackValues + 1] = { key = "manual", label = "Manual (my own list)" }
+    b:Row({ type = "dropdown", text = "Track", values = trackValues, menuWidth = 180,
+            tooltip = "My talents (auto, default): the tree with the most points picks the DoTs, "
+                .. "Banes and Drains its rotation uses, here and in Multi-Target DoTs. A tree: use "
+                .. "its defaults whatever your talents say, for example a hybrid that plays like "
+                .. "Destruction. Either way, turn effects on or off below to change them for that "
+                .. "spec only. Manual: one list of your own. Curses, Fear and Banish always follow "
+                .. "your own choices.",
+            get = function()
+                if not specAuras.IsAuto(Profile()) then return "manual" end
+                return Profile().dotSpec or "auto"
+            end,
+            set = function(value)
+                local p = Profile()
+                p.autoTrackedAuras = value ~= "manual"
+                if value ~= "manual" then p.dotSpec = value ~= "auto" and value or nil end
+            end },
+        { type = "spacer" })
     b:Status(function()
         specAuras.Invalidate()
         local spec, points = specAuras.Spec()
@@ -124,9 +127,6 @@ function WarlockHudOptionsTrackedAuras.Build(context)
         for _, spell in ipairs(api.Spells) do
             if group.contains(spell) then cfgs[#cfgs + 1] = SpellToggle(spell) end
         end
-        if group.default then
-            cfgs[#cfgs + 1] = DefaultIcon(group.default, "Idle image")
-        end
         for index = 1, #cfgs, 2 do b:Row(cfgs[index], cfgs[index + 1] or { type = "spacer" }) end
     end
 
@@ -199,7 +199,9 @@ function WarlockHudOptionsTrackedAuras.Build(context)
             tooltip = "A small Doom or Agony icon on the Bane icon in Target DoTs: which Bane to use on your target. Doom when the target has enough time left, Agony otherwise. It learns how long each kind of enemy takes to die in your group, since Forever hides target health in combat.",
             onChange = function() MarkChanged(false) end },
         { type = "spacer" })
-    local adv = WarlockHudOptionsAdvanced(spells, bane, "Advanced: Bane pick")
+    local adv = WarlockHudOptionsAdvanced(spells, bane, "Advanced")
+    adv:Row(DefaultIcon("bane", "Bane idle image"), DefaultIcon("curse", "Curse idle image"))
+    adv:Row(DefaultIcon("drain", "Drain idle image"), { type = "spacer" })
     adv:Row({ type = "slider", text = "Doom needs (seconds left)", key = "banePickSeconds",
           default = 60, min = 15, max = 180, step = 5,
           tooltip = "Pick Doom only when the target should live at least this long.",

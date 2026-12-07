@@ -1,6 +1,6 @@
 -- Fight review window: shows one saved report from
 -- Review/Warlock_Hud_FightReview.lua. A plain (non-secure) frame, so it can
--- open in combat. Opened from the orb menu, /whud review, the Fight Review
+-- open in combat. Opened from the orb menu, /grim review, the Fight Review
 -- settings page, or by itself after a fight when that setting is on.
 local review = WarlockHudFightReview
 local WIDTH = 560
@@ -764,7 +764,7 @@ function review.OnNewReport(report)
     local p = Profile()
     if window and window:IsShown() then index = 1; Render() end
     if p and p.reviewChatLine then
-        print("|cff9482c9Grimoire:|r " .. review.Summary(report) .. " (/whud review)")
+        print("|cff9482c9Grimoire:|r " .. review.Summary(report) .. " (/grim review)")
     end
     local mode = p and p.reviewOpen or "MANUAL"
     if mode == "ALL" or (mode == "BOSS" and report.boss) then review.Open(1) end

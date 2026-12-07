@@ -329,7 +329,7 @@ function pick.Attach(anchor, x, iconSize, iconHeight)
     anchorKey = true
 end
 
--- /whud banedebug
+-- /grim banedebug
 function pick.Debug()
     local function Show(value)
         if value == nil then return "nil" end

@@ -59,7 +59,7 @@ function WarlockHudOptionsAbout.Build(context)
         line:SetJustifyH("LEFT")
         return line
     end
-    HelpLine("Settings: /grim, /grimoire or /whud", -220)
+    HelpLine("Settings: /grim (/grim help lists commands)", -220)
     HelpLine("Move rows and shards in Edit Mode.", -242)
     HelpLine("Bug reports: include the game version", -264)
     HelpLine("and steps to reproduce.", -285)

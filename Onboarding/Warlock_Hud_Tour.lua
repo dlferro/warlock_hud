@@ -3,7 +3,7 @@
 -- next to it, with Back / Next. Plain frames only: nothing here is secure,
 -- so the tour never touches protected buttons and can stay open in combat.
 -- It starts by itself once, after Getting Started is done and out of
--- combat (WarlockHudDB.tourSeen), and again from /whud tour, Settings >
+-- combat (WarlockHudDB.tourSeen), and again from /grim tour, Settings >
 -- General, or the shard orb's right-click menu.
 WarlockHudTour = {}
 local tour = WarlockHudTour
@@ -36,7 +36,7 @@ local STEPS = {
     { title = "Welcome to Grimoire",
       text = "A quick look at what's on your screen and how to use it. Each step outlines a part of the "
           .. "HUD in gold. Use Next and Back, or press Esc to stop. You can take the tour again any time: "
-          .. "type /whud tour, use Settings > General, or right-click the shard orb." },
+          .. "type /grim tour, use Settings > General, or right-click the shard orb." },
     { title = "Target DoTs",
       targets = function() return { Anchors().main } end,
       text = "Your DoTs and curse on your current target, with the game's own countdowns. An icon in colour "
@@ -85,27 +85,27 @@ local STEPS = {
     { title = "Multi-Target DoTs",
       text = "For pulls with several enemies: one row per mob with your DoTs, its health, your threat and "
           .. "an estimate of the damage your DoTs still have to deal. Show or hide it from the orb's "
-          .. "right-click menu or /whud mtd, out of combat. Drag its title to move it." },
+          .. "right-click menu or /grim mtd, out of combat. Drag its title to move it." },
     { title = "Fight Review",
       action = { text = "Open Fight Review", run = function()
           if WarlockHudFightReview and WarlockHudFightReview.Open then WarlockHudFightReview.Open(1) end
       end },
       text = "After each fight, Grimoire grades how you played and lists the top things to fix: DoT uptime, "
           .. "idle time, mana errors, failed casts and more. Open it from the orb's right-click menu or "
-          .. "/whud review. It has its own guide behind the ? button." },
+          .. "/grim review. It has its own guide behind the ? button." },
     { title = "Settings",
       targets = function() return { _G.WarlockHudMinimapButton } end,
       action = { text = "Open Settings", run = function()
           if WarlockHudSettingsWindow and WarlockHudSettingsWindow.Open then WarlockHudSettingsWindow.Open() end
       end },
-      text = "Everything can be changed in Settings: type /whud, use the orb's right-click menu, or click "
+      text = "Everything can be changed in Settings: type /grim, use the orb's right-click menu, or click "
           .. "the minimap button. Each page shows a live preview, and changes are saved straight away." },
     { title = "Moving things",
       text = "Move the HUD rows in Edit Mode (Esc > Edit Mode): each row shows a handle you can drag. Drag the "
           .. "shard orb any time out of combat; you can lock it in Settings > Shard Orb & Utility Bar. Nothing can be moved "
           .. "during combat." },
     { title = "You're all set",
-      text = "That's the tour. Take it again any time with /whud tour. Good luck out there." },
+      text = "That's the tour. Take it again any time with /grim tour. Good luck out there." },
 }
 
 ---------------------------------------------------------------------------

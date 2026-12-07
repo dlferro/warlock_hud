@@ -112,7 +112,7 @@ ticker:SetScript("OnUpdate", function(_, elapsed)
     end
 end)
 
--- /whud procgate: how each gate reads its spell right now.
+-- /grim procgate: how each gate reads its spell right now.
 function gate.Debug()
     if #containers == 0 then
         print("|cffff7a7aGrimoire:|r no gated procs built (Decimation not tracked?)")

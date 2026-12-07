@@ -8,7 +8,7 @@ function WarlockHudOptionsSummons.Build(context)
 
     local summons = Panel("Grimoire - Summons")
     local b = UI.Builder(summons, -50)
-    b:Note("Players who type a request word in group chat join the summon queue. Open it from the shard orb, the Utility Bar, or /whud summonqueue.")
+    b:Note("Players who type a request word in group chat join the summon queue. Open it from the shard orb, the Utility Bar, or /grim summons.")
 
     b:Section("Queue")
     b:Row({ type = "toggle", text = "Summon request queue", key = "summonQueueEnabled", default = true,

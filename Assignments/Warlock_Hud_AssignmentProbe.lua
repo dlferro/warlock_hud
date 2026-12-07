@@ -121,7 +121,7 @@ function WarlockHudAssignmentProbe(action)
         Report("send " .. payload .. " via " .. channel .. ": "
             .. (sent and tostring(result) or "unavailable"))
     else
-        Report("listening; use /whud assignprobe send in a group, or /whud assignprobe off")
+        Report("listening; use /grim assignprobe send in a group, or /grim assignprobe off")
     end
 end
 

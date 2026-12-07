@@ -140,7 +140,7 @@ function WarlockHudMultiTargetProbe.New(getRows, rowLimit, plain,
         probePrevious = {}
         probeElapsed = 0
         probeRunning = true
-        WarlockHudTraceHUD("Unit probe: sampling hostile target, focus, pet/group targets, boss1-8, nameplate1-16 once per second; /whud unitprobe off to stop")
+        WarlockHudTraceHUD("Unit probe: sampling hostile target, focus, pet/group targets, boss1-8, nameplate1-16 once per second; /grim unitprobe off to stop")
         local found = ProbeSnapshot()
         WarlockHudTraceHUD("Unit probe: " .. found .. " hostile tokens currently resolved")
     end
@@ -150,7 +150,7 @@ function WarlockHudMultiTargetProbe.New(getRows, rowLimit, plain,
         Command = Command,
         EnableThreatDebug = function()
             threatDebug = true
-            ThreatSnapshot("/whud debug", true)
+            ThreatSnapshot("/grim debug", true)
         end,
         ThreatEvent = function(event)
             if threatDebug then

@@ -12,7 +12,7 @@ function WarlockHudOptionsReview.Build(context)
     b:Section("Fight review", nil, {
         { text = "Open last review", width = 140, onClick = function()
             if WarlockHudFightReview then WarlockHudFightReview.Open(1) end
-        end, tooltip = "Also from the shard orb's right-click menu, or /whud review." },
+        end, tooltip = "Also from the shard orb's right-click menu, or /grim review." },
         { text = "Show the guide", width = 130, onClick = function()
             if WarlockHudFightReview and WarlockHudFightReview.OpenGuide then WarlockHudFightReview.OpenGuide() end
         end, tooltip = "A short walkthrough of each part of a review and what to do about it. Also the ? button in the review window." },
@@ -25,7 +25,7 @@ function WarlockHudOptionsReview.Build(context)
                 { key = "BOSS", label = "After boss fights" },
                 { key = "ALL", label = "After every fight" },
             },
-            tooltip = "Only when I open it (default): open it from the shard orb's right-click menu, /whud review, or the button above. Boss fights are encounters the game reports, or a target shown as a boss (skull level).",
+            tooltip = "Only when I open it (default): open it from the shard orb's right-click menu, /grim review, or the button above. Boss fights are encounters the game reports, or a target shown as a boss (skull level).",
             get = function() return Profile().reviewOpen or "MANUAL" end,
             set = function(value) Profile().reviewOpen = value end })
     b:Row({ type = "slider", text = "Keep fights longer than (s)", key = "reviewMinSeconds", default = 20,

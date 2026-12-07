@@ -466,6 +466,11 @@ function Window.Open(key)
     return true
 end
 
+-- True when key names a registered page (/grim <page> opens it).
+function Window.HasPage(key)
+    return pagesByKey[key] ~= nil
+end
+
 function Window.Toggle(key)
     if frame and frame:IsShown() and (not key or key == activeKey) then
         frame:Hide()
@@ -515,7 +520,7 @@ function Window.ResetPosition()
 end
 
 ---------------------------------------------------------------------------
--- /whud uicheck: opens every page in turn and lists controls whose boxes
+-- /grim uicheck: opens every page in turn and lists controls whose boxes
 -- overlap, or that run past the page's right edge.
 ---------------------------------------------------------------------------
 local CONTROL_TYPES = { Button = true, CheckButton = true, Slider = true, EditBox = true }

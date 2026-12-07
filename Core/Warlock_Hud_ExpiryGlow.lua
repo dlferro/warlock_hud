@@ -84,7 +84,7 @@ local function FullDuration(spellName)
         or DEFAULT_DURATIONS[spellName]
 end
 
--- /whud glowdebug: what each DoT glow is using. "/whud glowdebug bar"
+-- /grim glowdebug: what each DoT glow is using. "/grim glowdebug bar"
 -- toggles showing the engine's raw duration bar across each DoT icon.
 function WarlockHudExpiryGlow.Debug(option)
     if option == "bar" then

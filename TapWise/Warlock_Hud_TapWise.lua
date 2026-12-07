@@ -540,7 +540,7 @@ function tapwise.ResetStats()
     return Stats()
 end
 
--- /whud tapdebug: what TapWise can read right now (run it in combat).
+-- /grim tapdebug: what TapWise can read right now (run it in combat).
 function tapwise.Debug()
     local function Probe(label, func, ...)
         if not func then return label .. "=missing" end

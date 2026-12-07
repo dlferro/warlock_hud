@@ -619,11 +619,11 @@ local function DestroyOneShard()
         end
     end
     end
-    Report("No shard could be picked: bag types were not readable. Try /whud shards.")
+    Report("No shard could be picked: bag types were not readable. Try /grim shards.")
     return false
 end
 
--- /whud shards: what the trim sees, for troubleshooting.
+-- /grim shards: what the trim sees, for troubleshooting.
 local function ReportShardBags()
     local count = WarlockHudShards.GetCount()
     Report("Shards: " .. tostring(count) .. ", keeping "
@@ -653,7 +653,7 @@ local function DestroyShardClick()
     UpdateShardCount()
 end
 shardState.click = DestroyShardClick
--- Key binding and /whud trimshard (use it in a Drain Soul or Life Tap macro).
+-- Key binding and /grim trimshard (use it in a Drain Soul or Life Tap macro).
 function WarlockHudTrimShard()
     if profile then DestroyShardClick() end
 end
@@ -1135,7 +1135,7 @@ local function PreferredStone()
     return preferred
 end
 
--- /whud stone: why the bar picks the stone it does.
+-- /grim stone: why the bar picks the stone it does.
 function WarlockHudStoneDebug()
     local function Say(text) print("|cff9482c9Grimoire stone:|r " .. text) end
     local parts = {}
@@ -2332,7 +2332,7 @@ local function BuildShardRow(saved)
             GameTooltip:AddLine("Click to destroy one shard, regular bags first.", 1, 1, 1)
             GameTooltip:AddLine("Stops when " ..
                 WarlockHudShards.KeepCount(profile) .. " shards remain. Works in combat.", 1, 1, 1)
-            GameTooltip:AddLine("Also: /whud trimshard in a macro, or a key binding.", 1, 1, 1)
+            GameTooltip:AddLine("Also: /grim trimshard in a macro, or a key binding.", 1, 1, 1)
             GameTooltip:Show()
         end)
         shardButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -3855,10 +3855,33 @@ events:SetScript("OnUpdate", function(_, elapsed)
     end
 end)
 
-SLASH_WARLOCKHUD1 = "/whud"
-SLASH_WARLOCKHUD2 = "/whub"
-SLASH_WARLOCKHUD3 = "/grim"
-SLASH_WARLOCKHUD4 = "/grimoire"
+SLASH_WARLOCKHUD1 = "/grim"
+SLASH_WARLOCKHUD2 = "/grimoire"
+-- The old name keeps working for existing macros.
+SLASH_WARLOCKHUD3 = "/whud"
+
+-- /grim help: the commands players use. Troubleshooting commands run as
+-- /grim debug <command>, and are not listed here.
+function WarlockHudSlashHelp()
+    local lines = {
+        { "", "open or close settings" },
+        { "tour", "guided tour of Grimoire" },
+        { "review", "open the last fight review" },
+        { "summons", "open the summon queue" },
+        { "assignments", "open Group Assignments" },
+        { "mtd", "show or hide Multi-Target DoTs" },
+        { "trimshard", "trim one Soul Shard (macros: /grim [mod:alt] trimshard)" },
+        { "shards", "shard count and bags" },
+        { "cctest", "test the Banish and Fear timers" },
+        { "tapstats", "TapWise lifetime stats (tapstats reset clears them)" },
+        { "resetwindow", "move the settings window back to the middle" },
+        { "debug", "troubleshooting report" },
+    }
+    print("|cffff7a7aGrimoire|r commands:")
+    for _, line in ipairs(lines) do
+        print("  |cff9482c9/grim" .. (line[1] ~= "" and (" " .. line[1]) or "") .. "|r - " .. line[2])
+    end
+end
 local function DebugState()
     local db = WarlockHudDB
     local output = WarlockHudTraceHUD or Report
@@ -4000,7 +4023,7 @@ local function DebugState()
     end
 end
 SlashCmdList.WARLOCKHUD = function(message)
-    -- Macro conditionals: /whud [mod:alt] trimshard or /whud trimshard [mod:alt].
+    -- Macro conditionals: /grim [mod:alt] trimshard or /grim trimshard [mod:alt].
     message = (message or ""):match("^%s*(.-)%s*$")
     if message:sub(1, 1) == "[" and SecureCmdOptionParse then
         message = SecureCmdOptionParse(message)
@@ -4012,6 +4035,13 @@ SlashCmdList.WARLOCKHUD = function(message)
         if not SecureCmdOptionParse(options) then return end
         message = command
     end
+    if message == "help" or message == "?" then
+        WarlockHudSlashHelp()
+        return
+    end
+    -- /grim debug <command>: troubleshooting commands (they also still work
+    -- without the prefix). /grim debug alone prints the debug report.
+    message = message:match("^debug%s+(.+)$") or message
     if message == "petbuffs" then
         WarlockHudDebug.TracePetBuffs(Report)
         return
@@ -4171,6 +4201,13 @@ SlashCmdList.WARLOCKHUD = function(message)
     if message == "resetwindow" and WarlockHudSettingsWindow then
         WarlockHudSettingsWindow.ResetPosition()
         WarlockHudSettingsWindow.Open()
+        return
+    end
+    -- Anything else must name a settings page (/grim review opens a window,
+    -- /grim summons ...); a typo says so instead of opening settings.
+    if message ~= "" and WarlockHudSettingsWindow and WarlockHudSettingsWindow.HasPage
+        and not WarlockHudSettingsWindow.HasPage(message) then
+        Report("Unknown command \"" .. message .. "\". Type /grim help for the list.")
         return
     end
     if WarlockHudToggleSettings

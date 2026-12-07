@@ -1364,7 +1364,7 @@ launcher:SetSize(720, 560)
 Text(launcher, "Grimoire", 20, -20, "GameFontNormalLarge")
 Text(launcher, "Grimoire settings now open in their own window.",
     20, -55, "GameFontHighlight")
-Text(launcher, "Open it any time with /grim (or /whud), the minimap button, or a key binding.",
+Text(launcher, "Open it any time with /grim, the minimap button, or a key binding.",
     20, -78, "GameFontHighlightSmall")
 Button(launcher, "Open settings", 20, -110, 160, function()
     WarlockHudSettingsWindow.Open()

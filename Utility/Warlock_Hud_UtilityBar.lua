@@ -874,7 +874,7 @@ local function Build()
     shards:SetScript("OnEnter", function(self)
         PlaceTooltip(self, anchor or self)
         GameTooltip:SetText("Soul Shards")
-        GameTooltip:AddLine("Click: destroy one shard above your keep count, regular bags first.",
+        GameTooltip:AddLine("Click: trim (delete) one shard above what you keep, regular bags first.",
             0.4, 1, 0.4, true)
         GameTooltip:AddLine("Works in combat, one shard per click.", 1, 1, 1, true)
         GameTooltip:Show()

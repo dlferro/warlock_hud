@@ -3,8 +3,8 @@
 -- next to it, with Back / Next. Plain frames only: nothing here is secure,
 -- so the tour never touches protected buttons and can stay open in combat.
 -- It starts by itself once, after Getting Started is done and out of
--- combat (WarlockHudDB.tourSeen), and again from /grim tour, Settings >
--- General, or the shard orb's right-click menu.
+-- combat (WarlockHudDB.tourSeen), and again from /grim tour, Settings > Overview,
+-- or the shard orb's right-click menu.
 WarlockHudTour = {}
 local tour = WarlockHudTour
 
@@ -36,7 +36,7 @@ local STEPS = {
     { title = "Welcome to Grimoire",
       text = "A quick look at what's on your screen and how to use it. Each step outlines a part of the "
           .. "HUD in gold. Use Next and Back, or press Esc to stop. You can take the tour again any time: "
-          .. "type /grim tour, use Settings > General, or right-click the shard orb." },
+          .. "type /grim tour, use Settings > Overview, or right-click the shard orb." },
     { title = "Target DoTs",
       targets = function() return { Anchors().main } end,
       text = "Your DoTs and curse on your current target, with the game's own countdowns. An icon in colour "

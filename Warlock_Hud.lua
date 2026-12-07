@@ -549,7 +549,7 @@ end
 -- locked from the last delete, nothing more is deleted.
 local function DestroyOneShard()
     if GetCursorInfo and GetCursorInfo() then
-        Report("Clear your cursor before destroying a shard.")
+        Report("Clear your cursor before trimming a shard.")
         return false
     end
     if not GetCursorInfo or not C_Container or not C_Container.GetContainerItemID
@@ -2329,7 +2329,7 @@ local function BuildShardRow(saved)
         shardButton:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetText("Soul Shards")
-            GameTooltip:AddLine("Click to destroy one shard, regular bags first.", 1, 1, 1)
+            GameTooltip:AddLine("Click: trim (delete) one shard above what you keep, regular bags first.", 1, 1, 1)
             GameTooltip:AddLine("Stops when " ..
                 WarlockHudShards.KeepCount(profile) .. " shards remain. Works in combat.", 1, 1, 1)
             GameTooltip:AddLine("Also: /grim trimshard in a macro, or a key binding.", 1, 1, 1)

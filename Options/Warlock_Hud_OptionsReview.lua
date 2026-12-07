@@ -7,7 +7,7 @@ function WarlockHudOptionsReview.Build(context)
 
     local panel = Panel("Grimoire - Fight Review")
     local b = UI.Builder(panel, -50)
-    b:Note("After each fight Grimoire can grade how you played and list the top things to fix: DoT uptime, idle time, mana errors, interrupted and failed casts, cut channels, lower ranks, shards, your demon and deaths, plus the spells you cast. Forever doesn't let addons read the combat log, so it works from your own casts; uptime and clips are estimates.")
+    b:Note("After each fight Grimoire grades how you played and lists the top things to fix. It works from your own casts (Forever hides the combat log from addons), so DoT uptime is an estimate.")
 
     b:Section("Fight review", nil, {
         { text = "Open last review", width = 140, onClick = function()
@@ -48,9 +48,7 @@ function WarlockHudOptionsReview.Build(context)
                 print("|cff9482c9Grimoire:|r Fight reviews cleared.")
             end })
 
-    b:Section("How it is graded")
-    b:Note("The score starts at 100. DoT uptime (est.) costs up to 40 points, time not casting up to 25, early re-casts, mana errors and interrupted casts up to 10 each, failed casts (range, line of sight, facing) up to 8, channels cut short up to 6, lower-rank casts up to 5, losing your demon 10, and dying 15. A+ is 95 or more, A 90, B 80, C 70, D 60.")
-    b:Note("Idle time counts gaps of half a second or more between casts, channels, global cooldowns and wand shots. Moving or waiting for a boss phase counts as idle too, so compare fights on the same boss.")
+    b:Note("How the grade is worked out: Show the guide (above), or the ? button in the review window.")
 
     b:Space(6)
     b:Buttons({ UI.ResetButton("Fight Review", function()

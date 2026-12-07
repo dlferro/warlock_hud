@@ -21,11 +21,7 @@ function WarlockHudOptionsGeneral.Build(context)
             end }
     end
 
-    b:Section("Addon", nil, {
-        { text = "Take the tour", width = 110, onClick = function()
-            if WarlockHudTour then WarlockHudTour.Start() end
-        end, tooltip = "A step-by-step look at the HUD, the shard orb, the tool ring and the windows. Also /grim tour or the shard orb's right-click menu." },
-    })
+    b:Section("Addon")
     b:Row({ type = "toggle", text = "Enable on this character",
             tooltip = "Settings remain available while the HUD is off. The visual rebuild waits until combat and aura protection allow it safely.",
             get = function() return api.IsAddonEnabled() end,

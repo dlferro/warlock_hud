@@ -25,7 +25,7 @@ local LABELS = {
     soothingkiss = "Soothing Kiss",
     devourmagic = "Devour Magic",
     spelllock = "Spell Lock",
-    demon = "Missing Demon Reminder",
+    demon = "Missing demon",
     burningshadow = "Burning Shadow", felstamina = "Fel Stamina",
     touchoffire = "Touch of Fire", felenergy = "Fel Energy",
     soullink = "Soul Link",
@@ -49,7 +49,7 @@ local TILE_LABELS = { motw = "Wild", breath = "Breath",
     wizardoil = "Stone", weaponoil = "Oil", manaregen = "Mana", owl = "Owl",
     wickedregen = "Wicked Regen", greaterfortitude = "Greater Fortitude",
     phalanx = "Phalanx", whale = "Whale",
-    demonicbrand = "Brand", demon = "Missing Demon",
+    demonicbrand = "Brand", demon = "Missing demon",
     ubshards = "Shards", ubdemon = "Demon", ubbuffs = "Buffs", ubstones = "Stones",
     ubsacrifice = "Sacrifice", ubsummon = "Summon", ubwindows = "Windows" }
 

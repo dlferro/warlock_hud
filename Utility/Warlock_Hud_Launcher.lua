@@ -621,11 +621,11 @@ local function Create()
         local bagSize = shards and shards.LargestSoulBag and shards.LargestSoulBag()
         local fromBag = p and p.shardKeepFromBag ~= false and bagSize
         local spare = math.max(0, have - keep)
-        GameTooltip:SetText("Delete extra Soul Shards")
+        GameTooltip:SetText("Trim extra Soul Shards")
         GameTooltip:AddLine(string.format("You have %d. Keeping %d (%s).", have, keep,
             fromBag and "what your soul bag holds" or "your minimum"), 1, 1, 1, true)
         if spare > 0 then
-            GameTooltip:AddLine(string.format("Click: delete one extra shard (%d extra). Works in combat.", spare),
+            GameTooltip:AddLine(string.format("Click: trim (delete) one extra shard (%d extra). Works in combat.", spare),
                 0.4, 1, 0.4, true)
         else
             GameTooltip:AddLine("Nothing extra to delete.", 0.4, 1, 0.4, true)

@@ -437,7 +437,8 @@ local GUIDE = {
     { section = "header", title = "Your grade",
       text = "The score starts at 100 and loses points for DoTs falling off, time not casting, early "
           .. "re-casts, mana errors, interrupted or failed casts, cut channels, lower ranks, losing your "
-          .. "demon and dying. The bars on the right compare it with earlier fights against the same enemy." },
+          .. "demon and dying (most: DoT uptime 40, idle time 25, dying 15). A+ is 95 or more, A 90, B 80, "
+          .. "C 70, D 60. The bars on the right compare it with earlier fights against the same enemy." },
     { section = "tips", title = "Top things to fix",
       text = "The three things that cost you the most, worst first. Red is serious, orange is worth fixing. "
           .. "Work on the first one until it stops showing up, then move to the next." },

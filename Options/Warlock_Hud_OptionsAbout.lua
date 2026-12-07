@@ -32,8 +32,8 @@ function WarlockHudOptionsAbout.Build(context)
     end)
     local demoButton = Button(about, "Test all HUD bars", 296, -145, 128,
         context.ShowIconDemo)
-    Button(about, "Share Settings", 432, -145, 128, function()
-        if context.OpenSharingSettings then context.OpenSharingSettings() end
+    Button(about, "Take the tour", 432, -145, 128, function()
+        if WarlockHudTour then WarlockHudTour.Start() end
     end)
 
     Text(about, "Your Setup", 24, -195, "GameFontNormal")

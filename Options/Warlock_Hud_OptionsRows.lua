@@ -23,7 +23,7 @@ function WarlockHudOptionsRows.BuildBuffs(context)
     local buffLayout = Panel("Grimoire - Buffs & Consumes")
     local b = UI.Builder(buffLayout, -50)
     buffLayout.whudBuilder = b
-    b:Note("Which of your buffs and consumes Grimoire watches. When one is missing or about to run out, it pops out under the shard orb with a one-click fix. The check on an icon tracks it or not; right-click an icon (or click the word under it) to choose where it counts: always, in a party or raid, or in raids only. Drag the grips to reorder.")
+    b:Note("What's missing or running out pops out under the shard orb with a one-click fix. The check tracks an icon or not; click the word under it to choose where it counts (always, party or raid, raid only). Drag the grips to reorder.")
 
     b:Section("Tracked buffs and consumes")
     Grid(context, b, buffLayout, 190, "missingBarOrder", api.MissingBarKeys,

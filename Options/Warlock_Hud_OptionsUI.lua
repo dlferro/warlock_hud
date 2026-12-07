@@ -840,6 +840,9 @@ end
 ---------------------------------------------------------------------------
 -- Page builder
 ---------------------------------------------------------------------------
+-- Items are placed top to bottom. Anything built inside b:When(predicate,
+-- fn) shows only while predicate() is true, and the items below move up to
+-- close the gap (re-laid out on every settings refresh).
 local Builder = {}
 Builder.__index = Builder
 
@@ -847,14 +850,77 @@ function UI.Builder(panel, startY)
     panel.whudPage = true
     local width = panel:GetWidth()
     if type(width) ~= "number" or width < 200 then width = 720 end
-    return setmetatable({ panel = panel, y = startY or -50, index = 0,
-        width = width - PAD * 2 }, Builder)
+    return setmetatable({ panel = panel, y = startY or -50, startY = startY or -50, index = 0,
+        items = {}, width = width - PAD * 2 }, Builder)
+end
+
+-- Records an item (frame may be nil for plain space) at the current y and
+-- moves y down by advance.
+function Builder:Place(frame, x, offset, advance)
+    local item = { frame = frame, x = x, offset = offset, advance = advance, when = self.when }
+    self.items[#self.items + 1] = item
+    if frame then
+        frame:ClearAllPoints()
+        frame:SetPoint("TOPLEFT", self.panel, "TOPLEFT", x, self.y + offset)
+    end
+    if item.when and not self.hooked then
+        self.hooked = true
+        AddRefresher(function() self:Layout() end)
+    end
+    self.y = self.y - advance
+    return item
+end
+
+function Builder:Layout()
+    local y = self.startY
+    for _, item in ipairs(self.items) do
+        local shown = true
+        if item.when then
+            local ok, value = pcall(item.when)
+            shown = not ok or value and true or false
+        end
+        if item.frame then
+            item.frame:SetShown(shown)
+            if shown then
+                item.frame:ClearAllPoints()
+                item.frame:SetPoint("TOPLEFT", self.panel, "TOPLEFT", item.x, y + item.offset)
+            end
+        end
+        if shown then y = y - item.advance end
+    end
+end
+
+-- Builds fn(b) so its items show only while predicate() is true (and any
+-- outer When holds too).
+function Builder:When(predicate, fn)
+    local outer = self.when
+    self.when = outer and function() return outer() and predicate() end or predicate
+    local ok, err = pcall(fn, self)
+    self.when = outer
+    if not ok then geterrorhandler()(err) end
+end
+
+-- The same builder, but everything made through it shows only while
+-- predicate() is true: b:Under(pred):Row(...). Items below still reflow.
+function Builder:Under(predicate)
+    local b = self
+    return setmetatable({}, { __index = function(_, key)
+        local value = b[key]
+        if type(value) ~= "function" then return value end
+        return function(_, ...)
+            local outer = b.when
+            b.when = outer and function() return outer() and predicate() end or predicate
+            local results = { pcall(value, b, ...) }
+            b.when = outer
+            if not results[1] then geterrorhandler()(results[2]) return end
+            return (table.unpack or unpack)(results, 2)
+        end
+    end, __newindex = b })
 end
 
 function Builder:Section(title, tooltip, actions)
     local frame = CreateFrame("Frame", nil, self.panel)
     frame:SetSize(self.width, HEADER_H)
-    frame:SetPoint("TOPLEFT", self.panel, "TOPLEFT", PAD, self.y)
     local label = Font(frame, "GameFontNormal")
     label:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 2, 7)
     label:SetText(string.upper(title))
@@ -879,16 +945,40 @@ function Builder:Section(title, tooltip, actions)
         Tooltip(button, item.tooltip and item.text, item.tooltip)
         right = button
     end
-    self.y = self.y - HEADER_H - 4
+    self:Place(frame, PAD, 0, HEADER_H + 4)
     self.index = 0
     return frame
 end
 
 -- Two settings side by side; leave right out for one setting across the row.
+-- hidden() on a setting (or on every option of an "either").
+local function HalfHides(cfg)
+    if type(cfg) ~= "table" then return false end
+    if cfg.type == "spacer" then return true end
+    if cfg.type == "either" then
+        for _, option in ipairs(cfg.options) do
+            if not option.hidden then return false end
+        end
+        return true
+    end
+    return cfg.hidden ~= nil
+end
+
+local function HalfShown(cfg)
+    if cfg.type == "spacer" then return false end
+    if cfg.type == "either" then
+        for _, option in ipairs(cfg.options) do
+            if HalfShown(option) then return true end
+        end
+        return false
+    end
+    local ok, hidden = pcall(cfg.hidden)
+    return not (ok and hidden)
+end
+
 function Builder:Row(left, right)
     local frame = CreateFrame("Frame", nil, self.panel)
     frame:SetSize(self.width, ROW_H)
-    frame:SetPoint("TOPLEFT", self.panel, "TOPLEFT", PAD, self.y)
     self.index = self.index + 1
     local back = frame:CreateTexture(nil, "BACKGROUND")
     back:SetAllPoints(frame)
@@ -912,57 +1002,78 @@ function Builder:Row(left, right)
         local ok, err = pcall(BuildHalf, half[1], half[2])
         if not ok then geterrorhandler()(err) end
     end
-    self.y = self.y - ROW_H - 2
+    -- A row whose settings are all hidden by their own hidden() drops out.
+    local outer = self.when
+    if HalfHides(left) and (not right or HalfHides(right)) then
+        self.when = function()
+            if outer and not outer() then return false end
+            return HalfShown(left) or (right and HalfShown(right)) or false
+        end
+    end
+    self:Place(frame, PAD, 0, ROW_H + 2)
+    self.when = outer
     return { frame = frame, left = leftRegion, right = rightRegion }
 end
 
--- A line of small text across the page.
-function Builder:Note(text)
+-- A line of small text across the page. extraLines: room to keep for text
+-- that may wrap later (status lines).
+function Builder:Note(text, extraLines)
     local label = Font(self.panel, "GameFontHighlightSmall")
-    label:SetPoint("TOPLEFT", self.panel, "TOPLEFT", PAD + 2, self.y - 4)
     label:SetWidth(self.width - 4)
     label:SetJustifyH("LEFT")
     label:SetText(text)
     local height = label:GetStringHeight()
     if type(height) ~= "number" then height = 14 end
-    self.y = self.y - math.max(14, math.ceil(height)) - 10
+    self:Place(label, PAD + 2, -4, math.max(14, math.ceil(height)) + 10 + (extraLines or 0) * 13)
     return label
 end
 
 -- Plain buttons in a line: { { text, onClick, width, tooltip }, ... }.
 function Builder:Buttons(list)
+    local holder = CreateFrame("Frame", nil, self.panel)
+    holder:SetSize(self.width, 24)
     local buttons = {}
-    local x = PAD
-    local y = self.y - 10
+    local x = 0
     for _, item in ipairs(list) do
-        local button = UI.FlatButton(self.panel, item.text, item.width or 140, 24)
-        button:SetPoint("TOPLEFT", self.panel, "TOPLEFT", x, y)
+        local button = UI.FlatButton(holder, item.text, item.width or 140, 24)
+        button:SetPoint("TOPLEFT", holder, "TOPLEFT", x, 0)
         button:SetScript("OnClick", item.onClick)
         Tooltip(button, item.tooltip and item.text, item.tooltip)
         buttons[#buttons + 1] = button
         x = x + (item.width or 140) + 10
     end
-    self.y = y - 34
+    self:Place(holder, PAD, -10, 44)
     return buttons
 end
 
 -- A line of text that is re-read on every refresh (status lines).
 -- lines: room to keep for text that may wrap (default 1).
 function Builder:Status(read, lines)
-    local label = self:Note(" ")
-    self.y = self.y - ((lines or 1) - 1) * 13
+    local label = self:Note(" ", (lines or 1) - 1)
     AddRefresher(function() label:SetText(read() or "") end)
     return label
 end
 
 -- Free space for a page's own widgets (icon grids, boxes): returns a frame
--- across the page at the current position.
+-- across the page at the current position. Draw on that frame so the
+-- widgets move with it.
 function Builder:Custom(height)
     local frame = CreateFrame("Frame", nil, self.panel)
     frame:SetSize(self.width, height)
-    frame:SetPoint("TOPLEFT", self.panel, "TOPLEFT", PAD, self.y)
-    self.y = self.y - height - 6
+    self:Place(frame, PAD, 0, height + 6)
     return frame
+end
+
+-- Like Custom, but returns a canvas that uses the page's own coordinates
+-- (for widgets placed with page x/y) and moves with the layout. Also
+-- returns the page y where the space starts.
+function Builder:Canvas(height)
+    local top = self.y
+    local frame = self:Custom(height)
+    local canvas = CreateFrame("Frame", nil, frame)
+    canvas:SetPoint("TOPLEFT", frame, "TOPLEFT", -PAD, -top)
+    canvas:SetSize(self.width + PAD * 2, 1)
+    return canvas, top
 end
 
 -- "Reset to default" with a confirmation naming what it resets.
@@ -975,9 +1086,8 @@ function UI.ResetButton(pageName, reset)
 end
 
 function Builder:Space(height)
-    self.y = self.y - (height or 10)
+    self:Place(nil, 0, 0, height or 10)
 end
-
 -- Font size and face rows for a cog popup.
 function UI.FontRows(faceKey, sizeKey, sizeDefault, minimum, maximum)
     local rows = {}

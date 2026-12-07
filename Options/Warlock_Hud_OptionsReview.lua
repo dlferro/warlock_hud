@@ -17,9 +17,10 @@ function WarlockHudOptionsReview.Build(context)
             if WarlockHudFightReview and WarlockHudFightReview.OpenGuide then WarlockHudFightReview.OpenGuide() end
         end, tooltip = "A short walkthrough of each part of a review and what to do about it. Also the ? button in the review window." },
     })
+    local function Off() return Profile().reviewEnabled == false end
     b:Row({ type = "toggle", text = "Record fights", key = "reviewEnabled", default = true, rebuild = false,
             tooltip = "Off: nothing is recorded. Saved reviews stay until you clear them." },
-        { type = "dropdown", text = "Open after a fight", menuWidth = 180, rebuild = false,
+        { type = "dropdown", text = "Open after a fight", menuWidth = 180, rebuild = false, hidden = Off,
             values = {
                 { key = "MANUAL", label = "Only when I open it" },
                 { key = "BOSS", label = "After boss fights" },
@@ -29,11 +30,12 @@ function WarlockHudOptionsReview.Build(context)
             get = function() return Profile().reviewOpen or "MANUAL" end,
             set = function(value) Profile().reviewOpen = value end })
     b:Row({ type = "slider", text = "Keep fights longer than (s)", key = "reviewMinSeconds", default = 20,
-            min = 10, max = 120, step = 5, rebuild = false,
+            min = 10, max = 120, step = 5, rebuild = false, hidden = Off,
             tooltip = "Shorter fights are not saved. The last 10 fights are kept for each character." },
         { type = "toggle", text = "Show a grade", key = "reviewShowGrade", default = true, rebuild = false,
+            hidden = Off,
             tooltip = "A letter grade (A+ to F) with a score and a trend for fights with the same name. Off: only the tips and numbers." })
-    b:Row({ type = "toggle", text = "Chat summary after each fight", rebuild = false,
+    b:Row({ type = "toggle", text = "Chat summary after each fight", rebuild = false, hidden = Off,
             tooltip = "Prints the review's one-line summary and the DoT and mana summary (DoTs cast, cut short, clipped, mana wasted) in your chat window after each fight. Only you see it.",
             get = function() return Profile().reviewChatLine == true end,
             set = function(value)

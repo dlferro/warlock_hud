@@ -15,6 +15,11 @@ function WarlockHudOptionsTrackedAuras.Build(context)
     local function GovernedBySpec(spell)
         return specAuras.PresetValue(Profile(), spell.name) ~= nil
     end
+    -- While a spec picks an effect, its switch is only a per-spec change:
+    -- shown with Show advanced options on.
+    local function SpecHidden(spell)
+        return GovernedBySpec(spell) and not WarlockHudOptionsModes.Advanced()
+    end
 
     -- Spec ------------------------------------------------------------------
     b:Section("Which DoTs to track")
@@ -49,10 +54,13 @@ function WarlockHudOptionsTrackedAuras.Build(context)
             return "Manual: turn on the effects to track. Banes, Curses, and Drains share one HUD slot."
         elseif specAuras.IsForced(Profile()) then
             return "Using " .. specAuras.Labels[Profile().dotSpec]
-                .. " defaults (talents " .. split .. "). Your changes stay with that spec."
+                .. " defaults (talents " .. split .. "). " .. (WarlockHudOptionsModes.Advanced()
+                and "Changes below stay with that spec."
+                or "Its DoTs are picked for you; Show advanced options (General) lets you change them.")
         elseif spec then
-            return "Spec: " .. specAuras.Labels[spec] .. " (" .. split
-                .. "). Switches start from its defaults; your changes stay with this spec."
+            return "Spec: " .. specAuras.Labels[spec] .. " (" .. split .. "). " .. (WarlockHudOptionsModes.Advanced()
+                and "Switches start from its defaults; your changes stay with this spec."
+                or "Its DoTs are picked for you; Show advanced options (General) lets you change them.")
         end
         return "Spec not detected (" .. split .. "); using your manual choices until one tree leads."
     end, 2)
@@ -77,6 +85,7 @@ function WarlockHudOptionsTrackedAuras.Build(context)
             and (C_Spell.GetSpellTexture(spell.ids and spell.ids[1] or spell.name)
                 or C_Spell.GetSpellTexture(spell.name))
         return { type = "toggle", text = spell.name, icon = texture,
+            hidden = function() return SpecHidden(spell) end,
             get = function() return specAuras.Tracked(Profile(), spell.name) end,
             -- Under a spec this saves a per-spec change from its default;
             -- otherwise it writes the manual choice.
@@ -122,11 +131,20 @@ function WarlockHudOptionsTrackedAuras.Build(context)
             set = function(value) Profile().defaultDotIcons[key] = value end }
     end
     for _, group in ipairs(groups) do
-        b:Section(group.title)
-        local cfgs = {}
+        local members, cfgs = {}, {}
         for _, spell in ipairs(api.Spells) do
-            if group.contains(spell) then cfgs[#cfgs + 1] = SpellToggle(spell) end
+            if group.contains(spell) then
+                members[#members + 1] = spell
+                cfgs[#cfgs + 1] = SpellToggle(spell)
+            end
         end
+        -- The heading goes with its switches when a spec picks them all.
+        b:Under(function()
+            for _, spell in ipairs(members) do
+                if not SpecHidden(spell) then return true end
+            end
+            return false
+        end):Section(group.title)
         for index = 1, #cfgs, 2 do b:Row(cfgs[index], cfgs[index + 1] or { type = "spacer" }) end
     end
 
@@ -190,28 +208,37 @@ function WarlockHudOptionsTrackedAuras.Build(context)
     -- Icon order: Target DoTs and Cooldowns share one drag area.
     b:Section("Icon order")
     b:Note("Drag the grips to reorder, or between the two rows. Which DoTs show is set above; on Cooldowns, the checkmark shows or hides an icon. Move the rows in Edit Mode.")
-    local nameplatesY = LinkedTargetUtilityRows(spells, b.y - 6)
+    b:Space(6)
+    local orderTop = b.y
+    local canvas = CreateFrame("Frame", nil, spells)
+    local orderBottom = LinkedTargetUtilityRows(canvas, orderTop) - 85
+    local holder = b:Custom(orderTop - orderBottom - 6)
+    canvas:SetParent(holder)
+    canvas:SetPoint("TOPLEFT", holder, "TOPLEFT", -20, -orderTop)
+    local pageWidth = spells:GetWidth()
+    canvas:SetSize(type(pageWidth) == "number" and pageWidth >= 200 and pageWidth or 720, 1)
 
     -- Bane pick, under the order grids.
-    local bane = UI.Builder(spells, nameplatesY - 85)
+    local bane = b
     bane:Section("Bane pick", "Doom or Agony for the current target.")
     bane:Row({ type = "toggle", text = "Show Bane pick", key = "banePickEnabled", default = true,
             tooltip = "A small Doom or Agony icon on the Bane icon in Target DoTs: which Bane to use on your target. Doom when the target has enough time left, Agony otherwise. It learns how long each kind of enemy takes to die in your group, since Forever hides target health in combat.",
             onChange = function() MarkChanged(false) end },
         { type = "spacer" })
     local adv = WarlockHudOptionsAdvanced(spells, bane, "Advanced")
+    local function PickOff() return Profile().banePickEnabled == false end
     adv:Row(DefaultIcon("bane", "Bane idle image"), DefaultIcon("curse", "Curse idle image"))
     adv:Row(DefaultIcon("drain", "Drain idle image"), { type = "spacer" })
     adv:Row({ type = "slider", text = "Doom needs (seconds left)", key = "banePickSeconds",
           default = 60, min = 15, max = 180, step = 5,
-          tooltip = "Pick Doom only when the target should live at least this long.",
+          tooltip = "Pick Doom only when the target should live at least this long.", hidden = PickOff,
           onChange = function() MarkChanged(false) end }, { type = "spacer" })
     adv:Row({ type = "slider", text = "New boss: Doom above health %", key = "banePickBossHealth",
-            default = 25, min = 5, max = 90, step = 5,
+            default = 25, min = 5, max = 90, step = 5, hidden = PickOff,
             tooltip = "For a boss you haven't killed yet in this group size, pick Doom while its health is above this. The game makes the comparison, so it works while health is hidden.",
             onChange = function() MarkChanged(false) end },
         { type = "button", text = "Learned kill times", button = "Forget", width = 90,
-          tooltip = "Clear the kill times Bane pick has learned.",
+          tooltip = "Clear the kill times Bane pick has learned.", hidden = PickOff,
           onClick = function()
               if WarlockHudBanePick then WarlockHudBanePick.ForgetLearned() end
           end })

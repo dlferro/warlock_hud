@@ -484,6 +484,8 @@ function Window.Refresh()
     if not frame then return end
     Window.Rebuild()
     UpdateScroll()
+    -- Pages re-lay out (hidden settings close up) later in the same refresh.
+    if C_Timer and C_Timer.After then C_Timer.After(0, UpdateScroll) end
     local active = activeKey and pagesByKey[activeKey]
     if active and not PageVisible(active) and frame:IsShown() then
         SelectPage(activeKey)

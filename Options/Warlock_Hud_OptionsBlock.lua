@@ -18,7 +18,7 @@ function WarlockHudOptionsBlock.Build(context)
         MarkChanged(false)
     end
     local function ManaOff() return Profile().manaBarEnabled == false end
-    local function Mana(cfg) cfg.onChange = cfg.onChange or Restyle; cfg.disabled = cfg.disabled or ManaOff; return cfg end
+    local function Mana(cfg) cfg.onChange = cfg.onChange or Restyle; cfg.hidden = cfg.hidden or ManaOff; return cfg end
     local function Offsets(xKey, yKey)
         return {
             { type = "slider", text = "X offset", key = xKey, default = 0, min = -50, max = 50, onChange = Restyle },
@@ -112,6 +112,7 @@ function WarlockHudOptionsBlock.Build(context)
                end,
                cog = TextCog("Mana text", "manaBarFontSize", "manaBarTextX", "manaBarTextY", 12) }))
     b:Row(Mana({ type = "font", text = "Font", key = "manaBarFontFace", global = true,
+                 hidden = function() return ManaOff() or Profile().manaBarText == false end,
                  tooltip = "Font for the mana value. Global follows the font on the General page. Its size and position are in the Mana text cog." }),
           { type = "spacer" })
 

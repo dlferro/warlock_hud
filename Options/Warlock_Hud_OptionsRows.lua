@@ -3,11 +3,11 @@ WarlockHudOptionsRows = {}
 
 local GRID_TOP = 10 -- OrderSection's title line sits this far into a Custom block
 
--- An icon grid (OrderSection) in a Custom block of the builder b, drawn on
--- parent (the page or one of its ShowWhen layers).
+-- An icon grid (OrderSection) in a block of the builder b that moves with
+-- the page layout.
 local function Grid(context, b, parent, height, orderKey, keys, columns, cellWidth, onReset)
-    b:Custom(height)
-    local top = b.y + height + 6
+    local canvas, top = b:Canvas(height)
+    parent = canvas
     local stripX = 20 + math.floor((680 - columns * cellWidth) / 2)
     context.OrderSection(parent, "", orderKey, keys, top - GRID_TOP, columns, onReset,
         stripX, 68, true, true, cellWidth, cellWidth)

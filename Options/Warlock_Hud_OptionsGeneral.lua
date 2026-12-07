@@ -98,30 +98,37 @@ function WarlockHudOptionsGeneral.BuildOrb(context, b)
             if WarlockHudLauncher then WarlockHudLauncher.ResetPosition() end
         end } })
     local function Launcher() if WarlockHudLauncher then WarlockHudLauncher.Refresh() end end
+    local function OrbOn() return Profile().launcherEnabled ~= false end
+    local function OrbOff() return not OrbOn() end
+    local function ExpiryOff() return Profile().expiryEnabled == false end
     b:Row({ type = "toggle", text = "Show shard orb", key = "launcherEnabled", default = true,
             onChange = function() MarkChanged(); Launcher() end,
             tooltip = "Off: the Utility Bar shows as a row and the HUD keeps its own shard icon." },
         { type = "toggle", text = "Lock position", key = "launcherLocked", default = false, rebuild = false,
-            tooltip = "Stops dragging from moving the orb." })
-    b:Row({ type = "slider", text = "Orb size", key = "orbSize", default = 42, min = 28, max = 72, step = 2,
+            tooltip = "Stops dragging from moving the orb.", hidden = OrbOff })
+    local orb = b:Under(OrbOn)
+    orb:Row({ type = "slider", text = "Orb size", key = "orbSize", default = 42, min = 28, max = 72, step = 2,
             rebuild = false, onChange = function() Launcher() end },
         { type = "toggle", text = "Show count on the orb", key = "orbShowCount", default = true,
             rebuild = false, onChange = function() Launcher() end })
-    b:Row({ type = "toggle", text = "Fix-it pop-outs", key = "orbFixits", default = true, rebuild = false,
+    orb:Row({ type = "toggle", text = "Fix-it pop-outs", key = "orbFixits", default = true, rebuild = false,
             onChange = function() Launcher() end,
             tooltip = "A row of buttons under the orb and its ring; one click fixes each: missing armor, demon, Healthstone, Soulstone or Soul Link, Ritual of Summoning while someone waits, and missing consumes you carry (pick them on Buffs & Consumes). Buffs about to run out show in the same row with a gold ring that drains (Expiring soon, below). Other players' buffs are left out. Pop-outs change out of combat only." },
         { type = "spacer" })
 
-    b:Section("Expiring soon", "A few minutes before your own buffs and consumes run out, they pop out under the orb with a gold ring that drains as the time runs out. One click renews it.")
+    -- Expiring soon shows in the fix-it row, so it needs both.
+    local soon = b:Under(function() return WarlockHudOptionsModes.OrbFixits() end)
+    soon:Section("Expiring soon", "A few minutes before your own buffs and consumes run out, they pop out under the orb with a gold ring that drains as the time runs out. One click renews it.")
     local function Expiry() if WarlockHudExpiring then WarlockHudExpiring.Check() end end
-    b:Row({ type = "toggle", text = "Warn before buffs run out", key = "expiryEnabled", default = true,
+    soon:Row({ type = "toggle", text = "Warn before buffs run out", key = "expiryEnabled", default = true,
             rebuild = false, onChange = function() Expiry(); Launcher() end,
             tooltip = "Needs the shard orb and its fix-it pop-outs. Hover one for the time left. Shown only when you can renew it: spell known, or the item in your bags." },
         { type = "slider", text = "Minutes before", key = "expiryMinutes", default = 5, min = 1, max = 15, step = 1,
+            hidden = ExpiryOff,
             rebuild = false, onChange = function() Expiry(); Launcher() end })
     local function ExpiryItem(group)
         return { type = "toggle", text = group.label, rebuild = false,
-            disabled = function() return Profile().expiryEnabled == false end,
+            hidden = ExpiryOff,
             get = function()
                 local items = Profile().expiryItems
                 return type(items) ~= "table" or items[group.key] ~= false
@@ -135,11 +142,11 @@ function WarlockHudOptionsGeneral.BuildOrb(context, b)
     end
     local groups = WarlockHudExpiring and WarlockHudExpiring.GROUPS or {}
     if #groups >= 4 then
-        b:Row(ExpiryItem(groups[1]), ExpiryItem(groups[2]))
-        b:Row(ExpiryItem(groups[3]), ExpiryItem(groups[4]))
+        soon:Row(ExpiryItem(groups[1]), ExpiryItem(groups[2]))
+        soon:Row(ExpiryItem(groups[3]), ExpiryItem(groups[4]))
     end
-    b:Row({ type = "toggle", text = "Play a sound", key = "expirySound", default = false, rebuild = false,
-            disabled = function() return Profile().expiryEnabled == false end,
+    soon:Row({ type = "toggle", text = "Play a sound", key = "expirySound", default = false, rebuild = false,
+            hidden = ExpiryOff,
             tooltip = "A short alert when something enters the warning window." },
         { type = "spacer" })
     refreshers[#refreshers + 1] = function() pcall(Launcher) end

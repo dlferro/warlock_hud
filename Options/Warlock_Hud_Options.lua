@@ -216,16 +216,14 @@ WarlockHudOptionsModes = {
     end,
 }
 
--- A builder for a page's Advanced section: it continues below builder b on
--- a layer that shows only while Show advanced options is on. Put it last
--- on the page, since rows above it do not move when it hides.
--- when (optional): a further condition, such as the mode the options need.
+-- A page's Advanced section: builder b, but what is made through the
+-- returned builder shows only while Show advanced options is on (and
+-- when(), if given); anything below it moves up while it is hidden.
 function WarlockHudOptionsAdvanced(page, b, title, when)
-    local layer = WarlockHudOptionsShowWhen(page, function()
+    local advanced = b:Under(function()
         return WarlockHudOptionsModes.Advanced() and (not when or when())
     end)
-    local advanced = WarlockHudUI.Builder(layer, b.y)
-    advanced:Section(title or "Advanced")
+    if title ~= false then advanced:Section(title or "Advanced") end
     return advanced
 end
 
@@ -1262,9 +1260,14 @@ do
         if WarlockHudLauncher and WarlockHudLauncher.Refresh then WarlockHudLauncher.Refresh() end
         if WarlockHudUtilityBar then WarlockHudUtilityBar.Refresh() end
     end
-    local function RowStyle() return Profile().utilityBarStyle == "row" end
+    -- Without the shard orb the bar is always a row.
+    local function RowStyle()
+        return Profile().utilityBarStyle == "row" or Profile().launcherEnabled == false
+    end
     -- The ring opens and closes on the orb only with Keep the ring open off.
     local function ClickRing() return not RowStyle() and Profile().orbRingAlwaysOpen == false end
+    local function BarOn() return Profile().utilityBarEnabled ~= false end
+    local function BarOff() return not BarOn() end
     b:Row({ type = "toggle", text = "Show the Utility Bar", rebuild = false,
             tooltip = "As a row, its Shards button replaces the standalone Soul Shards icon. As a ring, the shard orb does.",
             get = function() return Profile().utilityBarEnabled ~= false end,
@@ -1272,8 +1275,9 @@ do
                 Profile().utilityBarEnabled = value
                 RefreshBar()
             end },
-        { type = "slider", text = "Button size", key = "utilityBarSize", min = 16, max = 64 })
-    b:Row({ type = "dropdown", text = "Style", menuWidth = 170,
+        { type = "slider", text = "Button size", key = "utilityBarSize", min = 16, max = 64, hidden = BarOff })
+    local bar = b:Under(BarOn)
+    b:Under(function() return BarOn() and Profile().launcherEnabled ~= false end):Row({ type = "dropdown", text = "Style", menuWidth = 170,
             values = { { key = "orb", label = "Ring around the orb" }, { key = "row", label = "Row" } },
             tooltip = "Ring around the orb (default): the buttons sit in a ring around the shard orb, which also stands in for the Shards and Windows buttons. Row: an always-visible row you move in Edit Mode.",
             get = function() return Profile().utilityBarStyle or "orb" end,
@@ -1281,10 +1285,10 @@ do
             onChange = function() MarkChanged(); RefreshBar() end },
         { type = "toggle", text = "Keep the ring open", key = "orbRingAlwaysOpen", default = true,
             onChange = function() MarkChanged(); RefreshBar() end,
-            hidden = RowStyle,
+            hidden = function() return RowStyle() end,
             tooltip = "On (default): the ring stays around the orb. Off: left-click the orb to open and close it, and more options appear at the bottom of this page." })
-    b:Section("Buttons", "Drag the grips to reorder. The checkmark shows or hides a button. Hover a button for what it does.")
-    b:Custom(185)
+    bar:Section("Buttons", "Drag the grips to reorder. The checkmark shows or hides a button. Hover a button for what it does.")
+    local canvas, gridY = bar:Canvas(185)
     local resetOrder = function()
         Profile().utilityBarOrder = { "ubshards", "ubdemon", "ubbuffs", "ubstones", "ubsacrifice", "ubsummon", "ubwindows" }
         for _, key in ipairs(Profile().utilityBarOrder) do Profile().enabled[key] = nil end
@@ -1292,14 +1296,12 @@ do
     end
     -- OrderSection draws from y - 29 below its title; the title line sits
     -- just above the grid box.
-    local gridY = b.y + 185 + 6
-    OrderSection(utilityPanel, "", "utilityBarOrder",
+    OrderSection(canvas, "", "utilityBarOrder",
         { "ubshards", "ubdemon", "ubbuffs", "ubstones", "ubsacrifice", "ubsummon", "ubwindows" }, gridY - 10, 5,
         resetOrder, 162, 68, true, true, 80, 76)
 
-    -- Only for a ring that opens on click: last on the page, so the rows
-    -- above stay put when it hides.
-    local ring = WarlockHudUI.Builder(WarlockHudOptionsShowWhen(utilityPanel, ClickRing), b.y)
+    -- Only for a ring that opens on click.
+    local ring = b:Under(function() return BarOn() and ClickRing() end)
     ring:Section("Ring that opens on click")
     ring:Row({ type = "slider", text = "Auto-close the ring after (s)", key = "orbAutoClose", default = 0,
             min = 0, max = 30, step = 1, rebuild = false,
@@ -1356,6 +1358,7 @@ do
     b:Row({ type = "toggle", text = "Restock at vendors", key = "restockEnabled", default = false, rebuild = false,
             tooltip = "Buys only what is missing up to each target, never more than the gold cap per visit, and prints what it bought." },
         { type = "slider", text = "Gold cap per visit", min = 1, max = 100, rebuild = false,
+            hidden = function() return Profile().restockEnabled ~= true end,
             get = function() return Profile().restockGoldCap or 5 end,
             set = function(value) Profile().restockGoldCap = value end })
     local cfgs = {}
@@ -1364,7 +1367,8 @@ do
             get = function() return WarlockHudRestock.Target(Profile(), reagent) end,
             set = function(value) Profile().restockTargets[reagent.key] = value end }
     end
-    for index = 1, #cfgs, 2 do b:Row(cfgs[index], cfgs[index + 1] or { type = "spacer" }) end
+    local targets = b:Under(function() return Profile().restockEnabled == true end)
+    for index = 1, #cfgs, 2 do targets:Row(cfgs[index], cfgs[index + 1] or { type = "spacer" }) end
 end
 SettingsWindow.AddPage("summons", "Summons", "Group", summons)
 SettingsWindow.AddPage("raidtools", "Raid & Assignments", "Group", WarlockHudOptionsRaidTools.Build({

@@ -14,6 +14,7 @@ function WarlockHudOptionsMultiTarget.Build(context)
         if WarlockHudMultiTarget then WarlockHudMultiTarget.UpdateAppearance() end
     end
     local function NotInCombat() return InCombatLockdown() end
+    local function WindowOn() return Profile().multiDotEnabled ~= false end
     -- Settings stored as 0-1 fractions, shown as percent.
     local function Percent(text, key, minimum, onChange, tooltip)
         return { type = "slider", text = text, min = minimum, max = 100, step = 5,
@@ -31,35 +32,37 @@ function WarlockHudOptionsMultiTarget.Build(context)
     b:Row({ type = "toggle", text = "Enable window", key = "multiDotEnabled", disabled = NotInCombat,
             tooltip = "Enable or disable the window outside combat. Saved immediately.", onChange = Refresh },
         { type = "toggle", text = "Hide outside combat", key = "multiDotHideOutOfCombat",
-          disabled = NotInCombat, onChange = Refresh,
+          disabled = NotInCombat, onChange = Refresh, hidden = function() return not WindowOn() end,
           tooltip = "Show the window only during combat while it is enabled. Saved immediately." })
 
-    b:Section("Clicking rows")
-    b:Row({ type = "toggle", text = "Clickable rows", key = "multiDotClickable", default = true,
+    -- The rest applies only while the window is on.
+    local on = b:Under(WindowOn)
+    on:Section("Clicking rows")
+    on:Row({ type = "toggle", text = "Clickable rows", key = "multiDotClickable", default = true,
             disabled = NotInCombat, onChange = Refresh,
             tooltip = "Click a row to target that enemy, right-click to focus it. Your focus gets a row at the top. In this mode the window lists enemies with a visible nameplate (unengaged ones dimmed), because the game only lets clickable rows follow simple rules in combat." },
         { type = "toggle", text = "DoT click-casts", key = "multiDotClickCasts", default = true,
-          disabled = function() return NotInCombat() or Profile().multiDotClickable == false end,
+          disabled = NotInCombat, hidden = function() return Profile().multiDotClickable == false end,
           onChange = Refresh,
           tooltip = "Shift-click casts Corruption and Ctrl-click casts your spec's second spread DoT (Immolate for Destruction, Bane of Agony otherwise) on that enemy, without changing your target." })
 
-    b:Section("Combat information")
-    b:Row({ type = "toggle", text = "Threat indicator", key = "multiDotThreatIndicator", default = true,
+    on:Section("Combat information")
+    on:Row({ type = "toggle", text = "Threat indicator", key = "multiDotThreatIndicator", default = true,
             disabled = NotInCombat, onChange = Refresh,
             tooltip = "Personal threat: LOW / MED / HIGH. A grey dash means unavailable." },
         { type = "toggle", text = "Predicted DoT damage", key = "multiDotDamageEnabled", default = true,
           onChange = Refresh, tooltip = "Approximate remaining DoT damage on each row. Damage is estimated." })
-    b:Row({ type = "toggle", text = "DoT icons", key = "multiDotShowIcons", default = true, onChange = Refresh,
+    on:Row({ type = "toggle", text = "DoT icons", key = "multiDotShowIcons", default = true, onChange = Refresh,
             tooltip = "Hide or show the native DoT icons in each row. Visual changes wait until safe." },
         { type = "spacer" })
 
-    b:Section("Appearance")
-    b:Row(Percent("Window scale", "multiDotWindowScale", 50, Refresh),
+    on:Section("Appearance")
+    on:Row(Percent("Window scale", "multiDotWindowScale", 50, Refresh),
         { type = "font", text = "Font", key = "multiTargetFontFace", global = true,
             tooltip = "Global follows the font on the General page." })
-    b:Row({ type = "slider", text = "Label size", key = "fontMultiTargetSize", default = 10, min = 8, max = 18 },
+    on:Row({ type = "slider", text = "Label size", key = "fontMultiTargetSize", default = 10, min = 8, max = 18 },
         { type = "slider", text = "Countdown size", key = "fontMultiTargetTimerSize", default = 10, min = 8, max = 24 })
-    b:Buttons({
+    on:Buttons({
         { text = "Reset position", width = 130, onClick = function()
             if InCombatLockdown() then return end
             Profile().multiDotX, Profile().multiDotY = nil, nil
@@ -73,9 +76,9 @@ function WarlockHudOptionsMultiTarget.Build(context)
             Refresh()
         end },
     })
-    b:Note("Move or resize the window outside combat. Timers are the game's own; rows can linger briefly after an enemy dies. Damage colours: Corruption amber, Bane violet, Siphon teal, Immolate red.")
+    on:Note("Move or resize the window outside combat. Timers are the game's own; rows can linger briefly after an enemy dies. Damage colours: Corruption amber, Bane violet, Siphon teal, Immolate red.")
 
-    local adv = WarlockHudOptionsAdvanced(multiDotPanel, b)
+    local adv = WarlockHudOptionsAdvanced(multiDotPanel, b, nil, WindowOn)
     adv:Row(Percent("Background opacity", "multiDotBackgroundAlpha", 0, Appearance),
         Percent("Border opacity", "multiDotBorderAlpha", 0, Appearance))
 end

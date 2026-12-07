@@ -25,24 +25,27 @@ function WarlockHudOptionsStones.Build(context)
             end }
     end
 
+    local function StoneOn(key) return function() return Stones()[key] ~= false end end
     b:Section("Soulstone")
-    b:Status(function()
+    b:Under(StoneOn("soulstoneTracker")):Status(function()
         local status = WarlockHudSoulstoneText and WarlockHudSoulstoneText()
         return status and ("Applied: " .. status) or "No Soulstone recorded right now."
     end)
-    b:Row(Stone("Soulstone tracker", "soulstoneTracker", true),
-        Stone("Warn on expiry or loss", "notifySoulstoneLoss", false))
+    local warn = Stone("Warn on expiry or loss", "notifySoulstoneLoss", false)
+    warn.hidden = function() return Stones().soulstoneTracker == false end
+    b:Row(Stone("Soulstone tracker", "soulstoneTracker", true), warn)
 
     b:Section("Healthstones")
     b:Row(Stone("Track completed trades", "distributionTracker", true,
             "Supplied means a completed trade was recorded; current possession is unknown. The chat line for a trade is on the Notifications page."),
         Stone("Auto-place one in trades", "autoPlaceHealthstone", false,
             "Only in an empty trade with a matched group member. You must press Accept yourself."))
-    b:Status(function()
+    local tracked = b:Under(StoneOn("distributionTracker"))
+    tracked:Status(function()
         return WarlockHudDistributionSummary and WarlockHudDistributionSummary()
             or "Distribution list unavailable"
     end, 3)
-    b:Buttons({ { text = "Clear supplied list", width = 160, tooltip = "Starts a new round: everyone can be offered stones again.", onClick = function()
+    tracked:Buttons({ { text = "Clear supplied list", width = 160, tooltip = "Starts a new round: everyone can be offered stones again.", onClick = function()
         if WarlockHudResetDistribution then WarlockHudResetDistribution() end
         RefreshAll()
     end } })

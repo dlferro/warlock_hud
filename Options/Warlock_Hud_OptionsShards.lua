@@ -92,32 +92,30 @@ function WarlockHudOptionsShards.Build(context)
     })
 
     -- The standalone icon matters only while neither the orb nor the
-    -- Utility Bar row stands in for it. The Advanced section follows it, so
-    -- it is built twice: right here, and below the icon section.
-    local function AdvancedRows(adv)
-        adv:Row({ type = "slider", text = "Red at or below", key = "shardLowThreshold", onChange = RefreshShardWarning,
-                limits = function() return 0, math.max(0, ((Profile() or {}).shardHighThreshold or 1) - 1) end },
-            { type = "slider", text = "Yellow at or above", key = "shardHighThreshold", onChange = RefreshShardWarning,
-                limits = function() return ((Profile() or {}).shardLowThreshold or 0) + 1, 64 end,
-                hidden = function() return BagOverrides("shardHighFromBag") end })
-        adv:Row({ type = "toggle", text = "Yellow when the bag overflows", key = "shardHighFromBag", default = true,
-                onChange = RefreshShardWarning,
-                tooltip = "Yellow when you have more shards than your largest soul bag holds, or shards sit in regular bags while a soul bag is equipped. Off, or without a soul bag, the Yellow at or above count applies." },
-            { type = "spacer" })
+    -- Utility Bar row stands in for it.
+    local function IconShown()
+        local enabled = Profile().enabled.soulshards
+        if enabled ~= nil then return enabled == true end
+        return api.FeatureSpellLearned and api.FeatureSpellLearned("soulshards") == true
     end
-    AdvancedRows(WarlockHudOptionsAdvanced(shards, b, "Advanced: warning counts", onUtilityBar))
-    local icon = WarlockHudOptionsShowWhen(shards, function() return not onUtilityBar() end)
-    local ib = UI.Builder(icon, b.y)
+    local ib = b:Under(function() return not onUtilityBar() end)
     ib:Section("Shard icon", "Used while the shard orb is off and the Utility Bar is not a row with its Shards button. Hidden until Drain Soul is learned by default; enable it early to place it in Edit Mode.")
-    ib:Row({ type = "toggle", text = "Show the shard icon",
-            get = function()
-                local enabled = Profile().enabled.soulshards
-                if enabled ~= nil then return enabled == true end
-                return api.FeatureSpellLearned and api.FeatureSpellLearned("soulshards") == true
-            end,
+    ib:Row({ type = "toggle", text = "Show the shard icon", get = IconShown,
             set = function(value) Profile().enabled.soulshards = value and true or false end },
-        { type = "slider", text = "Icon size", key = "shardSize", min = 16, max = 64 })
-    AdvancedRows(WarlockHudOptionsAdvanced(shards, ib, "Advanced: warning counts",
-        function() return not onUtilityBar() end))
+        { type = "slider", text = "Icon size", key = "shardSize", min = 16, max = 64,
+            hidden = function() return not IconShown() end })
+
+    -- The exact counts matter only while the count is coloured.
+    local adv = WarlockHudOptionsAdvanced(shards, b, "Advanced: warning counts",
+        function() return Profile().shardWarningsEnabled ~= false end)
+    adv:Row({ type = "slider", text = "Red at or below", key = "shardLowThreshold", onChange = RefreshShardWarning,
+            limits = function() return 0, math.max(0, ((Profile() or {}).shardHighThreshold or 1) - 1) end },
+        { type = "slider", text = "Yellow at or above", key = "shardHighThreshold", onChange = RefreshShardWarning,
+            limits = function() return ((Profile() or {}).shardLowThreshold or 0) + 1, 64 end,
+            hidden = function() return BagOverrides("shardHighFromBag") end })
+    adv:Row({ type = "toggle", text = "Yellow when the bag overflows", key = "shardHighFromBag", default = true,
+            onChange = RefreshShardWarning,
+            tooltip = "Yellow when you have more shards than your largest soul bag holds, or shards sit in regular bags while a soul bag is equipped. Off, or without a soul bag, the Yellow at or above count applies." },
+        { type = "spacer" })
     return shards
 end

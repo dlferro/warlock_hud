@@ -42,15 +42,18 @@ function WarlockHudOptionsRaidTools.Build(context)
     for _, choice in ipairs(raid and raid.Curses or {}) do
         curseValues[#curseValues + 1] = { key = choice[1], label = choice[2] }
     end
-    b:Row({ type = "dropdown", text = "My raid curse", values = curseValues,
+    -- With assignments off (Group Assignments window) there is no curse to
+    -- pick or warn about; the status line says how to turn them on.
+    local function AssignOn() return Profile().assignmentsEnabled ~= false end
+    local curse = b:Under(AssignOn)
+    curse:Row({ type = "dropdown", text = "My raid curse", values = curseValues,
             tooltip = "Your raid curse. Other Warlocks using Grimoire see it in Group Assignments.",
-            disabled = function() return Profile().assignmentsEnabled == false end,
             get = function() return raid and raid.CurseKey() or "NONE" end,
             set = function(key) if raid then raid.SetCurse(key) end end,
             onChange = function() for _, refresh in ipairs(refreshers) do refresh() end end },
         Toggle("Warn when it's missing", "raidCurseWarn",
             "The HUD's Curse slot turns red and pulses while your assigned curse is not on your target. Your own curse, or another Warlock's copy, covers the warning."))
-    b:Row(Toggle("Show another Warlock's copy", "raidCurseOther",
+    curse:Row(Toggle("Show another Warlock's copy", "raidCurseOther",
             "When another Warlock already has your assigned curse on the target, the Curse slot shows it with a teal border and OTHER, so you know yours is not needed. Applies after the HUD rebuilds (out of combat).",
             true),
         { type = "spacer" })
@@ -62,31 +65,36 @@ function WarlockHudOptionsRaidTools.Build(context)
 
     -- Banish / Fear --------------------------------------------------------
     b:Section("Banish and Fear timers", "A bar for your current Banish and Fear target, with its raid marker, and a warning before it ends.")
+    local function TimersOn() return Profile().ccEnabled ~= false end
+    local timers = b:Under(TimersOn)
     b:Row(Toggle("Banish / Fear timers", "ccEnabled",
             "Starts a timer when your Banish or Fear lands a cast. Uses your rank's duration. If the client lets addons read the combat log, resists and early breaks are shown too."),
         { type = "toggle", text = "Lock position", key = "ccLocked", default = false, onChange = Refresh,
+            hidden = function() return not TimersOn() end,
             tooltip = "When unlocked, drag the timer window to move it (out of combat)." })
-    b:Row(Toggle("Sound before it ends", "ccSound",
+    timers:Row(Toggle("Sound before it ends", "ccSound",
             "Plays the raid warning sound at the warning time, and when a cast is resisted or breaks early."),
         Toggle("Center-screen warning", "ccScreenWarning",
             "Shows a local raid-warning style message. Nothing is sent to chat."))
-    b:Row({ type = "slider", text = "Warn before end (sec)", key = "ccWarnSeconds", min = 1, max = 15,
+    timers:Row({ type = "slider", text = "Warn before end (sec)", key = "ccWarnSeconds", min = 1, max = 15,
             onChange = Refresh,
             tooltip = "The bar turns red and pulses, and the warning plays, this many seconds before the timer runs out." },
         { type = "slider", text = "Timer window scale %", key = "ccScale", min = 50, max = 200, step = 10,
             onChange = Refresh })
-    b:Buttons({
+    timers:Buttons({
         { text = "Test timers", width = 140, onClick = function() if raid then raid.Test() end end },
         { text = "Reset position", width = 140, onClick = function()
             if raid then raid.ResetPosition() end
         end },
     })
-    b:Status(function()
+    timers:Status(function()
         return raid and raid.Status and ("Durations: " .. raid.Status()) or ""
     end, 2)
-    b:Note("|cff9a9aa0Fear can break early from damage. Without combat log access the bar shows when it should end, not when it broke.|r")
+    timers:Note("|cff9a9aa0Fear can break early from damage. Without combat log access the bar shows when it should end, not when it broke.|r")
 
-    local adv = WarlockHudOptionsAdvanced(panel, b, "Advanced: curse warning")
+    local adv = WarlockHudOptionsAdvanced(panel, b, "Advanced: curse warning", function()
+        return AssignOn() and Profile().raidCurseWarn ~= false
+    end)
     adv:Row(Toggle("Only in combat", "raidCurseCombatOnly", "Warn only while you are in combat."),
         Toggle("Only in a party or raid", "raidCurseGroupOnly", "Warn only while you are grouped."))
 

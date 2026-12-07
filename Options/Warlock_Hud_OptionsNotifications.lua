@@ -30,7 +30,7 @@ function WarlockHudOptionsNotifications.Build(context)
     local function Channel(channelKey, enabledKey)
         return { type = "dropdown", text = "Channel", values = channels, menuWidth = 160, rebuild = false,
             tooltip = CHANNEL_HELP,
-            disabled = function() return Profile().enabled[enabledKey] == false end,
+            hidden = function() return Profile().enabled[enabledKey] == false end,
             get = function() return Profile()[channelKey] or "SELF" end,
             set = function(value) Profile()[channelKey] = value end }
     end
@@ -50,7 +50,7 @@ function WarlockHudOptionsNotifications.Build(context)
         b:Row(Announce(enabledKey, label, defaultText:gsub("{name}", "Player"):gsub("{shards}", "12")),
             Channel(channelKey, enabledKey))
         b:Row({ type = "input", text = "Text", width = 400, maxLetters = 200, rebuild = false,
-                disabled = function() return Profile().enabled[enabledKey] == false end,
+                hidden = function() return Profile().enabled[enabledKey] == false end,
                 tooltip = "Starts with the built-in line: " .. defaultText
                     .. "\nEdit it to make your own; clear it (or Reset to default) to go back."
                     .. "\nTokens: {name} the player, {zone} your zone, {mark} your target's raid "

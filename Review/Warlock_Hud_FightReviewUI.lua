@@ -47,12 +47,17 @@ local function ResetPools()
 end
 
 local function Text(template)
-    return Take(template or "text", function()
-        local text = window.body:CreateFontString(nil, "OVERLAY", template or "GameFontHighlight")
-        text:SetJustifyH("LEFT")
-        text:SetWordWrap(true)
-        return text
+    local text = Take(template or "text", function()
+        local made = window.body:CreateFontString(nil, "OVERLAY", template or "GameFontHighlight")
+        made.defaultColor = { made:GetTextColor() }
+        return made
     end)
+    -- A reused string starts clean: no old anchors, alignment or colour.
+    text:ClearAllPoints()
+    text:SetJustifyH("LEFT")
+    text:SetWordWrap(true)
+    text:SetTextColor(unpack(text.defaultColor))
+    return text
 end
 
 local function Box()
@@ -243,6 +248,21 @@ local function Render()
         { shards, "shards gained / used" .. (report.shardsEnd and (" · " .. report.shardsEnd .. " left") or "") },
         { tostring(report.petLost), "demon lost", report.petLost > 0 and COLORS.bad or COLORS.good },
     }
+    -- Newer reports only (older saved fights don't have these).
+    if report.failTotal then
+        local reasons = {}
+        for reason, count in pairs(report.fails or {}) do
+            reasons[#reasons + 1] = count .. " " .. ((review.FailLabels or {})[reason] or reason)
+        end
+        stats[#stats + 1] = { tostring(report.failTotal), #reasons > 0 and table.concat(reasons, ", ")
+            or "failed casts (range, sight...)",
+            report.failTotal >= 6 and COLORS.bad or report.failTotal >= 2 and COLORS.warn or COLORS.good }
+        stats[#stats + 1] = { tostring(report.cutCount or 0), "channels cut short"
+            .. ((report.drainKills or 0) > 0 and (" · " .. report.drainKills .. " Drain Soul kills") or ""),
+            (report.cutCount or 0) > 0 and COLORS.warn or COLORS.good }
+        stats[#stats + 1] = { report.died and review.Clock(report.died) or "0",
+            report.died and "you died" or "deaths", report.died and COLORS.bad or COLORS.good }
+    end
     local cellW = math.floor((WIDTH - 2 * PAD - 12) / 3)
     for i, stat in ipairs(stats) do
         local col, row = (i - 1) % 3, math.floor((i - 1) / 3)
@@ -260,7 +280,61 @@ local function Render()
         small:SetWordWrap(false)
         small:SetText(stat[2])
     end
-    y = y - 96
+    y = y - math.ceil(#stats / 3) * 46 - 4
+
+    -- Death recap: the last hits you took.
+    if report.died then
+        y = Heading(y, "Death at " .. review.Clock(report.died))
+        local hits = report.deathHits or {}
+        if #hits == 0 then
+            local none = Text("GameFontHighlightSmall")
+            none:SetPoint("TOPLEFT", window.body, "TOPLEFT", PAD, y)
+            none:SetWidth(WIDTH - 2 * PAD)
+            none:SetText("No readable hits before you died.")
+            y = y - 16
+        end
+        for i = #hits, 1, -1 do
+            local hit = hits[i]
+            local line = Text("GameFontHighlightSmall")
+            line:SetPoint("TOPLEFT", window.body, "TOPLEFT", PAD, y)
+            line:SetWidth(WIDTH - 2 * PAD)
+            line:SetText(string.format("|cff9e9a8f%.1f s|r   %d %s%s", hit.ago or 0, hit.amount or 0,
+                (review.Schools or {})[hit.school] or "magic", hit.crit and " |cffe05a4f(crit)|r" or ""))
+            y = y - 15
+        end
+        y = y - 6
+    end
+
+    -- What you cast, most first, in two columns.
+    if report.spells and #report.spells > 0 then
+        y = Heading(y, "Spells cast")
+        local shown = math.min(16, #report.spells)
+        local colW = math.floor((WIDTH - 2 * PAD) / 2)
+        for i = 1, shown do
+            local spell = report.spells[i]
+            local col, row = (i - 1) % 2, math.floor((i - 1) / 2)
+            local x, ly = PAD + col * colW, y - row * 15
+            local name = Text("GameFontHighlightSmall")
+            name:SetPoint("TOPLEFT", window.body, "TOPLEFT", x, ly)
+            name:SetWidth(colW - 50)
+            name:SetWordWrap(false)
+            local label = spell.name
+            -- A spell with a cast bar landing instantly is a proc
+            -- (Nightfall's instant Shadow Bolt, for example).
+            if spell.instant > 0 and spell.instant < spell.n then
+                label = label .. " |cff9482c9(" .. spell.instant .. " instant)|r"
+            end
+            if spell.item then label = label .. " |cffffd133(item)|r" end
+            name:SetText(label)
+            local count = Text("GameFontHighlightSmall")
+            count:SetPoint("TOPLEFT", window.body, "TOPLEFT", x + colW - 46, ly)
+            count:SetWidth(36)
+            count:SetJustifyH("RIGHT")
+            count:SetText(tostring(spell.n))
+            count:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+        end
+        y = y - math.ceil(shown / 2) * 15 - 8
+    end
 
     -- Timeline.
     y = Heading(y, "Timeline")
@@ -269,8 +343,12 @@ local function Render()
     local scale = stripW / math.max(1, report.duration)
     for _, mark in ipairs(report.marks or {}) do
         local kind = mark[2]
-        local c = kind == "tap" and GOLD or kind == "int" and COLORS.bad or kind == "oom" and { 0.3, 0.55, 1 } or FEL
-        Rect(PAD + math.min(stripW - 2, mark[1] * scale), y - 3, 2, 12, c[1], c[2], c[3], 1, "ARTWORK")
+        local c = kind == "tap" and GOLD or kind == "int" and COLORS.bad or kind == "oom" and { 0.3, 0.55, 1 }
+            or kind == "fail" and COLORS.warn or kind == "cut" and { 0.9, 0.45, 0.8 }
+            or kind == "death" and { 1, 1, 1 } or FEL
+        local tall = kind == "death"
+        Rect(PAD + math.max(0, math.min(stripW - 2, mark[1] * scale)), tall and y or y - 3, tall and 3 or 2,
+            tall and 30 or 12, c[1], c[2], c[3], 1, tall and "OVERLAY" or "ARTWORK")
     end
     for _, gap in ipairs(report.gaps or {}) do
         Rect(PAD + gap[1] * scale, y - 18, math.max(2, gap[2] * scale), 8, COLORS.bad[1], COLORS.bad[2],
@@ -279,9 +357,10 @@ local function Render()
     local legend = Text("GameFontDisableSmall")
     legend:SetPoint("TOPLEFT", window.body, "TOPLEFT", PAD, y - 34)
     legend:SetWidth(stripW)
-    legend:SetText("Top: |cff9482c9casts|r, |cffffd133Life Tap|r, |cffe05a4fcut short|r, "
-        .. "|cff4d8cffno mana|r. Bottom: |cffe05a4fnot casting for 1.5 s or more|r.")
-    y = y - 54
+    legend:SetText("Top: |cff9482c9casts|r, |cffffd133Life Tap|r, |cffe05a4finterrupted|r, "
+        .. "|cffe673ccchannel cut|r, |cfff0a121failed cast|r, |cff4d8cffno mana|r, |cffffffffdeath|r. "
+        .. "Bottom: |cffe05a4fnot casting for 1.5 s or more|r.")
+    y = y - 40 - legend:GetStringHeight()
 
     local note = Text("GameFontDisableSmall")
     note:SetPoint("TOPLEFT", window.body, "TOPLEFT", PAD, y)

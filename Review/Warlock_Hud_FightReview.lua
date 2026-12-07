@@ -1,17 +1,51 @@
 -- Fight review: records each fight from your own casts and turns it into a
 -- short report (grade, top tips, DoT uptime, idle time, mana errors...).
 -- Forever does not let addons read the combat log, so everything here comes
--- from your own UNIT_SPELLCAST_* events, UI error messages, your shard count
--- and your target. DoT uptime and clipping are estimates from cast times and
--- base durations; the window labels them "est.". Nothing here reads auras,
--- and nothing does arithmetic on secret values (each value is checked
--- readable first). The window is in Warlock_Hud_FightReviewUI.lua.
+-- from your own UNIT_SPELLCAST_* events, UI error messages, your shard count,
+-- your target and the hits you take (UNIT_COMBAT on the player). DoT uptime
+-- and clipping are estimates from cast times and base durations; the window
+-- labels them "est.". Nothing here reads auras, and nothing does arithmetic
+-- on secret values (each value is checked readable first). The window is in
+-- Warlock_Hud_FightReviewUI.lua.
 WarlockHudFightReview = {}
 local review = WarlockHudFightReview
 
 local HISTORY = 10
 local GCD = 1.5
 local MAX_MARKS = 400
+-- Casts at an enemy this many seconds before combat starts belong to the
+-- fight (the opener: a Shadow Bolt, Corruption or curse that pulls).
+local PREPULL = 6
+-- Hits kept for the death recap.
+local DEATH_HITS = 5
+local DEATH_WINDOW = 8
+
+-- Channels report success as they start; CHANNEL_STOP closes them.
+local CHANNELS = { ["Drain Life"] = true, ["Drain Soul"] = true, ["Drain Mana"] = true,
+    ["Health Funnel"] = true, ["Hellfire"] = true, ["Rain of Fire"] = true }
+
+local SCHOOLS = { [1] = "Physical", [2] = "Holy", [4] = "Fire", [8] = "Nature", [16] = "Frost",
+    [32] = "Shadow", [64] = "Arcane" }
+
+-- Failed casts worth counting, by reason. Cooldown and "another action in
+-- progress" errors are button mashing, not lost time, so they're left out.
+local FAIL_KEYS = {
+    range = { "ERR_OUT_OF_RANGE", "SPELL_FAILED_OUT_OF_RANGE", "ERR_SPELL_OUT_OF_RANGE" },
+    sight = { "SPELL_FAILED_LINE_OF_SIGHT" },
+    facing = { "SPELL_FAILED_UNIT_NOT_INFRONT", "ERR_BADATTACKFACING", "SPELL_FAILED_NOT_INFRONT" },
+    moving = { "SPELL_FAILED_MOVING", "ERR_SPELL_FAILED_MOVING" },
+    target = { "SPELL_FAILED_BAD_TARGETS", "SPELL_FAILED_BAD_IMPLICIT_TARGETS", "ERR_GENERIC_NO_TARGET",
+        "SPELL_FAILED_TARGETS_DEAD", "ERR_INVALID_ATTACK_TARGET" },
+}
+local FAIL_TEXT = {}
+for reason, keys in pairs(FAIL_KEYS) do
+    for _, key in ipairs(keys) do
+        if type(_G[key]) == "string" then FAIL_TEXT[_G[key]] = reason end
+    end
+end
+local FAIL_LABELS = { range = "out of range", sight = "line of sight", facing = "facing",
+    moving = "moving", target = "no valid target" }
+review.FailLabels = FAIL_LABELS
 
 -- Base durations (seconds) for the effects the review tracks. A few low
 -- ranks are shorter.
@@ -85,9 +119,19 @@ end
 ---------------------------------------------------------------------------
 local function Now() return GetTime() end
 
-local function Mark(kind)
+local function Mark(kind, at)
     if not current or #current.marks >= MAX_MARKS then return end
-    current.marks[#current.marks + 1] = { Now() - current.start, kind }
+    current.marks[#current.marks + 1] = { (at or Now()) - current.start, kind }
+end
+
+-- True for item and other non-spellbook casts (potions, Healthstones,
+-- trinkets); nil when the client can't say.
+local function IsItemSpell(spellID)
+    local checker = C_SpellBook and C_SpellBook.IsSpellKnown or IsPlayerSpell
+    if not checker then return nil end
+    local known = Read(checker, spellID)
+    if known == nil then return nil end
+    return known == false
 end
 
 local function Busy(from, to)
@@ -116,16 +160,47 @@ local function NoteTarget()
     end
 end
 
+local casting -- { start, channel, name, ends } for the cast or channel in progress
+local autoRepeatSince
+local prepull = {} -- casts at an enemy just before combat started
+local hits = {} -- recent hits on you, for the death recap
+
+local function PrunePrepull(now)
+    while prepull[1] and now - (prepull[1].castStart or prepull[1].at) > PREPULL do
+        table.remove(prepull, 1)
+    end
+end
+
+local Record -- defined below Start
+
 local function Start()
     local p = Profile()
     if p and p.reviewEnabled == false then return end
+    local now = Now()
     current = {
-        start = Now(), busy = {}, marks = {}, casts = {}, effects = {}, lastSeen = {},
+        start = now, busy = {}, marks = {}, casts = {}, effects = {}, lastSeen = {},
         names = {}, dead = {}, taps = 0, oom = {}, interrupts = 0, downranks = {},
         shardsStart = ShardCount(), shardsGained = 0, shardsUsed = 0,
         petAtStart = Read(UnitExists, "pet") == true, petLost = 0,
         zone = Read(GetRealZoneText) or "",
+        spells = {}, fails = {}, lastFail = {}, cuts = {}, cutTime = 0, drainKills = 0,
     }
+    -- The opener: start the fight at the first cast that pulled it, and
+    -- record those casts as part of the fight.
+    PrunePrepull(now)
+    for _, entry in ipairs(prepull) do
+        current.start = math.min(current.start, entry.castStart or entry.at)
+    end
+    if casting and casting.start and now - casting.start <= PREPULL then
+        current.start = math.min(current.start, casting.start)
+    end
+    for _, entry in ipairs(prepull) do
+        if entry.key and entry.targetName and not current.names[entry.key] then
+            current.names[entry.key] = entry.targetName
+        end
+        Record(entry)
+    end
+    for index = #prepull, 1, -1 do prepull[index] = nil end
     current.lastShards = current.shardsStart
     if lastEncounter and Now() - lastEncounter.at < 10 then
         current.boss, current.bossName = true, lastEncounter.name
@@ -141,37 +216,69 @@ local function Start()
     NoteTarget()
 end
 
-local casting -- { start, spell } for the cast or channel in progress
-local autoRepeatSince
-
-local function OnSucceeded(spellID)
-    if not current or not Plain(spellID) or type(spellID) ~= "number" then return end
-    local now = Now()
-    local name = SpellName(spellID)
+-- One successful cast: { at, spellID, name, key, castStart, channel, item }.
+-- castStart is set for a cast with a cast bar; neither it nor channel for an
+-- instant.
+Record = function(entry)
+    if not current then return end
+    local now, name, spellID = entry.at, entry.name, entry.spellID
     current.casts[#current.casts + 1] = now
     current.lastSpell, current.lastSpellAt = name, now
-    if casting and casting.channel then
-        -- A channel reports success as it starts; CHANNEL_STOP closes it.
-    elseif casting then
-        Busy(casting.start, now)
-        casting = nil
+    if entry.channel then
+        -- CHANNEL_STOP closes the busy span.
+    elseif entry.castStart then
+        Busy(entry.castStart, now)
     else
         Busy(now, now + GCD)
     end
+    if type(name) == "string" then
+        local spell = current.spells[name]
+        if not spell then
+            spell = { n = 0, instant = 0, item = entry.item }
+            current.spells[name] = spell
+        end
+        spell.n = spell.n + 1
+        if not entry.castStart and not entry.channel then spell.instant = spell.instant + 1 end
+    end
     if name == "Life Tap" or name == "Dark Pact" then
         current.taps = current.taps + 1
-        Mark("tap")
+        Mark("tap", now)
     else
-        Mark("cast")
+        Mark("cast", now)
     end
     local tracked = TRACKED_BY_ID[spellID] and name
     if tracked then
-        local key = TargetKey() or "target"
+        local key = entry.key or "target"
         current.effects[tracked] = current.effects[tracked] or {}
         local list = current.effects[tracked][key] or {}
         current.effects[tracked][key] = list
         list[#list + 1] = { now, RANK_DURATIONS[spellID] or DURATIONS[tracked] }
         current.lastSeen[key] = nil
+    end
+end
+
+local function OnSucceeded(spellID)
+    if not Plain(spellID) or type(spellID) ~= "number" then return end
+    local now = Now()
+    local name = SpellName(spellID)
+    local entry = { at = now, spellID = spellID, name = name, key = TargetKey(), item = IsItemSpell(spellID) }
+    if casting and casting.stopped and now - casting.stopped > 0.3 then
+        -- A cast that stopped without succeeding (cancelled); this one is new.
+        casting = nil
+    end
+    if CHANNELS[name] or (casting and casting.channel) then
+        entry.channel = true
+    elseif casting then
+        entry.castStart = casting.start
+        casting = nil
+    end
+    if current then
+        Record(entry)
+    elseif Read(UnitCanAttack, "player", "target") == true then
+        -- Maybe the opener of a fight that hasn't started yet.
+        entry.targetName = Read(UnitName, "target")
+        prepull[#prepull + 1] = entry
+        PrunePrepull(now)
     end
 end
 
@@ -185,9 +292,13 @@ local function Finish()
     if not current then return end
     local fight = current
     current = nil
-    casting = nil
     local now = Now()
-    if autoRepeatSince then Busy(autoRepeatSince, now); autoRepeatSince = now end
+    if autoRepeatSince then
+        current = fight
+        Busy(autoRepeatSince, now)
+        current = nil
+        autoRepeatSince = now
+    end
     fight.duration = now - fight.start
     local p = Profile()
     local minimum = p and tonumber(p.reviewMinSeconds) or 20
@@ -208,8 +319,24 @@ local function Clock(seconds)
 end
 review.Clock = Clock
 
+-- "812 Shadow (crit), 640 Physical" from the death recap, newest first.
+function review.HitList(list, limit)
+    local parts = {}
+    if type(list) ~= "table" then return "" end
+    for index = #list, 1, -1 do
+        local hit = list[index]
+        parts[#parts + 1] = hit.amount .. " " .. (SCHOOLS[hit.school] or "magic") .. (hit.crit and " (crit)" or "")
+        if limit and #parts >= limit then break end
+    end
+    return table.concat(parts, ", ")
+end
+review.Schools = SCHOOLS
+
 local function Analyze(fight, finishedAt)
     local duration = fight.duration
+    -- After you die nothing more is yours to cast or refresh.
+    if fight.died and fight.died < finishedAt then finishedAt = fight.died end
+    local active = math.max(1, finishedAt - fight.start)
     local report = {
         title = fight.bossName or (fight.names[fight.targetKey or ""] ) or "Fight",
         boss = fight.boss and true or false, zone = fight.zone, spec = fight.spec,
@@ -218,7 +345,24 @@ local function Analyze(fight, finishedAt)
         downranks = fight.downranks, petLost = fight.petLost,
         shardsGained = fight.shardsGained, shardsUsed = fight.shardsUsed,
         shardsEnd = ShardCount(), effects = {}, gaps = {}, marks = fight.marks,
+        died = fight.died and (fight.died - fight.start) or nil, deathHits = fight.deathHits,
+        spells = {}, fails = fight.fails, failTotal = 0, cuts = {}, cutCount = 0,
+        cutTime = fight.cutTime, drainKills = fight.drainKills,
     }
+    -- What you cast, most first.
+    for name, spell in pairs(fight.spells) do
+        report.spells[#report.spells + 1] = { name = name, n = spell.n, instant = spell.instant, item = spell.item }
+    end
+    table.sort(report.spells, function(a, b)
+        if a.n ~= b.n then return a.n > b.n end
+        return a.name < b.name
+    end)
+    for _, count in pairs(fight.fails) do report.failTotal = report.failTotal + count end
+    for name, count in pairs(fight.cuts) do
+        report.cuts[#report.cuts + 1] = { name = name, n = count }
+        report.cutCount = report.cutCount + count
+    end
+    table.sort(report.cuts, function(a, b) return a.n > b.n end)
     if not fight.bossName then
         -- The target you spent the most casts on names the fight.
         local best, bestCount = nil, 0
@@ -273,7 +417,7 @@ local function Analyze(fight, finishedAt)
     end
     if tail > 0.5 then idle = idle + tail end
     report.idle, report.longestGap = idle, longest
-    report.idlePct = duration > 0 and idle / duration or 0
+    report.idlePct = math.min(1, idle / active)
 
     -- DoT uptime per effect, over each target's time in the fight.
     local totalWindow, totalCovered = 0, 0
@@ -335,6 +479,9 @@ local function Analyze(fight, finishedAt)
     score = score - math.min(10, report.interrupts * 1.5)
     score = score - math.min(5, #report.downranks * 2)
     score = score - math.min(10, report.petLost * 10)
+    if report.died then score = score - 15 end
+    score = score - math.min(8, report.failTotal)
+    score = score - math.min(6, report.cutCount * 1.5)
     report.score = math.max(0, math.floor(score + 0.5))
     local s = report.score
     report.grade = s >= 95 and "A+" or s >= 90 and "A" or s >= 80 and "B" or s >= 70 and "C"
@@ -388,6 +535,37 @@ local function Analyze(fight, finishedAt)
         Tip(10, "warn", "You lost your demon during the fight.",
             "Watch the Pet Health Alert, and keep Health Funnel or a Soulstone-free resummon ready.")
     end
+    if report.died then
+        local recap = review.HitList(report.deathHits, 3)
+        Tip(40, "bad", "You died at " .. Clock(report.died) .. "."
+                .. (recap ~= "" and (" Last hits: " .. recap .. ".") or ""),
+            "Stop Life Tapping while you're taking damage, and use a Healthstone, Drain Life or Death Coil sooner.")
+    end
+    if report.failTotal >= 2 then
+        local reasons = {}
+        for reason, count in pairs(report.fails) do reasons[#reasons + 1] = { reason, count } end
+        table.sort(reasons, function(a, b) return a[2] > b[2] end)
+        local parts = {}
+        for _, pair in ipairs(reasons) do parts[#parts + 1] = pair[2] .. " " .. (FAIL_LABELS[pair[1]] or pair[1]) end
+        local ADVICE = {
+            range = "Check range before you cast: the action button turns red when the target is too far.",
+            sight = "Step out from behind walls and pillars before you start a cast.",
+            facing = "Turn to face your target before you cast.",
+            moving = "Stop before a cast, or use instants (Corruption, curses) while you move.",
+            target = "Make sure a living enemy is targeted before you press the button.",
+        }
+        Tip(report.failTotal * 3, report.failTotal >= 6 and "bad" or "warn",
+            report.failTotal .. " casts failed: " .. table.concat(parts, ", ") .. ".",
+            ADVICE[reasons[1][1]] or "")
+    end
+    if report.cutCount > 0 and (report.cutTime or 0) >= 2 then
+        local parts = {}
+        for _, cut in ipairs(report.cuts) do parts[#parts + 1] = cut.name .. (cut.n > 1 and (" x" .. cut.n) or "") end
+        Tip(report.cutCount * 2.5, "warn", "You cut short " .. report.cutCount
+                .. (report.cutCount == 1 and " channel" or " channels") .. " (" .. table.concat(parts, ", ")
+                .. "), about " .. math.floor(report.cutTime + 0.5) .. " s of channel lost.",
+            "Let channels finish unless you have to move: each cut wastes the GCD and the mana you paid.")
+    end
     table.sort(tips, function(a, b) return a.weight > b.weight end)
     while #tips > 3 do table.remove(tips) end
     if #tips == 0 then
@@ -410,6 +588,7 @@ function review.Summary(report)
     if p == nil or p.reviewShowGrade ~= false then parts[#parts + 1] = "grade " .. report.grade end
     if report.dotUptime then parts[#parts + 1] = "DoT uptime " .. math.floor(report.dotUptime * 100 + 0.5) .. "% (est.)" end
     parts[#parts + 1] = "idle " .. math.floor(report.idlePct * 100 + 0.5) .. "%"
+    if report.died then parts[#parts + 1] = "died at " .. Clock(report.died) end
     local tip = report.tips and report.tips[1]
     if tip and tip.level ~= "good" then parts[#parts + 1] = "fix first: " .. tip.text end
     return table.concat(parts, " - ")
@@ -424,6 +603,7 @@ local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_REGEN_DISABLED")
 events:RegisterEvent("PLAYER_REGEN_ENABLED")
 events:RegisterEvent("PLAYER_TARGET_CHANGED")
+events:RegisterEvent("PLAYER_DEAD")
 events:RegisterEvent("UI_ERROR_MESSAGE")
 events:RegisterEvent("BAG_UPDATE_DELAYED")
 events:RegisterEvent("START_AUTOREPEAT_SPELL")
@@ -431,15 +611,53 @@ events:RegisterEvent("STOP_AUTOREPEAT_SPELL")
 events:RegisterEvent("ENCOUNTER_START")
 events:RegisterEvent("ENCOUNTER_END")
 events:RegisterUnitEvent("UNIT_PET", "player")
+events:RegisterUnitEvent("UNIT_COMBAT", "player")
 for _, event in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_SUCCEEDED",
     "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_CHANNEL_START",
-    "UNIT_SPELLCAST_CHANNEL_STOP" }) do
+    "UNIT_SPELLCAST_CHANNEL_UPDATE", "UNIT_SPELLCAST_CHANNEL_STOP" }) do
     events:RegisterUnitEvent(event, "player")
 end
 
 local OOM_TEXT = {}
 for _, key in ipairs({ "ERR_OUT_OF_MANA", "SPELL_FAILED_NO_POWER" }) do
     if type(_G[key]) == "string" then OOM_TEXT[_G[key]] = true end
+end
+
+-- When the channel in progress will end on its own (GetTime seconds), or nil.
+local function ChannelEnds()
+    if not UnitChannelInfo then return nil end
+    local ok, _, _, _, _, endMS = pcall(UnitChannelInfo, "player")
+    if ok and Plain(endMS) and type(endMS) == "number" and endMS > 0 then return endMS / 1000 end
+    return nil
+end
+
+-- A channel ended: count it as cut short when it stopped well before its
+-- end, unless the target died (a Drain Soul that finished a kill).
+local function CloseChannel()
+    local channel = casting
+    casting = nil
+    if not current or not channel or not channel.channel then return end
+    local now = Now()
+    Busy(channel.start, now)
+    if current.died or not channel.ends or type(channel.name) ~= "string" then return end
+    if channel.ends - now <= 0.5 then return end
+    if Read(UnitIsDead, "target") == true or Read(UnitExists, "target") ~= true then
+        if channel.name == "Drain Soul" then current.drainKills = current.drainKills + 1 end
+        return
+    end
+    current.cuts[channel.name] = (current.cuts[channel.name] or 0) + 1
+    current.cutTime = current.cutTime + (channel.ends - now)
+    Mark("cut", now)
+end
+
+-- A hit you took, kept for the death recap. Every value is checked readable.
+local function NoteHit(action, flag, amount, school)
+    if not Plain(action) or action ~= "WOUND" or not Plain(amount) or type(amount) ~= "number"
+        or amount <= 0 then return end
+    local now = Now()
+    hits[#hits + 1] = { at = now, amount = amount, school = Plain(school) and school or nil,
+        crit = Plain(flag) and type(flag) == "string" and flag:find("CRITICAL", 1, true) ~= nil or nil }
+    while #hits > DEATH_HITS or (hits[1] and now - hits[1].at > DEATH_WINDOW) do table.remove(hits, 1) end
 end
 
 events:SetScript("OnEvent", function(_, event, ...)
@@ -459,16 +677,80 @@ events:SetScript("OnEvent", function(_, event, ...)
     elseif event == "ENCOUNTER_END" then
         return
     end
+    -- Casts are followed in and out of combat, so an opener cast before the
+    -- pull still counts.
+    if event == "UNIT_SPELLCAST_START" then
+        casting = { start = Now() }
+        return
+    elseif event == "UNIT_SPELLCAST_CHANNEL_START" then
+        local _, _, spellID = ...
+        casting = { start = Now(), channel = true, ends = ChannelEnds(),
+            name = Plain(spellID) and type(spellID) == "number" and SpellName(spellID) or nil }
+        return
+    elseif event == "UNIT_SPELLCAST_CHANNEL_UPDATE" then
+        if casting and casting.channel then casting.ends = ChannelEnds() or casting.ends end
+        return
+    elseif event == "UNIT_SPELLCAST_CHANNEL_STOP" then
+        CloseChannel()
+        return
+    elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
+        local _, _, spellID = ...
+        OnSucceeded(spellID)
+        return
+    elseif event == "UNIT_SPELLCAST_INTERRUPTED" then
+        -- A channel's CHANNEL_STOP decides whether it was cut short.
+        if casting and casting.channel then return end
+        if casting and current then
+            Busy(casting.start, Now())
+            current.interrupts = current.interrupts + 1
+            Mark("int")
+        end
+        casting = nil
+        return
+    elseif event == "UNIT_SPELLCAST_STOP" then
+        -- A cut cast already closed on INTERRUPTED. SUCCEEDED may come just
+        -- before or just after STOP, so only note when the cast stopped:
+        -- a cast still open well after that was cancelled.
+        if casting and not casting.channel then casting.stopped = Now() end
+        return
+    elseif event == "UNIT_COMBAT" then
+        local _, action, flag, amount, school = ...
+        NoteHit(action, flag, amount, school)
+        return
+    end
     if not current then return end
     if event == "PLAYER_TARGET_CHANGED" then
         NoteTarget()
+    elseif event == "PLAYER_DEAD" then
+        if not current.died then
+            current.died = Now()
+            Mark("death")
+            local recap = {}
+            for _, hit in ipairs(hits) do
+                if current.died - hit.at <= DEATH_WINDOW then
+                    recap[#recap + 1] = { ago = hit.at - current.died, amount = hit.amount,
+                        school = hit.school, crit = hit.crit }
+                end
+            end
+            current.deathHits = recap
+        end
     elseif event == "UI_ERROR_MESSAGE" then
         local _, message = ...
-        if Plain(message) and OOM_TEXT[message] then
+        if not Plain(message) then return end
+        if OOM_TEXT[message] then
             local last = current.oom[#current.oom]
             if not last or Now() - last > 1 then
                 current.oom[#current.oom + 1] = Now()
                 Mark("oom")
+            end
+        elseif FAIL_TEXT[message] then
+            -- One press can raise the same error more than once; count it once a second.
+            local reason = FAIL_TEXT[message]
+            local last = current.lastFail[reason]
+            if not last or Now() - last > 1 then
+                current.fails[reason] = (current.fails[reason] or 0) + 1
+                current.lastFail[reason] = Now()
+                Mark("fail")
             end
         end
     elseif event == "BAG_UPDATE_DELAYED" then
@@ -490,29 +772,9 @@ events:SetScript("OnEvent", function(_, event, ...)
         local sacrificed = current.lastSpell == "Demonic Sacrifice" and Now() - (current.lastSpellAt or 0) < 3
         if current.petAtStart and not has and not sacrificed then current.petLost = current.petLost + 1 end
         current.petAtStart = has
-    elseif event == "UNIT_SPELLCAST_START" then
-        casting = { start = Now() }
-    elseif event == "UNIT_SPELLCAST_CHANNEL_START" then
-        casting = { start = Now(), channel = true }
-    elseif event == "UNIT_SPELLCAST_CHANNEL_STOP" then
-        if casting then Busy(casting.start, Now()) end
-        casting = nil
-    elseif event == "UNIT_SPELLCAST_INTERRUPTED" then
-        if casting then
-            Busy(casting.start, Now())
-            current.interrupts = current.interrupts + 1
-            Mark("int")
-        end
-        casting = nil
-    elseif event == "UNIT_SPELLCAST_FAILED" then
-        -- A failed press never started a cast; nothing to record.
-    elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
-        local _, _, spellID = ...
-        OnSucceeded(spellID)
-    elseif event == "UNIT_SPELLCAST_STOP" then
-        -- STOP follows SUCCEEDED for a finished cast, and INTERRUPTED for a
-        -- cut one; both already closed the cast.
     end
+    -- UNIT_SPELLCAST_FAILED: a failed press never started a cast; the UI
+    -- error above says why.
 end)
 
 -- Notices dead targets so a DoT on a corpse doesn't count as dropped.

@@ -38,12 +38,6 @@ function WarlockHudOptionsSummons.Build(context)
                 end
             end, rebuild = false })
 
-    b:Row({ type = "slider", text = "Drop requests after (minutes)", key = "summonExpireMinutes",
-            default = 10, min = 0, max = 30, step = 1, rebuild = false,
-            tooltip = "A request older than this leaves the queue, unless a summon to that player is already pending. 0 keeps requests until you remove them." },
-        { type = "toggle", text = "Open when someone asks", key = "summonAutoOpen", default = true,
-            rebuild = false,
-            tooltip = "On: a new request opens the queue window. Off: the queue fills quietly; Ritual of Summoning pulses and the orb shows a summon pop-out instead." })
     b:Row({ type = "toggle", text = "Pulse Ritual of Summoning", key = "summonGlow", default = true,
             rebuild = false,
             tooltip = "Ritual of Summoning on the Utility Bar pulses green and shows how many players are waiting.",
@@ -52,23 +46,9 @@ function WarlockHudOptionsSummons.Build(context)
                     WarlockHudUtilityBar.UpdateSummonGlow()
                 end
             end },
-        { type = "spacer" })
-
-    local function Source(key, text, tooltip)
-        return { type = "toggle", text = text, tooltip = tooltip, rebuild = false,
-            get = function()
-                local sources = Profile().summonSources
-                return not sources or sources[key] ~= false
-            end,
-            set = function(value)
-                Profile().summonSources = Profile().summonSources or {}
-                Profile().summonSources[key] = (not value) and false or nil
-            end }
-    end
-    b:Section("Accept requests from")
-    b:Row(Source("PARTY", "Party chat"), Source("RAID", "Raid chat"))
-    b:Row(Source("INSTANCE_CHAT", "Instance chat"),
-        Source("WHISPER", "Whispers", "Whispers from players in your group."))
+        { type = "toggle", text = "Open when someone asks", key = "summonAutoOpen", default = true,
+            rebuild = false,
+            tooltip = "On: a new request opens the queue window. Off: the queue fills quietly; Ritual of Summoning pulses and the orb shows a summon pop-out instead." })
 
     b:Section("Window")
     b:Row({ type = "slider", text = "Window scale %", min = 50, max = 100, step = 5, rebuild = false,
@@ -107,5 +87,26 @@ function WarlockHudOptionsSummons.Build(context)
             MarkChanged(false)
         end),
     })
+    local function Source(key, text, tooltip)
+        return { type = "toggle", text = text, tooltip = tooltip, rebuild = false,
+            get = function()
+                local sources = Profile().summonSources
+                return not sources or sources[key] ~= false
+            end,
+            set = function(value)
+                Profile().summonSources = Profile().summonSources or {}
+                Profile().summonSources[key] = (not value) and false or nil
+            end }
+    end
+    local adv = WarlockHudOptionsAdvanced(summons, b)
+    adv:Row({ type = "slider", text = "Drop requests after (minutes)", key = "summonExpireMinutes",
+            default = 10, min = 0, max = 30, step = 1, rebuild = false,
+            tooltip = "A request older than this leaves the queue, unless a summon to that player is already pending. 0 keeps requests until you remove them." },
+        { type = "spacer" })
+    adv:Section("Accept requests from")
+    adv:Row(Source("PARTY", "Party chat"), Source("RAID", "Raid chat"))
+    adv:Row(Source("INSTANCE_CHAT", "Instance chat"),
+        Source("WHISPER", "Whispers", "Whispers from players in your group."))
+
     return summons
 end

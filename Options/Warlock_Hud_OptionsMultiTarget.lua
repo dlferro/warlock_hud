@@ -55,14 +55,10 @@ function WarlockHudOptionsMultiTarget.Build(context)
 
     b:Section("Appearance")
     b:Row(Percent("Window scale", "multiDotWindowScale", 50, Refresh),
-        Percent("Background opacity", "multiDotBackgroundAlpha", 0, Appearance))
-    b:Row(Percent("Border opacity", "multiDotBorderAlpha", 0, Appearance),
-        { type = "spacer" })
+        { type = "font", text = "Font", key = "multiTargetFontFace", global = true,
+            tooltip = "Global follows the font on the General page." })
     b:Row({ type = "slider", text = "Label size", key = "fontMultiTargetSize", default = 10, min = 8, max = 18 },
         { type = "slider", text = "Countdown size", key = "fontMultiTargetTimerSize", default = 10, min = 8, max = 24 })
-    b:Row({ type = "font", text = "Font", key = "multiTargetFontFace", global = true,
-            tooltip = "Global follows the font on the General page." },
-        { type = "spacer" })
     b:Buttons({
         { text = "Reset position", width = 130, onClick = function()
             if InCombatLockdown() then return end
@@ -77,10 +73,9 @@ function WarlockHudOptionsMultiTarget.Build(context)
             Refresh()
         end },
     })
+    b:Note("Move or resize the window outside combat. Timers are the game's own; rows can linger briefly after an enemy dies. Damage colours: Corruption amber, Bane violet, Siphon teal, Immolate red.")
 
-    b:Section("Controls & limitations")
-    b:Note("Move or resize outside combat. In combat, target through the world or standard controls.")
-    b:Note("Available DoT timers are native. Last-seen rows may remain briefly; aura data can be protected.")
-    b:Note("Brand follows Target DoTs. Rows show health and a 20% marker. Damage colors: Corruption amber, Bane violet, Siphon teal, Immolate red.")
-    b:Note("Timer decimals follow Target DoTs (Timer milliseconds).")
+    local adv = WarlockHudOptionsAdvanced(multiDotPanel, b)
+    adv:Row(Percent("Background opacity", "multiDotBackgroundAlpha", 0, Appearance),
+        Percent("Border opacity", "multiDotBorderAlpha", 0, Appearance))
 end

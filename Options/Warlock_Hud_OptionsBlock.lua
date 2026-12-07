@@ -51,20 +51,25 @@ function WarlockHudOptionsBlock.Build(context)
     b:Row(
         { type = "toggle", text = "Attach Cooldowns row", key = "hudBlockLinked", default = true,
           tooltip = "On: the Cooldowns row sits right under Target DoTs and moves with it. Off: the Cooldowns row has its own Edit Mode position again." },
-        { type = "button", text = "Reference layout", button = "Apply", width = 90,
-          tooltip = "Sets every size from your Target DoT icon width to match the reference screenshot: DoT icons 3:4 tall, small square Cooldown icons and a thin mana bar.",
-          onClick = function()
-              bars.ApplyReferenceLayout(Profile())
-              MarkChanged()
-          end })
+        { type = "spacer" })
 
     b:Section("Icon sizes")
-    b:Row({ type = "slider", text = "Target DoT width", key = "mainSize", default = 48, min = 16, max = 96 },
-        { type = "slider", text = "Target DoT height", key = "mainHeight", default = 36, min = 12, max = 96,
-          tooltip = "Never taller than the icon is wide." })
-    b:Row({ type = "slider", text = "Cooldown width", key = "cooldownSize", default = 24, min = 16, max = 64 },
-        { type = "slider", text = "Cooldown height", key = "cooldownHeight", default = 24, min = 12, max = 64,
-          tooltip = "Never taller than the icon is wide." })
+    -- One size each; the heights follow (DoTs 3:4, Cooldowns square) and
+    -- can be set apart under Advanced.
+    b:Row({ type = "slider", text = "Target DoT size", key = "mainSize", default = 48, min = 16, max = 96,
+            tooltip = "Icon width; the height follows at 3:4 (Advanced sets it apart).",
+            onChange = function()
+                local p = Profile()
+                p.mainHeight = math.floor(p.mainSize * 0.75 + 0.5)
+                MarkChanged()
+            end },
+        { type = "slider", text = "Cooldown size", key = "cooldownSize", default = 24, min = 16, max = 64,
+            tooltip = "Square icons (Advanced sets the height apart).",
+            onChange = function()
+                local p = Profile()
+                p.cooldownHeight = p.cooldownSize
+                MarkChanged()
+            end })
 
     b:Section("Icon text")
     b:Row({ type = "slider", text = "Count size", key = "fontIconSize", default = 12, min = 8, max = 24,
@@ -124,5 +129,10 @@ function WarlockHudOptionsBlock.Build(context)
             MarkChanged()
         end),
     })
+    local adv = WarlockHudOptionsAdvanced(panel, b)
+    adv:Row({ type = "slider", text = "Target DoT height", key = "mainHeight", default = 36, min = 12, max = 96,
+            tooltip = "Never taller than the icon is wide." },
+        { type = "slider", text = "Cooldown height", key = "cooldownHeight", default = 24, min = 12, max = 64,
+            tooltip = "Never taller than the icon is wide." })
     return panel
 end

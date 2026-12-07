@@ -91,7 +91,7 @@ local function ConfirmOrApply()
     if manualFlow or (db.onboarding and
         (db.onboarding.completed or db.onboarding.requireConfirm)) then
         StaticPopup_Show("WARLOCKHUD_APPLY_ONBOARDING_PRESET",
-            selected == "basic" and "Basic" or "Advanced",
+            selected == "basic" and "Essentials" or "Full toolkit",
             profileName, { preset = selected, profile = profileName })
     else
         Apply(selected, profileName)
@@ -153,7 +153,7 @@ local function MakeCard(parent, preset, x, heading, summary, features, artworkPa
         selected = preset
         parent.basic:Refresh()
         parent.advanced:Refresh()
-        parent.start:SetText("Get Started with " .. (selected == "basic" and "Basic" or "Advanced"))
+        parent.start:SetText("Get Started with " .. (selected == "basic" and "Essentials" or "Full toolkit"))
     end)
     card:SetScript("OnEnter", function(self)
         self.hovered = true
@@ -222,17 +222,17 @@ local function MakeWindow()
         22, -46, 600, "GameFontHighlight")
     Label(welcome, "Choose how you'd like to get started.",
         22, -72, 600, "GameFontHighlight")
-    welcome.basic = MakeCard(welcome, "basic", 22, "Basic",
+    welcome.basic = MakeCard(welcome, "basic", 22, "Essentials",
         "Clean combat essentials.",
         { "DoTs, Buffs & Procs", "Cooldowns & Soul Shards", "Consumables" },
         "Interface\\AddOns\\Warlock_Hud\\Textures\\WelcomeBasic.tga")
-    welcome.advanced = MakeCard(welcome, "advanced", 333, "Advanced",
+    welcome.advanced = MakeCard(welcome, "advanced", 333, "Full toolkit",
         "The complete Warlock toolkit.",
-        { "Everything in Basic", "Multi-Target & Threat", "Summons & Raid Tools" },
+        { "Everything in Essentials", "Multi-Target & Threat", "Summons & Raid Tools" },
         "Interface\\AddOns\\Warlock_Hud\\Textures\\WelcomeAdvanced.tga")
     welcome.basic:Refresh()
     welcome.advanced:Refresh()
-    welcome.start = Button(welcome, "Get Started with Basic", 202, 30, 245,
+    welcome.start = Button(welcome, "Get Started with Essentials", 202, 30, 245,
         ConfirmOrApply)
     local footer = Label(welcome, "You can enable any feature later in Settings.",
         22, -306, 606, "GameFontHighlightSmall")
@@ -275,7 +275,7 @@ function WarlockHudOpenGettingStarted(automatic)
     selected = "basic"
     welcome.basic:Refresh()
     welcome.advanced:Refresh()
-    welcome.start:SetText("Get Started with Basic")
+    welcome.start:SetText("Get Started with Essentials")
     finish:Hide()
     welcome:Show()
     window:Show()

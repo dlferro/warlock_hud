@@ -23,6 +23,9 @@
 --   swatch   { key = hexKey, fallback = "rrggbb" } colour square
 --   cog      { title = "...", rows = { cfg, ... } } extra options
 --   disabled function: true dims the setting and blocks input
+--   hidden   function: true hides the setting (its half of the row stays empty)
+--   type "either" with options = { cfg, ... }: settings sharing one spot,
+--            each with its own hidden()
 --   onChange function run after a change instead of the default update
 --   rebuild  false: the change does not need a HUD rebuild
 WarlockHudUI = {}
@@ -746,6 +749,21 @@ end
 ---------------------------------------------------------------------------
 BuildHalf = function(region, cfg, inPopup)
     if not cfg or cfg.type == "spacer" then return end
+    -- Settings that share one spot and show by mode: each option has hidden().
+    if cfg.type == "either" then
+        for _, option in ipairs(cfg.options) do
+            local sub = CreateFrame("Frame", nil, region)
+            sub:SetAllPoints(region)
+            BuildHalf(sub, option, inPopup)
+        end
+        return
+    end
+    if cfg.hidden then
+        AddRefresher(function()
+            local ok, hidden = pcall(cfg.hidden)
+            region:SetShown(not (ok and hidden))
+        end)
+    end
     local label
     if cfg.type ~= "button" or cfg.button then
         label = Font(region, "GameFontHighlight", inPopup and 12 or 13)

@@ -96,18 +96,19 @@ function WarlockHudOptionsRows.BuildProcs(context)
             tooltip = "WeakAuras-style designs around your character, using ForeverAuras' Power Auras art. Each proc's graphic, colour, position and scale are in its Advanced section (Show advanced options, General page). Off: a row of proc icons, placed in Edit Mode.",
             get = OverlayMode,
             set = function(value) Profile().procStyle = value and "overlay" or "icons" end },
-        { type = "toggle", text = "Graphic drains as it runs out", key = "procArtTimer", default = true,
-            disabled = IconMode,
-            tooltip = "Uses each overlay graphic as a timer: full when the proc starts, gone when it ends." })
-    b:Row({ type = "slider", text = "Icon size (icon row)", key = "procSize", min = 20, max = 64,
-            disabled = OverlayMode, tooltip = "Only for the icon row. Move the row in Edit Mode." },
-        { type = "spacer" })
+        { type = "either", options = {
+            { type = "toggle", text = "Graphic drains as it runs out", key = "procArtTimer", default = true,
+                hidden = IconMode,
+                tooltip = "Uses each overlay graphic as a timer: full when the proc starts, gone when it ends." },
+            { type = "slider", text = "Icon size", key = "procSize", min = 20, max = 64,
+                hidden = OverlayMode, tooltip = "Move the icon row in Edit Mode." },
+        } })
 
     -- Overlay mode: each proc's graphic, colour, position and scale.
     -- Positions start at the centre of the screen (0, 0).
     local overlay = WarlockHudProcOverlay
     if not overlay then return procLayout end
-    local adv = WarlockHudOptionsAdvanced(procLayout, b, "Advanced: overlay graphics")
+    local adv = WarlockHudOptionsAdvanced(procLayout, b, "Advanced: overlay graphics", OverlayMode)
     adv:Note("Shift-click the arrows to step 10 graphics at a time. X and Y are offsets from the screen centre; drag a slider while Test is on to see it move.")
     local order = { "nightfall", "decimation", "powerinfusion", "soulharvest" }
     local names = { nightfall = "Shadow Trance", decimation = "Decimation",
@@ -128,7 +129,7 @@ function WarlockHudOptionsRows.BuildProcs(context)
         local function Art() return tonumber(Profile().procArt[key]) or overlay.Designs[key][1].art end
         local function Offset(field, id, text)
             return { type = "slider", text = text, min = -400, max = 400, width = 140,
-                disabled = IconMode, onChange = Changed,
+                onChange = Changed,
                 get = function() return tonumber(Profile()[field][key]) or 0 end,
                 set = function(value) Profile()[field][key] = value ~= 0 and value or nil end,
                 onDrag = function(value)
@@ -152,7 +153,7 @@ function WarlockHudOptionsRows.BuildProcs(context)
             end },
         })
         adv:Row({ type = "stepper", text = "Graphic", min = 1, max = overlay.ArtCount, wrap = true,
-                disabled = IconMode, onChange = Changed,
+                onChange = Changed,
                 icon = function()
                     local art = overlay.Layers(key)[1]
                     return overlay.ArtPath .. art.art, art.color[1], art.color[2], art.color[3]
@@ -160,12 +161,12 @@ function WarlockHudOptionsRows.BuildProcs(context)
                 format = function(value) return "#" .. value end,
                 get = Art,
                 set = function(value) Profile().procArt[key] = value end },
-            { type = "dropdown", text = "Colour", values = colorValues, disabled = IconMode, onChange = Changed,
+            { type = "dropdown", text = "Colour", values = colorValues, onChange = Changed,
                 get = function() return Profile().procArtColor[key] end,
                 set = function(value) Profile().procArtColor[key] = value end })
         adv:Row(Offset("procArtX", "X", "X offset"), Offset("procArtY", "Y", "Y offset"))
         adv:Row({ type = "slider", text = "Scale %", min = 50, max = 200, step = 5, width = 140,
-                disabled = IconMode, onChange = Changed,
+                onChange = Changed,
                 get = function()
                     local stored = tonumber(Profile().procArtScale[key])
                     return stored and math.floor(stored * 100 + 0.5) or 100

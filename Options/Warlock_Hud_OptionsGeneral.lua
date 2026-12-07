@@ -58,9 +58,8 @@ function WarlockHudOptionsGeneral.Build(context)
     for _, option in ipairs(rows) do
         local key, label, hiddenWhen = option[1], option[2], option[3]
         cfgs[#cfgs + 1] = { type = "toggle", text = label .. " out of combat",
-            tooltip = "Show this HUD row outside combat. It remains visible in combat and Edit Mode."
-                .. (hiddenWhen and " Not used while the shard orb stands in for it." or ""),
-            disabled = hiddenWhen,
+            tooltip = "Show this HUD row outside combat. It remains visible in combat and Edit Mode.",
+            hidden = hiddenWhen,
             get = function() return Profile().showOutOfCombat[key] ~= false end,
             set = function(value)
                 if value then Profile().showOutOfCombat[key] = nil

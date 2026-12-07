@@ -112,6 +112,13 @@ local ICON_HELP = {
     nightfall = "Shows Shadow Trance while active, with a pulsing countdown.",
     decimation = "Shows your active Decimation Soul Fire buff with its native countdown.",
     soulharvest = "Shows Soul Harvest for 10 seconds after a Drain Soul kill, with its native countdown.",
+    ubshards = "Row style only (the ring uses the orb). Click: trim one shard above what you keep (Soul Shards page).",
+    ubdemon = "Click: summon your favorite demon. Right-click: the list of demons.",
+    ubbuffs = "Click: cast your favorite (your armor at first). Right-click: the list.",
+    ubstones = "Click: use or create your favorite (a Healthstone at first). Right-click: the list.",
+    ubsacrifice = "Click: Demonic Sacrifice. Shows once it is talented.",
+    ubsummon = "Click: Ritual of Summoning. Pulses while someone waits; right-click opens the summon queue.",
+    ubwindows = "Row style only (the ring uses the orb). Click: summon queue. Right-click: show or hide Multi-Target DoTs.",
 }
 
 local function Profile()
@@ -212,8 +219,11 @@ WarlockHudOptionsModes = {
 -- A builder for a page's Advanced section: it continues below builder b on
 -- a layer that shows only while Show advanced options is on. Put it last
 -- on the page, since rows above it do not move when it hides.
-function WarlockHudOptionsAdvanced(page, b, title)
-    local layer = WarlockHudOptionsShowWhen(page, WarlockHudOptionsModes.Advanced)
+-- when (optional): a further condition, such as the mode the options need.
+function WarlockHudOptionsAdvanced(page, b, title, when)
+    local layer = WarlockHudOptionsShowWhen(page, function()
+        return WarlockHudOptionsModes.Advanced() and (not when or when())
+    end)
     local advanced = WarlockHudUI.Builder(layer, b.y)
     advanced:Section(title or "Advanced")
     return advanced
@@ -1229,11 +1239,14 @@ do
         refreshers = refreshers }, b)
     b:Space(6)
     b:Section("Utility Bar")
-    b:Note("Clickable warlock tools. Demon, Buffs and Stones are flyouts (small gold arrow): right-click to open a list with names, click a name to cast it. Shift+click a name to make it your favorite (a gold star marks it) without casting; a plain click on the tool casts your favorite straight away. All of this works in combat. Key bindings for the ring and each tool are in Game Menu > Options > Keybindings > Grimoire.")
+    b:Note("Clickable warlock tools; all work in combat. Click a tool to cast your favorite. Right-click Demon, Buffs or Stones for the list, and Shift+click a name there to make it your favorite. Key bindings: Game Menu > Options > Keybindings > Grimoire.")
     local function RefreshBar()
         if WarlockHudLauncher and WarlockHudLauncher.Refresh then WarlockHudLauncher.Refresh() end
         if WarlockHudUtilityBar then WarlockHudUtilityBar.Refresh() end
     end
+    local function RowStyle() return Profile().utilityBarStyle == "row" end
+    -- The ring opens and closes on the orb only with Keep the ring open off.
+    local function ClickRing() return not RowStyle() and Profile().orbRingAlwaysOpen == false end
     b:Row({ type = "toggle", text = "Show the Utility Bar", rebuild = false,
             tooltip = "As a row, its Shards button replaces the standalone Soul Shards icon. As a ring, the shard orb does.",
             get = function() return Profile().utilityBarEnabled ~= false end,
@@ -1244,42 +1257,15 @@ do
         { type = "slider", text = "Button size", key = "utilityBarSize", min = 16, max = 64 })
     b:Row({ type = "dropdown", text = "Style", menuWidth = 170,
             values = { { key = "orb", label = "Ring around the orb" }, { key = "row", label = "Row" } },
-            tooltip = "Ring around the orb (default): the buttons sit in a ring around the shard orb, always out with Keep the ring open, or opened by clicking the orb with it off. Shards and Windows are the orb itself (right-click it for the windows menu). Needs the shard orb (above). Row: an always-visible row you move in Edit Mode.",
+            tooltip = "Ring around the orb (default): the buttons sit in a ring around the shard orb, which also stands in for the Shards and Windows buttons. Row: an always-visible row you move in Edit Mode.",
             get = function() return Profile().utilityBarStyle or "orb" end,
             set = function(value) Profile().utilityBarStyle = value end,
             onChange = function() MarkChanged(); RefreshBar() end },
         { type = "toggle", text = "Keep the ring open", key = "orbRingAlwaysOpen", default = true,
             onChange = function() MarkChanged(); RefreshBar() end,
-            disabled = function() return Profile().utilityBarStyle == "row" end,
-            tooltip = "On (default): the ring stays around the orb all the time and the orb's left-click does nothing. Off: left-click the orb to open and close the ring. Either way, right-click the orb for the windows menu." })
-    b:Row({ type = "slider", text = "Auto-close the ring after (s)", key = "orbAutoClose", default = 0,
-            min = 0, max = 30, step = 1, rebuild = false,
-            disabled = function() return Profile().utilityBarStyle == "row" or Profile().orbRingAlwaysOpen ~= false end,
-            tooltip = "Only with Keep the ring open off. 0 (default): the ring stays open until you close it. Otherwise, out of combat, the ring closes this many seconds after the pointer leaves the orb, the ring and its lists." },
-        { type = "toggle", text = "Close the ring after a cast", key = "orbCloseAfterCast", default = true,
-            rebuild = false, onChange = function() MarkChanged(false); RefreshBar() end,
-            disabled = function() return Profile().utilityBarStyle == "row" or Profile().orbRingAlwaysOpen ~= false end,
-            tooltip = "Only with Keep the ring open off: casting from the ring or one of its lists closes the ring, in combat too. Off: the ring stays open until you click the orb, press its key or press Esc (out of combat)." })
-    b:Section("Pinned under the orb", "Ring style with Keep the ring open off: pinned buttons sit in a row under the orb and stay out while the ring is closed.")
-    local function Pin(key, text)
-        return { type = "toggle", text = text, rebuild = false,
-            disabled = function() return Profile().utilityBarStyle == "row" or Profile().orbRingAlwaysOpen ~= false end,
-            get = function()
-                local pins = Profile().utilityPinned
-                return type(pins) == "table" and pins[key] == true
-            end,
-            set = function(value)
-                local p = Profile()
-                if type(p.utilityPinned) ~= "table" then p.utilityPinned = {} end
-                p.utilityPinned[key] = value and true or nil
-                MarkChanged(false)
-                RefreshBar()
-            end }
-    end
-    b:Row(Pin("demon", "Demon"), Pin("buffs", "Buffs"))
-    b:Row(Pin("stones", "Stones"), Pin("sacrifice", "Demonic Sacrifice"))
-    b:Row(Pin("summon", "Ritual of Summoning"), { type = "spacer" })
-    b:Section("Buttons", "Drag the grips to reorder. The checkmark shows or hides a button.")
+            hidden = RowStyle,
+            tooltip = "On (default): the ring stays around the orb. Off: left-click the orb to open and close it, and more options appear at the bottom of this page." })
+    b:Section("Buttons", "Drag the grips to reorder. The checkmark shows or hides a button. Hover a button for what it does.")
     b:Custom(185)
     local resetOrder = function()
         Profile().utilityBarOrder = { "ubshards", "ubdemon", "ubbuffs", "ubstones", "ubsacrifice", "ubsummon", "ubwindows" }
@@ -1292,10 +1278,35 @@ do
     OrderSection(utilityPanel, "", "utilityBarOrder",
         { "ubshards", "ubdemon", "ubbuffs", "ubstones", "ubsacrifice", "ubsummon", "ubwindows" }, gridY - 10, 5,
         resetOrder, 162, 68, true, true, 80, 76)
-    b:Note("Shards (row only): click trims one shard above your keep count (see Soul Shards).\n"
-        .. "Demon: click summons your favorite, right-click opens the list. Buffs: click casts your favorite (your armor at first).\n"
-        .. "Stones: click uses or creates your favorite (a Healthstone at first).\n"
-        .. "Windows (row only): click opens the summon queue; right-click shows or hides Multi-Target DoTs.")
+
+    -- Only for a ring that opens on click: last on the page, so the rows
+    -- above stay put when it hides.
+    local ring = WarlockHudUI.Builder(WarlockHudOptionsShowWhen(utilityPanel, ClickRing), b.y)
+    ring:Section("Ring that opens on click")
+    ring:Row({ type = "slider", text = "Auto-close the ring after (s)", key = "orbAutoClose", default = 0,
+            min = 0, max = 30, step = 1, rebuild = false,
+            tooltip = "0 (default): the ring stays open until you close it. Otherwise, out of combat, the ring closes this many seconds after the pointer leaves the orb, the ring and its lists." },
+        { type = "toggle", text = "Close the ring after a cast", key = "orbCloseAfterCast", default = true,
+            rebuild = false, onChange = function() MarkChanged(false); RefreshBar() end,
+            tooltip = "Casting from the ring or one of its lists closes the ring, in combat too. Off: it stays open until you click the orb, press its key or press Esc (out of combat)." })
+    ring:Section("Pinned under the orb", "Pinned buttons sit in a row under the orb and stay out while the ring is closed.")
+    local function Pin(key, text)
+        return { type = "toggle", text = text, rebuild = false,
+            get = function()
+                local pins = Profile().utilityPinned
+                return type(pins) == "table" and pins[key] == true
+            end,
+            set = function(value)
+                local p = Profile()
+                if type(p.utilityPinned) ~= "table" then p.utilityPinned = {} end
+                p.utilityPinned[key] = value and true or nil
+                MarkChanged(false)
+                RefreshBar()
+            end }
+    end
+    ring:Row(Pin("demon", "Demon"), Pin("buffs", "Buffs"))
+    ring:Row(Pin("stones", "Stones"), Pin("sacrifice", "Demonic Sacrifice"))
+    ring:Row(Pin("summon", "Ritual of Summoning"), { type = "spacer" })
 end
 refreshers[#refreshers + 1] = function()
     if WarlockHudUtilityBar and WarlockHudUtilityBar.Refresh then

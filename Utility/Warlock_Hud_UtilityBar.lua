@@ -106,8 +106,29 @@ local function PlaceRune(index, x, y, angle, s)
     rune.s = s
 end
 
+-- A soft glow along the outer ring, in short pieces so the same sweep that
+-- lights the runes travels around it. Under the ring's own line.
+local halos, haloCount = {}, 0
+local HALO_PIECES = 4
+local function Halo(index)
+    local halo = halos[index]
+    if not halo then
+        halo = { line = art:CreateLine(nil, "BACKGROUND", nil, -2) }
+        halo.line:SetColorTexture(0.66, 0.46, 1, 1)
+        halo.line:SetThickness(7)
+        halos[index] = halo
+    end
+    return halo
+end
+
 local function ShimmerRunes()
     local phase = (GetTime() / 6) % 1
+    for index = 1, haloCount do
+        local halo = halos[index]
+        local distance = math.abs(halo.s - phase)
+        distance = math.min(distance, 1 - distance)
+        halo.line:SetAlpha(0.07 + 0.28 * math.max(0, 1 - distance / 0.12))
+    end
     for index = 1, runeCount do
         local rune = runes[index]
         local distance = math.abs(rune.s - phase)
@@ -123,7 +144,8 @@ local function DrawArt(orb, positions)
     for _, rune in ipairs(runes) do
         for _, stroke in ipairs(rune.strokes) do stroke.texture:Hide() end
     end
-    runeCount = 0
+    for _, halo in ipairs(halos) do halo.line:Hide() end
+    runeCount, haloCount = 0, 0
     local n = #positions
     if n < 3 or not art.CreateLine then art:Hide(); return end
     art:SetFrameLevel(math.max(0, orb:GetFrameLevel() - 1))
@@ -138,7 +160,17 @@ local function DrawArt(orb, positions)
         line:Show()
     end
     for i = 1, n do
-        Draw(positions[i], positions[i % n + 1], 0.58, 0.42, 0.86, 0.45, 2)
+        local a, b = positions[i], positions[i % n + 1]
+        Draw(a, b, 0.58, 0.42, 0.86, 0.45, 2)
+        for k = 1, HALO_PIECES do
+            local t0, t1 = (k - 1) / HALO_PIECES, k / HALO_PIECES
+            haloCount = haloCount + 1
+            local halo = Halo(haloCount)
+            halo.line:SetStartPoint("CENTER", art, a[1] + (b[1] - a[1]) * t0, a[2] + (b[2] - a[2]) * t0)
+            halo.line:SetEndPoint("CENTER", art, a[1] + (b[1] - a[1]) * t1, a[2] + (b[2] - a[2]) * t1)
+            halo.s = ((i - 1) + (k - 0.5) / HALO_PIECES) / n
+            halo.line:Show()
+        end
     end
     if n >= 5 then
         -- The star: a faint fel line with runes along it, clear of the
@@ -163,7 +195,7 @@ local function DrawArt(orb, positions)
             end
         end
     end
-    art:SetScript("OnUpdate", runeCount > 0 and ShimmerRunes or nil)
+    art:SetScript("OnUpdate", (runeCount > 0 or haloCount > 0) and ShimmerRunes or nil)
     art:Show()
 end
 

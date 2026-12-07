@@ -1246,15 +1246,18 @@ SettingsWindow.AddPage("bars", "HUD Block", "HUD", WarlockHudOptionsBlock.Build(
 }))
 
 -- Utility Bar page: show it, and order or hide its buttons.
-local utilityPanel = Panel("Grimoire - Utility Bar")
+local utilityPanel = Panel("Grimoire - Shard Orb & Utility Bar")
 do
     local b = WarlockHudUI.Builder(utilityPanel, -50)
+    WarlockHudOptionsGeneral.BuildOrb({ Profile = Profile, MarkChanged = MarkChanged,
+        refreshers = refreshers }, b)
+    b:Space(6)
+    b:Section("Utility Bar")
     b:Note("Clickable warlock tools. Demon, Buffs and Stones are flyouts (small gold arrow): right-click to open a list with names, click a name to cast it. Shift+click a name to make it your favorite (a gold star marks it) without casting; a plain click on the tool casts your favorite straight away. All of this works in combat. Key bindings for the ring and each tool are in Game Menu > Options > Keybindings > Grimoire.")
     local function RefreshBar()
         if WarlockHudLauncher and WarlockHudLauncher.Refresh then WarlockHudLauncher.Refresh() end
         if WarlockHudUtilityBar then WarlockHudUtilityBar.Refresh() end
     end
-    b:Section("Bar")
     b:Row({ type = "toggle", text = "Show the Utility Bar", rebuild = false,
             tooltip = "As a row, its Shards button replaces the standalone Soul Shards icon. As a ring, the shard orb does.",
             get = function() return Profile().utilityBarEnabled ~= false end,
@@ -1265,7 +1268,7 @@ do
         { type = "slider", text = "Button size", key = "utilityBarSize", min = 16, max = 64 })
     b:Row({ type = "dropdown", text = "Style", menuWidth = 170,
             values = { { key = "orb", label = "Ring around the orb" }, { key = "row", label = "Row" } },
-            tooltip = "Ring around the orb (default): the buttons sit in a ring around the shard orb, always out with Keep the ring open, or opened by clicking the orb with it off. Shards and Windows are the orb itself (right-click it for the windows menu). Needs the shard orb (General). Row: an always-visible row you move in Edit Mode.",
+            tooltip = "Ring around the orb (default): the buttons sit in a ring around the shard orb, always out with Keep the ring open, or opened by clicking the orb with it off. Shards and Windows are the orb itself (right-click it for the windows menu). Needs the shard orb (above). Row: an always-visible row you move in Edit Mode.",
             get = function() return Profile().utilityBarStyle or "orb" end,
             set = function(value) Profile().utilityBarStyle = value end,
             onChange = function() MarkChanged(); RefreshBar() end },
@@ -1329,7 +1332,7 @@ refreshers[#refreshers + 1] = function()
         WarlockHudUtilityBar.Refresh()
     end
 end
-SettingsWindow.AddPage("utilitybar", "Utility Bar", "HUD", utilityPanel)
+SettingsWindow.AddPage("utilitybar", "Shard Orb & Utility Bar", "HUD", utilityPanel)
 SettingsWindow.AddPage("pethealth", "Pet Health Alert", "Warlock", petHealthAlert)
 SettingsWindow.AddPage("tapwise", "TapWise", "Warlock", WarlockHudOptionsTapWise.Build({
     Panel = Panel,

@@ -156,6 +156,26 @@ function WarlockHudOptionsTrackedAuras.Build(context)
             tooltip = "Applies to Target DoTs and Multi-Target DoTs. Saves now; native timers update when combat and aura protection allow a rebuild.",
             get = function() return Profile().dotTimerMilliseconds ~= false end,
             set = function(value) Profile().dotTimerMilliseconds = value end })
+    b:Row({ type = "toggle", text = "DoT refresh pulse",
+            tooltip = "A gold glow pulses on a Target DoT icon during its refresh window: at least 2.5 seconds before it ends, longer if your hasted cast needs it. The game drives it, so it works in combat.",
+            get = function() return Profile().expiryGlow ~= false end,
+            set = function(value)
+                if value then Profile().expiryGlow = nil else Profile().expiryGlow = false end
+            end,
+            onChange = function()
+                if WarlockHudExpiryGlow and WarlockHudExpiryGlow.Refresh then
+                    WarlockHudExpiryGlow.Refresh()
+                end
+                MarkChanged(false)
+            end },
+        { type = "toggle", text = "Only show cooldowns in use",
+            tooltip = "Hides ready Cooldowns icons. Icons reappear while their cooldown is active.",
+            get = function() return Profile().onlyActiveCooldowns == true end,
+            set = function(value) Profile().onlyActiveCooldowns = value and true or nil end,
+            onChange = function()
+                if api.RefreshCooldownVisibility then api.RefreshCooldownVisibility() end
+                MarkChanged(false)
+            end })
 
     -- Icon order: Target DoTs and Cooldowns share one drag area.
     b:Section("Icon order")

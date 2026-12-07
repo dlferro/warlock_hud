@@ -10,7 +10,7 @@
 --     set to "row" or turned off, left-click does nothing.
 --   Right-click: menu of Grimoire windows (menus open on right-click
 --     everywhere, like the flyouts).
---   Drag: move (out of combat, unless locked in General settings).
+--   Drag: move (out of combat, unless locked in settings).
 -- Fix-it pop-outs sit in one row under the orb and its ring: one button
 -- for each missing armor, demon, Healthstone, Soulstone or Soul Link, and
 -- Ritual of Summoning while someone waits, then missing
@@ -706,7 +706,7 @@ local function Create()
             return
         end
         if p and p.launcherLocked then
-            Print("The orb's position is locked. Unlock it in Settings > General > Shard orb.")
+            Print("The orb's position is locked. Unlock it in Settings > Shard Orb & Utility Bar.")
             return
         end
         HideMenu()

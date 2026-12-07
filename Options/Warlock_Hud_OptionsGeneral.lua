@@ -1,10 +1,10 @@
--- General addon behavior settings page.
+-- General addon behavior settings page, and the shard orb sections that the
+-- Shard Orb & Utility Bar page places above its own (BuildOrb).
 WarlockHudOptionsGeneral = {}
 
 function WarlockHudOptionsGeneral.Build(context)
     local api, general = context.api, context.general
     local Profile, MarkChanged = context.Profile, context.MarkChanged
-    local refreshers = context.refreshers
     local UI = WarlockHudUI
     local b = UI.Builder(general, -50)
 
@@ -30,12 +30,8 @@ function WarlockHudOptionsGeneral.Build(context)
             tooltip = "Settings remain available while the HUD is off. The visual rebuild waits until combat and aura protection allow it safely.",
             get = function() return api.IsAddonEnabled() end,
             set = function(value) api.SetAddonEnabled(value) end },
-        { type = "spacer" })
-
-    b:Section("Font")
-    b:Row({ type = "font", text = "Global font", key = "fontFace",
-            tooltip = "Used by all addon text. Each section with text can pick its own font instead; those default to this one." },
-        { type = "spacer" })
+        { type = "font", text = "Global font", key = "fontFace",
+            tooltip = "Used by all addon text. Each section with text can pick its own font instead; those default to this one." })
 
     b:Section("Display behavior", "Hidden rows still appear during combat and Edit Mode.")
     local rows = {
@@ -48,7 +44,7 @@ function WarlockHudOptionsGeneral.Build(context)
         local key, label, hiddenWhen = option[1], option[2], option[3]
         cfgs[#cfgs + 1] = { type = "toggle", text = label .. " out of combat",
             tooltip = "Show this HUD row outside combat. It remains visible in combat and Edit Mode."
-                .. (hiddenWhen and " Not used while it is part of another bar." or ""),
+                .. (hiddenWhen and " Not used while the shard orb stands in for it." or ""),
             disabled = hiddenWhen,
             get = function() return Profile().showOutOfCombat[key] ~= false end,
             set = function(value)
@@ -62,29 +58,10 @@ function WarlockHudOptionsGeneral.Build(context)
     end
     for index = 1, #cfgs, 2 do b:Row(cfgs[index], cfgs[index + 1]) end
 
-    b:Section("Spell feedback")
-    b:Row({ type = "toggle", text = "DoT refresh pulse",
-          tooltip = "A gold glow pulses on a Target DoT icon during its refresh window: at least 2.5 seconds before it ends, longer if your hasted cast needs it. The game drives it, so it works in combat.",
-          get = function() return Profile().expiryGlow ~= false end,
-          set = function(value)
-              if value then Profile().expiryGlow = nil else Profile().expiryGlow = false end
-          end,
-          onChange = function()
-              if WarlockHudExpiryGlow and WarlockHudExpiryGlow.Refresh then
-                  WarlockHudExpiryGlow.Refresh()
-              end
-              MarkChanged(false)
-          end })
-    b:Row(EnabledFlag("Warn about lower-rank spells", "downrankWarnings",
-            "Warns when an action-bar or pet-bar spell is below your highest known rank, and after you or your demon cast a lower rank.",
-            function()
-                if WarlockHudRefreshDownrankWarnings then WarlockHudRefreshDownrankWarnings() end
-            end),
-        { type = "spacer" })
-
-    b:Section("Health markers", "On attackable nameplates, the target health bar and Multi-Target rows.")
+    b:Section("Warnings")
     local function Marker(text, key)
         return { type = "toggle", text = text,
+            tooltip = "On attackable nameplates, the target health bar and Multi-Target rows.",
             get = function() return Profile().enabled[key] ~= false end,
             set = function(value)
                 if value then Profile().enabled[key] = nil else Profile().enabled[key] = false end
@@ -92,19 +69,21 @@ function WarlockHudOptionsGeneral.Build(context)
             onChange = function() MarkChanged() end }
     end
     b:Row(Marker("20% health marker", "executeMarker"), Marker("35% health marker", "executeMarker35"))
-
-    b:Section("Cooldown display")
-    b:Row({ type = "toggle", text = "Only show cooldowns in use",
-            tooltip = "Hides ready cooldown icons. Icons reappear while their cooldown is active.",
-            get = function() return Profile().onlyActiveCooldowns == true end,
-            set = function(value) Profile().onlyActiveCooldowns = value and true or nil end,
-            onChange = function()
-                if api.RefreshCooldownVisibility then api.RefreshCooldownVisibility() end
-                MarkChanged(false)
-            end },
+    b:Row(EnabledFlag("Warn about lower-rank spells", "downrankWarnings",
+            "Warns when an action-bar or pet-bar spell is below your highest known rank, and after you or your demon cast a lower rank.",
+            function()
+                if WarlockHudRefreshDownrankWarnings then WarlockHudRefreshDownrankWarnings() end
+            end),
         { type = "spacer" })
+end
 
-    b:Section("Shard orb", "A round Soul Shard button you can put anywhere. It shows your shard count (red when low, amber when too many) and a trim badge. The Utility Bar ring stays around it (Keep the ring open, on the Utility Bar page). With that off, left-click opens or closes the ring, and it stays open until you click again, press its key or press Esc. Right-click: windows and settings. Drag: move (out of combat).",
+-- The shard orb, its fix-it pop-outs and Expiring soon, built with the
+-- Shard Orb & Utility Bar page's builder b.
+function WarlockHudOptionsGeneral.BuildOrb(context, b)
+    local Profile, MarkChanged = context.Profile, context.MarkChanged
+    local refreshers = context.refreshers
+
+    b:Section("Shard orb", "A round Soul Shard button you can put anywhere. It shows your shard count (red when low, amber when too many) and a trim badge. Left-click: open or close the ring (when Keep the ring open is off). Right-click: windows and settings. Drag: move (out of combat).",
         { { text = "Reset position", width = 120, onClick = function()
             if WarlockHudLauncher then WarlockHudLauncher.ResetPosition() end
         end } })
@@ -120,9 +99,10 @@ function WarlockHudOptionsGeneral.Build(context)
             rebuild = false, onChange = function() Launcher() end })
     b:Row({ type = "toggle", text = "Fix-it pop-outs", key = "orbFixits", default = true, rebuild = false,
             onChange = function() Launcher() end,
-            tooltip = "A row of buttons under the orb and its ring, below a thin divider; one click fixes each: missing armor, demon, Healthstone, Soulstone or Soul Link, Ritual of Summoning while someone waits, and missing consumes you carry (food, flask, elixirs, oils; pick them with the icon checks on Buffs & Consumes). Missing ones have a red edge; buffs about to run out show in the same row with a gold ring that drains to show the time left (Expiring soon, below). Other players' buffs are left out. While this is on, the missing buffs bar stays empty. Pop-outs change out of combat only." },
+            tooltip = "A row of buttons under the orb and its ring; one click fixes each: missing armor, demon, Healthstone, Soulstone or Soul Link, Ritual of Summoning while someone waits, and missing consumes you carry (pick them on Buffs & Consumes). Buffs about to run out show in the same row with a gold ring that drains (Expiring soon, below). Other players' buffs are left out. Pop-outs change out of combat only." },
         { type = "spacer" })
-    b:Section("Expiring soon", "A few minutes before your own buffs and consumes run out, they pop out in the row under the orb with the missing items, with a gold ring that drains as the time runs out. One click renews it. Pop-outs can't appear or go away in combat; rings already out keep draining.")
+
+    b:Section("Expiring soon", "A few minutes before your own buffs and consumes run out, they pop out under the orb with a gold ring that drains as the time runs out. One click renews it.")
     local function Expiry() if WarlockHudExpiring then WarlockHudExpiring.Check() end end
     b:Row({ type = "toggle", text = "Warn before buffs run out", key = "expiryEnabled", default = true,
             rebuild = false, onChange = function() Expiry(); Launcher() end,
@@ -153,7 +133,4 @@ function WarlockHudOptionsGeneral.Build(context)
             tooltip = "A short alert when something enters the warning window." },
         { type = "spacer" })
     refreshers[#refreshers + 1] = function() pcall(Launcher) end
-
-    b:Section("HUD recovery")
-    b:Note("If you reload during combat, protected HUD elements may appear after combat ends.")
 end

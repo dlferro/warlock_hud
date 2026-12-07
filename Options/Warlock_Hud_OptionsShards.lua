@@ -22,7 +22,7 @@ function WarlockHudOptionsShards.Build(context)
     b:Section("Shard icon", "Hidden until Drain Soul is learned by default. Enable it early to arrange it in Edit Mode.")
     local onUtilityBar = function() return WarlockHudOptionsModes.UtilityShards() end
     b:Row({ type = "toggle", text = "Standalone Soul Shards icon",
-            tooltip = "Appears automatically after Drain Soul is learned unless disabled. Off while the shard orb (General) or the Utility Bar's Shards button stands in for it.",
+            tooltip = "Appears automatically after Drain Soul is learned unless disabled. Off while the shard orb or the Utility Bar's Shards button stands in for it.",
             disabled = onUtilityBar,
             get = function()
                 local enabled = Profile().enabled.soulshards

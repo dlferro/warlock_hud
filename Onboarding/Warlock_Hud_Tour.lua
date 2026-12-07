@@ -102,7 +102,7 @@ local STEPS = {
           .. "the minimap button. Each page shows a live preview, and changes are saved straight away." },
     { title = "Moving things",
       text = "Move the HUD rows in Edit Mode (Esc > Edit Mode): each row shows a handle you can drag. Drag the "
-          .. "shard orb any time out of combat; you can lock it in Settings > General. Nothing can be moved "
+          .. "shard orb any time out of combat; you can lock it in Settings > Shard Orb & Utility Bar. Nothing can be moved "
           .. "during combat." },
     { title = "You're all set",
       text = "That's the tour. Take it again any time with /whud tour. Good luck out there." },

@@ -310,11 +310,21 @@ local function ShowTooltip(button, title, besideFrame)
         GameTooltip:AddDoubleLine("Click", action and action.label or "Nothing",
             0.4, 1, 0.4, 1, 1, 1)
         GameTooltip:AddDoubleLine("Right-click", "Open the list", 0.4, 1, 0.4, 1, 1, 1)
-        GameTooltip:AddLine("Shift+click a name in the list to make it your click (a star marks it).",
+        GameTooltip:AddLine("Favorite: right-click to open the list, then Shift+click a name. It gets a gold star, and this button's click casts it from then on.",
             0.7, 0.7, 0.7, true)
     else
         GameTooltip:AddLine(action and ("Click: " .. action.label)
             or "Nothing to click: not learned or none in your bags.", 0.4, 1, 0.4, true)
+        -- A name in a list that can be the button's favorite.
+        if button.pick ~= nil then
+            if button.star and button.star:IsShown() then
+                GameTooltip:AddLine("Your favorite (gold star): the button's click casts this.", 1, 0.82, 0, true)
+            else
+                GameTooltip:AddDoubleLine("Shift+click", "Make this your favorite", 0.4, 1, 0.4, 1, 1, 1)
+                GameTooltip:AddLine("It gets a gold star, and the button's click casts it from then on. Nothing is cast.",
+                    0.7, 0.7, 0.7, true)
+            end
+        end
     end
     GameTooltip:Show()
 end

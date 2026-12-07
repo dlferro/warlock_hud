@@ -105,6 +105,9 @@ local ITEMS = {
     { text = "Settings", run = function()
         if WarlockHudSettingsWindow then WarlockHudSettingsWindow.Open() end
     end },
+    { text = "Take the tour", run = function()
+        if WarlockHudTour then WarlockHudTour.Start() end
+    end },
 }
 
 local function HideMenu()
@@ -880,6 +883,7 @@ function launcher.RingChanged()
 end
 
 function launcher.Orb() return orb end
+function launcher.Fixits() return fixits end
 
 function launcher.Refresh()
     if InCombatLockdown() then

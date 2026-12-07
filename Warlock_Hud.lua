@@ -4020,6 +4020,10 @@ SlashCmdList.WARLOCKHUD = function(message)
         WarlockHudAnnounceAssignments()
         return
     end
+    if message == "tour" and WarlockHudTour then
+        WarlockHudTour.Start()
+        return
+    end
     if (message == "review" or message == "fightreview") and WarlockHudFightReview
         and WarlockHudFightReview.Toggle then
         WarlockHudFightReview.Toggle()

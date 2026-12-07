@@ -122,20 +122,21 @@ local function Halo(index)
     return halo
 end
 
--- Each ring button wears a purple glow around its rim that flares as the
--- sweep passes it.
+-- In the ring each button's rim is a purple glow (additive) that flares as
+-- the sweep passes it; in a row it is the plain dark rim again.
 local glowButtons = {}
 local function RimGlow(button)
-    if not button.ringGlow then
-        local glow = button:CreateTexture(nil, "BACKGROUND", nil, -1)
-        glow:SetPoint("TOPLEFT", button, "TOPLEFT", -7, 7)
-        glow:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 7, -7)
-        glow:SetTexture("Interface\CharacterFrame\TempPortraitAlphaMask")
-        glow:SetVertexColor(0.7, 0.45, 1, 1)
-        glow:SetBlendMode("ADD")
-        button.ringGlow = glow
+    button.rim:SetVertexColor(0.7, 0.45, 1, 1)
+    button.rim:SetBlendMode("ADD")
+    return button.rim
+end
+local function PlainRims()
+    for _, button in ipairs(glowButtons) do
+        button.rim:SetBlendMode("BLEND")
+        button.rim:SetVertexColor(RIM[1], RIM[2], RIM[3], 1)
+        button.rim:SetAlpha(1)
     end
-    return button.ringGlow
+    glowButtons = {}
 end
 
 local function Flare(s, phase, width)
@@ -151,7 +152,7 @@ local function ShimmerRunes()
         halo.line:SetAlpha(0.12 + 0.33 * Flare(halo.s, phase, 0.12))
     end
     for _, button in ipairs(glowButtons) do
-        button.ringGlow:SetAlpha(0.18 + 0.42 * Flare(button.ringS, phase, 0.1))
+        button.rim:SetAlpha(0.5 + 0.5 * Flare(button.ringS, phase, 0.1))
     end
     for index = 1, runeCount do
         local rune = runes[index]
@@ -164,13 +165,11 @@ end
 
 local function DrawArt(orb, positions, buttons)
     if not art then return end
-    for _, button in ipairs(glowButtons) do button.ringGlow:Hide() end
-    glowButtons = {}
+    PlainRims()
     for index, button in ipairs(buttons or {}) do
         local glow = RimGlow(button)
         button.ringS = (index - 1) / math.max(1, #buttons)
-        glow:SetAlpha(0.18)
-        glow:Show()
+        glow:SetAlpha(0.5)
         glowButtons[#glowButtons + 1] = button
     end
     for _, line in ipairs(artLines) do line:Hide() end
@@ -837,8 +836,7 @@ function bar.Refresh()
         pinned.count = 0
         if art then art:Hide() end
         -- A row has no ring, so no rim glows.
-        for _, button in ipairs(glowButtons) do button.ringGlow:Hide() end
-        glowButtons = {}
+        PlainRims()
         PlaceAnchor()
         for index, button in ipairs(list) do
             button.outward = nil

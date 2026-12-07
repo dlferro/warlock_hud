@@ -56,7 +56,7 @@ local function CreateButton()
         icon:SetSize(17, 17)
         icon:SetPoint("TOPLEFT", 7, -6)
     end
-    icon:SetTexture(626007)
+    icon:SetTexture("Interface\\Icons\\INV_Misc_Book_06") -- a grimoire
     icon:SetTexCoord(0.05, 0.95, 0.05, 0.95)
     local background = button:CreateTexture(nil, "BACKGROUND")
     background:SetTexture("Interface\\Minimap\\UI-Minimap-Background")

@@ -122,6 +122,9 @@ function WarlockHudOptionsTrackedAuras.Build(context)
                 end
                 return list
             end,
+            -- Moot while none of the slot's effects is tracked (Drains under
+            -- every spec's defaults, for example).
+            hidden = function() return not specAuras.SlotTracked(Profile(), key) end,
             get = function() return Profile().defaultDotIcons and Profile().defaultDotIcons[key] end,
             set = function(value) Profile().defaultDotIcons[key] = value end }
     end

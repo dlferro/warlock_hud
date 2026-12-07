@@ -837,6 +837,7 @@ local function LinkedTargetUtilityRows(parent, startY)
     local keys = { "mainOrder", "cooldownOrder" }
     local titles = { "Target DoTs", "Cooldowns" }
     local strips = {}
+    local visibleOrders = {}
     local allKeys = #api.MainKeys + #api.CooldownKeys
     local columns, boxColumns, cellWidth, cellHeight = 11, 12, 50, 38
     local gridRows = math.max(1, math.ceil(allKeys / columns))
@@ -962,7 +963,10 @@ local function LinkedTargetUtilityRows(parent, startY)
                             end
                             if sourceIndex then
                                 local destination = Profile()[keys[destinationRow]]
-                                local destinationCount = #destination
+                                -- The grid shows only some keys; drop before the tile
+                                -- under the cursor, wherever it sits in the full order.
+                                local visible = visibleOrders[keys[destinationRow]] or destination
+                                local destinationCount = #visible
                                 local row = math.max(1, math.min(visibleRows,
                                     math.floor((top - cursorY) / cellHeight) + 1))
                                 local rowCount = math.max(0, math.min(columns,
@@ -971,11 +975,17 @@ local function LinkedTargetUtilityRows(parent, startY)
                                 local column = math.max(1, math.min(columns,
                                     math.floor((cursorX - stripLeft - rowOffset) / cellWidth) + 1))
                                 local slot = (row - 1) * columns + column
+                                local anchorKey = visible[slot]
                                 table.remove(source, sourceIndex)
-                                if source == destination and slot > sourceIndex then
-                                    slot = slot - 1
+                                local at = #destination + 1
+                                if anchorKey and anchorKey ~= self.key then
+                                    for i, key in ipairs(destination) do
+                                        if key == anchorKey then at = i; break end
+                                    end
+                                elseif anchorKey == self.key then
+                                    at = math.min(sourceIndex, #destination + 1)
                                 end
-                                table.insert(destination, math.min(slot, #destination + 1), self.key)
+                                table.insert(destination, at, self.key)
                                 WarlockHudSpecAuras.SaveOrder(Profile())
                                 MarkChanged()
                                 return
@@ -1003,6 +1013,18 @@ local function LinkedTargetUtilityRows(parent, startY)
                 end
                 order = shown
             end
+            -- A Target DoTs slot none of whose effects is tracked (your spec
+            -- leaves it out, or Manual has it off) does nothing, so its tile
+            -- is left out.
+            local specAuras = WarlockHudSpecAuras
+            local tracked = {}
+            for _, key in ipairs(order) do
+                if not (specAuras.IsTargetSlot(key) and not specAuras.SlotTracked(Profile(), key)) then
+                    tracked[#tracked + 1] = key
+                end
+            end
+            order = tracked
+            visibleOrders[orderKey] = order
             for index, entry in ipairs(tiles) do
                 local key = order[index]
                 local tile = entry.frame

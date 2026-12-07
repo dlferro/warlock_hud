@@ -115,19 +115,43 @@ local function Halo(index)
     if not halo then
         halo = { line = art:CreateLine(nil, "BACKGROUND", nil, -2) }
         halo.line:SetColorTexture(0.66, 0.46, 1, 1)
-        halo.line:SetThickness(7)
+        halo.line:SetBlendMode("ADD")
+        halo.line:SetThickness(8)
         halos[index] = halo
     end
     return halo
+end
+
+-- Each ring button wears a purple glow around its rim that flares as the
+-- sweep passes it.
+local glowButtons = {}
+local function RimGlow(button)
+    if not button.ringGlow then
+        local glow = button:CreateTexture(nil, "BACKGROUND", nil, -1)
+        glow:SetPoint("TOPLEFT", button, "TOPLEFT", -5, 5)
+        glow:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 5, -5)
+        glow:SetTexture("Interface\CharacterFrame\TempPortraitAlphaMask")
+        glow:SetVertexColor(0.7, 0.45, 1, 1)
+        glow:SetBlendMode("ADD")
+        button.ringGlow = glow
+    end
+    return button.ringGlow
+end
+
+local function Flare(s, phase, width)
+    local distance = math.abs(s - phase)
+    distance = math.min(distance, 1 - distance)
+    return math.max(0, 1 - distance / width)
 end
 
 local function ShimmerRunes()
     local phase = (GetTime() / 6) % 1
     for index = 1, haloCount do
         local halo = halos[index]
-        local distance = math.abs(halo.s - phase)
-        distance = math.min(distance, 1 - distance)
-        halo.line:SetAlpha(0.07 + 0.28 * math.max(0, 1 - distance / 0.12))
+        halo.line:SetAlpha(0.12 + 0.33 * Flare(halo.s, phase, 0.12))
+    end
+    for _, button in ipairs(glowButtons) do
+        button.ringGlow:SetAlpha(0.18 + 0.42 * Flare(button.ringS, phase, 0.1))
     end
     for index = 1, runeCount do
         local rune = runes[index]
@@ -138,8 +162,17 @@ local function ShimmerRunes()
     end
 end
 
-local function DrawArt(orb, positions)
+local function DrawArt(orb, positions, buttons)
     if not art then return end
+    for _, button in ipairs(glowButtons) do button.ringGlow:Hide() end
+    glowButtons = {}
+    for index, button in ipairs(buttons or {}) do
+        local glow = RimGlow(button)
+        button.ringS = (index - 1) / math.max(1, #buttons)
+        glow:SetAlpha(0.18)
+        glow:Show()
+        glowButtons[#glowButtons + 1] = button
+    end
     for _, line in ipairs(artLines) do line:Hide() end
     for _, rune in ipairs(runes) do
         for _, stroke in ipairs(rune.strokes) do stroke.texture:Hide() end
@@ -775,7 +808,7 @@ function bar.Refresh()
             button:SetPoint("CENTER", anchor, "CENTER", dx, dy)
             button.outward = dx >= -0.5 and "RIGHT" or "LEFT"
         end
-        DrawArt(orb, positions)
+        DrawArt(orb, positions, list)
         -- Pinned row: under the orb (above it near the screen bottom), with
         -- a thin divider line.
         local _, orbY = orb:GetCenter()
@@ -803,6 +836,9 @@ function bar.Refresh()
         pinned:Hide()
         pinned.count = 0
         if art then art:Hide() end
+        -- A row has no ring, so no rim glows.
+        for _, button in ipairs(glowButtons) do button.ringGlow:Hide() end
+        glowButtons = {}
         PlaceAnchor()
         for index, button in ipairs(list) do
             button.outward = nil

@@ -443,7 +443,12 @@ local function ShowIconDemo()
         print("|cffff7a7aGrimoire:|r Enable Grimoire to preview its bars on screen.")
         return
     end
-    if iconDemo and iconDemo:GetParent() ~= anchors.root then iconDemo = nil end
+    -- Built fresh each time, so it follows the current setup.
+    if iconDemo then
+        iconDemo:Hide()
+        iconDemo:SetParent(nil)
+        iconDemo = nil
+    end
     if not iconDemo then
         local demo = CreateFrame("Frame", nil, anchors.root)
         demo:SetAllPoints(UIParent)
@@ -534,9 +539,20 @@ local function ShowIconDemo()
             end
         end
 
-        DemoRow("Target DoTs", api.MainKeys, "mainOrder", "mainSize", anchors.main)
-        DemoRow("Cooldowns", api.CooldownKeys, "cooldownOrder", "cooldownSize", anchors.utility)
-        if Profile().combinedMissingBar ~= false then
+        -- Only what the HUD shows with the current setup: known, enabled
+        -- icons, and no bar or icon that the shard orb stands in for.
+        local function Shown(orderKey)
+            return api.GetShownOrder and api.GetShownOrder(orderKey) or Profile()[orderKey] or {}
+        end
+        local function ShownRow(title, orderKey, sizeKey, anchor)
+            local order = Shown(orderKey)
+            if #order > 0 then DemoRow(title, nil, orderKey, sizeKey, anchor, order) end
+        end
+        ShownRow("Target DoTs", "mainOrder", "mainSize", anchors.main)
+        ShownRow("Cooldowns", "cooldownOrder", "cooldownSize", anchors.utility)
+        if WarlockHudOptionsModes.OrbFixits() then
+            -- Missing buffs pop out under the shard orb, not in a bar.
+        elseif Profile().combinedMissingBar ~= false then
             -- The combined bar shows buffs, then consumes, packed from the left.
             local combined = {}
             for _, key in ipairs(Profile().missingBarOrder or {}) do
@@ -544,11 +560,11 @@ local function ShowIconDemo()
             end
             DemoRow("Missing buffs", nil, "buffOrder", "buffSize", anchors.buffs, combined)
         else
-            DemoRow("Consumes", api.ConsumeKeys, "consumeOrder", "consumeSize", anchors.consumes)
-            DemoRow("Buffs", api.BuffKeys, "buffOrder", "buffSize", anchors.buffs)
+            ShownRow("Consumes", "consumeOrder", "consumeSize", anchors.consumes)
+            ShownRow("Buffs", "buffOrder", "buffSize", anchors.buffs)
         end
         if Profile().procStyle == "icons" then
-            DemoRow("Procs", api.ProcKeys, "procOrder", "procSize", anchors.procs)
+            ShownRow("Procs", "procOrder", "procSize", anchors.procs)
         end
         local shardAnchor = anchors.shards
         if not shardAnchor then
@@ -564,7 +580,9 @@ local function ShowIconDemo()
                 shardAnchor:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 100, 210)
             end
         end
-        DemoRow("Soul Shards", { "soulshards" }, nil, "shardSize", shardAnchor)
+        if not WarlockHudOptionsModes.UtilityShards() and IsFeatureEnabled("soulshards") then
+            DemoRow("Soul Shards", { "soulshards" }, nil, "shardSize", shardAnchor)
+        end
         local textureRefresh = 0
         demo:SetScript("OnUpdate", function(self, elapsed)
             textureRefresh = textureRefresh + elapsed

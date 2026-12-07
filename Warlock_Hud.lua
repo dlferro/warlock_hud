@@ -4239,6 +4239,16 @@ WarlockHudAPI = {
         end
         return order
     end,
+    -- The keys a HUD row shows right now (known, enabled; stones and the
+    -- missing demon leave Target DoTs and Cooldowns for the buff pop-outs).
+    GetShownOrder = function(orderKey)
+        if not profile or type(profile[orderKey]) ~= "table" then return {} end
+        local order = VisibleOrder(profile[orderKey])
+        if (orderKey == "mainOrder" or orderKey == "cooldownOrder") and missingBar.WithoutDemon then
+            order = missingBar.WithoutDemon(order)
+        end
+        return order
+    end,
     CooldownKeys = COOLDOWN_KEYS,
     WarlockCooldowns = WarlockHudPlayerEffects.WarlockCooldowns,
     PetCooldowns = WarlockHudPlayerEffects.PetCooldowns,

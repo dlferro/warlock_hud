@@ -128,8 +128,8 @@ local glowButtons = {}
 local function RimGlow(button)
     if not button.ringGlow then
         local glow = button:CreateTexture(nil, "BACKGROUND", nil, -1)
-        glow:SetPoint("TOPLEFT", button, "TOPLEFT", -5, 5)
-        glow:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 5, -5)
+        glow:SetPoint("TOPLEFT", button, "TOPLEFT", -7, 7)
+        glow:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 7, -7)
         glow:SetTexture("Interface\CharacterFrame\TempPortraitAlphaMask")
         glow:SetVertexColor(0.7, 0.45, 1, 1)
         glow:SetBlendMode("ADD")

@@ -250,6 +250,15 @@ local function MakeFixit(key)
     back:SetVertexColor(key == "summon" and 0.3 or 1, key == "summon" and 1 or 0.3,
         key == "summon" and 0.4 or 0.25, 1)
     button.back = back
+    -- A soft purple glow outside the ring, lit by the rune band's sweep
+    -- (ShimmerRunes). Wider than the gold ring so the ring never hides it.
+    button.glow = button:CreateTexture(nil, "BACKGROUND", nil, -2)
+    button.glow:SetPoint("TOPLEFT", button, "TOPLEFT", -8, 8)
+    button.glow:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 8, -8)
+    button.glow:SetTexture(MASK)
+    button.glow:SetVertexColor(0.7, 0.45, 1, 1)
+    button.glow:SetBlendMode("ADD")
+    button.glow:SetAlpha(0.18)
     -- For a buff about to run out: a gold ring around the icon that drains
     -- over the warning window (a native cooldown swipe, so it keeps running
     -- in combat).
@@ -397,6 +406,16 @@ local function ShimmerRunes(now)
             local near = math.max(0, 1 - math.abs(rune.x - sweep) / 0.18)
             local alpha = 0.35 + 0.65 * near
             for _, stroke in ipairs(rune.strokes) do stroke.texture:SetAlpha(alpha) end
+        end
+    end
+    -- The pop-outs' glows brighten as the sweep passes under them.
+    local left, width = fixits:GetLeft(), fixits:GetWidth()
+    if not left or not width or width <= 0 then return end
+    for _, button in pairs(fixitButtons) do
+        if button:IsShown() and button.glow then
+            local x = button:GetCenter()
+            local near = x and math.max(0, 1 - math.abs((x - left) / width - sweep) / 0.18) or 0
+            button.glow:SetAlpha(0.18 + 0.42 * near)
         end
     end
 end
@@ -577,6 +596,21 @@ local function Create()
     orb.icon:SetTexCoord(0.06, 0.94, 0.06, 0.94)
     Round(orb.icon, orb)
     -- Warning halo: pulses red (low) or amber (too many).
+    -- A soft purple glow outside the orb's border that slowly breathes.
+    orb.glow = orb:CreateTexture(nil, "BACKGROUND", nil, -2)
+    orb.glow:SetPoint("TOPLEFT", orb, "TOPLEFT", -10, 10)
+    orb.glow:SetPoint("BOTTOMRIGHT", orb, "BOTTOMRIGHT", 10, -10)
+    orb.glow:SetTexture(MASK)
+    orb.glow:SetVertexColor(0.7, 0.45, 1, 1)
+    orb.glow:SetBlendMode("ADD")
+    local breathe = orb.glow:CreateAnimationGroup()
+    breathe:SetLooping("BOUNCE")
+    local glowFade = breathe:CreateAnimation("Alpha")
+    glowFade:SetFromAlpha(0.15)
+    glowFade:SetToAlpha(0.5)
+    glowFade:SetDuration(3)
+    glowFade:SetSmoothing("IN_OUT")
+    breathe:Play()
     orb.warn = orb:CreateTexture(nil, "BACKGROUND", nil, -1)
     orb.warn:SetPoint("TOPLEFT", orb, "TOPLEFT", -9, 9)
     orb.warn:SetPoint("BOTTOMRIGHT", orb, "BOTTOMRIGHT", 9, -9)

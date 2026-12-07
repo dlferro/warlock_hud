@@ -267,6 +267,8 @@ local function MakeFixit(key)
     if button.ring.SetHideCountdownNumbers then button.ring:SetHideCountdownNumbers(true) end
     button.icon = button:CreateTexture(nil, "ARTWORK")
     button.icon:SetAllPoints(button)
+    -- Crop the icon's own bevelled edge so no light rim shows inside the circle.
+    button.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     Round(button.icon, button)
     local highlight = button:CreateTexture(nil, "HIGHLIGHT")
     highlight:SetAllPoints(button)

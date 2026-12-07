@@ -802,17 +802,7 @@ local function LinkedTargetUtilityRows(parent, startY)
     local gridHeight = gridRows * cellHeight + 18
     local secondTitleY = firstTitleY - 20 - gridHeight - 15
     local nameplatesY = secondTitleY - 20 - gridHeight - 10
-    local resetY = nameplatesY - 48
 
-    local function ResetBoth()
-        local defaults = DefaultProfile()
-        ResetRowValues("mainSize", "mainOrder", api.MainKeys, defaults)
-        Profile().mainHeight = math.floor(Profile().mainSize * 0.75 + 0.5)
-        Profile().cooldownHeight = Profile().cooldownSize
-        ResetRowValues("cooldownSize", "cooldownOrder", api.CooldownKeys, defaults)
-        WarlockHudSpecAuras.ResetOrder(Profile())
-        MarkChanged()
-    end
 
     for rowIndex, orderKey in ipairs(keys) do
         local y = rowIndex == 1 and firstTitleY or secondTitleY
@@ -998,16 +988,6 @@ local function LinkedTargetUtilityRows(parent, startY)
             end
         end
     end
-    local reset = Button(parent, "Reset both to default", 300, resetY, 170, ResetBoth)
-    reset:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText("Reset Target DoTs and Cooldowns to default")
-        GameTooltip:AddLine(
-            "Restores both rows' icon sizes, order, and visibility. Edit Mode positions stay.",
-            1, 1, 1, true)
-        GameTooltip:Show()
-    end)
-    reset:SetScript("OnLeave", function() GameTooltip:Hide() end)
     return nameplatesY
 end
 
@@ -1231,9 +1211,6 @@ SettingsWindow.AddPage("overview", "Overview", nil, about)
 SettingsWindow.AddPage("general", "General", "HUD", general)
 SettingsWindow.AddPage("auras", "Target DoTs", "HUD", spells)
 SettingsWindow.AddPage("multitarget", "Multi-Target DoTs", "HUD", multiDotPanel)
--- With the combined bar on, buffs and consumes are one bar, so they share
--- the Buffs page and the Consumes page leaves the sidebar.
-local function CombinedBar() return Profile().combinedMissingBar ~= false end
 SettingsWindow.AddPage("buffs", "Buffs & Consumes", "HUD", buffLayout)
 refreshers[#refreshers + 1] = function() SettingsWindow.Refresh() end
 SettingsWindow.AddPage("procs", "Procs", "HUD", procLayout)

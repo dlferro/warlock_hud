@@ -145,6 +145,16 @@ function WarlockHudOptionsTrackedAuras.Build(context)
             Profile().defaultDotIcons = {}
             Profile().colorActiveDoTs = nil
             Profile().dotTimerMilliseconds = true
+            Profile().expiryGlow, Profile().onlyActiveCooldowns = nil, nil
+            -- Icon order and Cooldowns visibility too; sizes stay (HUD Block).
+            local defaults = api.NormalizeProfile({})
+            for _, orderKey in ipairs({ "mainOrder", "cooldownOrder" }) do
+                Profile()[orderKey] = {}
+                for index, key in ipairs(defaults[orderKey]) do Profile()[orderKey][index] = key end
+            end
+            for _, key in ipairs(api.MainKeys) do Profile().enabled[key] = nil end
+            for _, key in ipairs(api.CooldownKeys) do Profile().enabled[key] = nil end
+            specAuras.ResetOrder(Profile())
             MarkChanged()
         end),
     })

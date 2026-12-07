@@ -50,10 +50,7 @@ function WarlockHudOptionsTapWise.Build(context)
             "Out of combat, the signal shows when your mana is under this."),
         { type = "spacer" })
 
-    b:Section("Extras")
-    b:Row(Toggle("Fight summary in chat", "tapwiseFightSummary",
-            "Prints DoTs cast, cut short, clipped and mana wasted to chat when combat ends."),
-        { type = "spacer" })
+    b:Section("Lifetime stats", "The chat summary after each fight is on the Fight Review page.")
     local statsText = b:Note(" ")
     b:Buttons({ { text = "Reset stats", width = 120, onClick = function()
         if WarlockHudTapWise then WarlockHudTapWise.ResetStats() end

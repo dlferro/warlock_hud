@@ -85,12 +85,6 @@ function WarlockHudOptionsShards.Build(context)
 
     b:Space(6)
     b:Buttons({
-        { text = "Reset warnings to default", width = 200, tooltip = "Puts the low and high shard warning counts back to their defaults.", onClick = function()
-            local defaults = DefaultProfile()
-            Profile().shardLowThreshold = defaults.shardLowThreshold
-            Profile().shardHighThreshold = defaults.shardHighThreshold
-            RefreshShardWarning()
-        end },
         UI.ResetButton("Soul Shards", function()
             local defaults = DefaultProfile()
             Profile().enabled.soulshards = nil

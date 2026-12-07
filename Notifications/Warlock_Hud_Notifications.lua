@@ -722,9 +722,12 @@ local function Notify(key, message, groupMessage, kind, whisperName)
     local profile = api.GetProfile()
     if not profile or profile.enabled[key] == false then return end
     -- A chosen channel (Notifications page) replaces the automatic one.
-    local choice = kind and profile[kind == "summon" and "announceSummonChannel" or "announceSoulstoneChannel"]
+    local choice = kind and profile[({ summon = "announceSummonChannel",
+        soulstone = "announceSoulstoneChannel", healthstone = "announceHealthstoneChannel" })[kind]]
     if choice and choice ~= "AUTO" then
         local channel = choice
+        -- Group chat: party, raid or instance chat, whichever you are in.
+        if channel == "GROUP" then channel = GroupChannel() end
         if channel == "PARTY" or channel == "RAID" or channel == "RAID_WARNING" then
             local group = GroupChannel()
             if not group then channel = nil
@@ -1173,7 +1176,7 @@ events:SetScript("OnEvent", function(_, event, ...)
                 and (not tradeClosedAt or GetTime() - tradeClosedAt < 2)
                 and (not tradeStoneClearedAt or GetTime() - tradeStoneClearedAt < 2) then
                 Notify("notifyHealthstone", "Healthstone trade completed with "
-                    .. acceptedTrade.name .. ".")
+                    .. acceptedTrade.name .. ".", nil, "healthstone", acceptedTrade.name)
                 local state = SuppliedPlayers()
                 if state and StoneOptions().distributionTracker ~= false then
                     state.players[acceptedTrade.guid] = {

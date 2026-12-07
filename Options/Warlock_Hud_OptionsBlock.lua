@@ -107,9 +107,8 @@ function WarlockHudOptionsBlock.Build(context)
                end,
                cog = TextCog("Mana text", "manaBarFontSize", "manaBarTextX", "manaBarTextY", 12) }))
     b:Row(Mana({ type = "font", text = "Font", key = "manaBarFontFace", global = true,
-                 tooltip = "Font for the mana value. Global follows the font on the General page." }),
-          Mana(SizeSlider("Font size", "manaBarFontSize", AutoManaSize,
-              "Size of the mana value. Until you change it, it follows the bar height.")))
+                 tooltip = "Font for the mana value. Global follows the font on the General page. Its size and position are in the Mana text cog." }),
+          { type = "spacer" })
 
     b:Buttons({
         UI.ResetButton("HUD Block", function()

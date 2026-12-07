@@ -82,5 +82,5 @@ function WarlockHudOptionsMultiTarget.Build(context)
     b:Note("Move or resize outside combat. In combat, target through the world or standard controls.")
     b:Note("Available DoT timers are native. Last-seen rows may remain briefly; aura data can be protected.")
     b:Note("Brand follows Target DoTs. Rows show health and a 20% marker. Damage colors: Corruption amber, Bane violet, Siphon teal, Immolate red.")
-    b:Note("Timer decimals follow Tracked Auras.")
+    b:Note("Timer decimals follow Target DoTs (Timer milliseconds).")
 end

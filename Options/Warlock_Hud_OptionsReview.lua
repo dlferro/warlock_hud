@@ -33,9 +33,14 @@ function WarlockHudOptionsReview.Build(context)
             tooltip = "Shorter fights are not saved. The last 10 fights are kept for each character." },
         { type = "toggle", text = "Show a grade", key = "reviewShowGrade", default = true, rebuild = false,
             tooltip = "A letter grade (A+ to F) with a score and a trend for fights with the same name. Off: only the tips and numbers." })
-    b:Row({ type = "toggle", text = "Chat line after each fight", key = "reviewChatLine", default = false,
-            rebuild = false,
-            tooltip = "Prints a one-line summary in your chat window (only you see it) after each saved fight." },
+    b:Row({ type = "toggle", text = "Chat summary after each fight", rebuild = false,
+            tooltip = "Prints the review's one-line summary and the DoT and mana summary (DoTs cast, cut short, clipped, mana wasted) in your chat window after each fight. Only you see it.",
+            get = function() return Profile().reviewChatLine == true end,
+            set = function(value)
+                local p = Profile()
+                p.reviewChatLine = value and true or false
+                p.tapwiseFightSummary = value and true or false
+            end },
         { type = "button", text = "Saved fights", button = "Clear", width = 90,
             tooltip = "Deletes this character's saved reviews.",
             onClick = function()
@@ -51,7 +56,7 @@ function WarlockHudOptionsReview.Build(context)
     b:Buttons({ UI.ResetButton("Fight Review", function()
         local p = Profile()
         p.reviewEnabled, p.reviewOpen, p.reviewMinSeconds = true, "MANUAL", 20
-        p.reviewShowGrade, p.reviewChatLine = true, false
+        p.reviewShowGrade, p.reviewChatLine, p.tapwiseFightSummary = true, false, false
         MarkChanged(false)
     end) })
     return panel

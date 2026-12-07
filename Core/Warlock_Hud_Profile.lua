@@ -561,6 +561,18 @@ function WarlockHudProfile.CreateNormalizer(keys)
             if not valid then p.defaultDotIcons[key] = nil end
         end
         if p.notificationChannel ~= "GROUP" then p.notificationChannel = "SELF" end
+        -- Each announcement has its own channel. Automatic (or unset) becomes
+        -- the channel it used to resolve to: Soulstone to group chat, the
+        -- others to the old Send to group chat choice.
+        if p.announceSummonChannel == nil or p.announceSummonChannel == "AUTO" then
+            p.announceSummonChannel = p.notificationChannel
+        end
+        if p.announceHealthstoneChannel == nil or p.announceHealthstoneChannel == "AUTO" then
+            p.announceHealthstoneChannel = p.notificationChannel
+        end
+        if p.announceSoulstoneChannel == nil or p.announceSoulstoneChannel == "AUTO" then
+            p.announceSoulstoneChannel = "GROUP"
+        end
         if p.summonKeywords == nil then
             local legacy = normalizeKeywords(p.summonKeyword)
             p.summonKeywords = legacy and legacy ~= "123"
@@ -589,6 +601,8 @@ function WarlockHudProfile.CreateNormalizer(keys)
         p.reviewMinSeconds = math.max(10, math.min(120, math.floor(tonumber(p.reviewMinSeconds) or 20)))
         p.reviewShowGrade = p.reviewShowGrade ~= false
         p.reviewChatLine = p.reviewChatLine == true
+        -- One chat-summary switch (Fight Review page) drives both summaries.
+        p.tapwiseFightSummary = p.reviewChatLine
         -- Custom announcement text ("" or nil = built-in sentence) and channel.
         local channels = { AUTO = true, PARTY = true, RAID = true, RAID_WARNING = true,
             WHISPER = true, SELF = true }

@@ -1,11 +1,11 @@
--- Raid Tools settings page: curse assignment warnings and Banish/Fear timers.
+-- Raid & Assignments settings page: Group Assignments window, curse assignment warnings and Banish/Fear timers.
 WarlockHudOptionsRaidTools = {}
 
 function WarlockHudOptionsRaidTools.Build(context)
     local Panel, Profile, MarkChanged = context.Panel, context.Profile, context.MarkChanged
     local refreshers = context.refreshers
     local UI = WarlockHudUI
-    local panel = Panel("Grimoire - Raid Tools")
+    local panel = Panel("Grimoire - Raid & Assignments")
     local raid = WarlockHudRaidTools
     local b = UI.Builder(panel, -50)
 
@@ -22,6 +22,19 @@ function WarlockHudOptionsRaidTools.Build(context)
                 if raid and raid.Refresh then raid.Refresh() end
             end or Refresh }
     end
+
+    -- Group Assignments window ---------------------------------------------
+    b:Section("Group Assignments", "The group window where Warlocks share curse, banish and summon duties.")
+    b:Row({ type = "slider", text = "Window scale %", min = 50, max = 100, step = 5, rebuild = false,
+            get = function() return math.floor((Profile().assignmentWindowScale or 1) * 100 + 0.5) end,
+            set = function(value)
+                Profile().assignmentWindowScale = value / 100
+                if WarlockHudSetAssignmentWindowScale then
+                    WarlockHudSetAssignmentWindowScale(Profile().assignmentWindowScale)
+                end
+            end },
+        { type = "button", text = "Open the window", button = "Group Assignments", width = 160,
+            onClick = function() if WarlockHudOpenAssignments then WarlockHudOpenAssignments() end end })
 
     -- Curse assignment ------------------------------------------------------
     b:Section("Curse assignment", "The same choice as the Curse column in Group Assignments, so other Warlocks using Grimoire see it too.")

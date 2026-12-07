@@ -1038,7 +1038,6 @@ local function ResetPageButton(parent, pageName, reset, x, y)
 end
 
 local general = Panel("Grimoire - General", false)
-local assignmentsPanel = Panel("Grimoire - Assignments", false)
 local multiDotPanel = Panel("Grimoire - Multi-Target DoTs", false)
 WarlockHudOptionsMultiTarget.Build({
     multiDotPanel = multiDotPanel,
@@ -1128,22 +1127,6 @@ local spells = WarlockHudOptionsTrackedAuras.Build({
     refreshers = refreshers,
     LinkedTargetUtilityRows = LinkedTargetUtilityRows,
 })
-
-do
-    local b = WarlockHudUI.Builder(assignmentsPanel, -50)
-    b:Note("The group window where Warlocks share curse, banish and summon duties.")
-    b:Section("Assignments window")
-    b:Row({ type = "slider", text = "Window scale %", min = 50, max = 100, step = 5, rebuild = false,
-            get = function() return math.floor((Profile().assignmentWindowScale or 1) * 100 + 0.5) end,
-            set = function(value)
-                Profile().assignmentWindowScale = value / 100
-                if WarlockHudSetAssignmentWindowScale then
-                    WarlockHudSetAssignmentWindowScale(Profile().assignmentWindowScale)
-                end
-            end },
-        { type = "button", text = "Open the window", button = "Group Assignments", width = 160,
-            onClick = function() if WarlockHudOpenAssignments then WarlockHudOpenAssignments() end end })
-end
 
 local profiles = WarlockHudOptionsProfiles.Build({
     api = api,
@@ -1313,12 +1296,6 @@ do
         .. "Demon: click summons your favorite, right-click opens the list. Buffs: click casts your favorite (your armor at first).\n"
         .. "Stones: click uses or creates your favorite (a Healthstone at first).\n"
         .. "Windows (row only): click opens the summon queue; right-click shows or hides Multi-Target DoTs.")
-    b:Space(8)
-    b:Section("Demons")
-    b:Row({ type = "dropdown", text = "Sayaad", key = "sayaadPick", default = "Succubus",
-        tooltip = "Succubus and Incubus have separate summon spells and abilities. When you know both, every demon summon (Utility Bar, missing-demon icon, Demonic Sacrifice steps) uses this one.",
-        values = { { key = "Succubus", label = "Succubus" }, { key = "Incubus", label = "Incubus" } } },
-        { type = "spacer" })
 end
 refreshers[#refreshers + 1] = function()
     if WarlockHudUtilityBar and WarlockHudUtilityBar.Refresh then
@@ -1326,7 +1303,7 @@ refreshers[#refreshers + 1] = function()
     end
 end
 SettingsWindow.AddPage("utilitybar", "Shard Orb & Utility Bar", "HUD", utilityPanel)
-SettingsWindow.AddPage("pethealth", "Pet Health Alert", "Warlock", petHealthAlert)
+SettingsWindow.AddPage("pethealth", "Demon", "Warlock", petHealthAlert)
 SettingsWindow.AddPage("tapwise", "TapWise", "Warlock", WarlockHudOptionsTapWise.Build({
     Panel = Panel,
     Text = Text,
@@ -1337,23 +1314,21 @@ SettingsWindow.AddPage("tapwise", "TapWise", "Warlock", WarlockHudOptionsTapWise
     refreshers = refreshers,
 }))
 SettingsWindow.AddPage("shards", "Soul Shards", "Warlock", shards)
-SettingsWindow.AddPage("stones", "Stones", "Warlock", stones)
+SettingsWindow.AddPage("stones", "Stones & Reagents", "Warlock", stones)
 SettingsWindow.AddPage("review", "Fight Review", "Warlock", WarlockHudOptionsReview.Build({
     Panel = Panel, Profile = Profile, MarkChanged = MarkChanged,
 }))
 
--- Reagents page: auto-buy targets used when a vendor opens.
-local reagentsPanel = Panel("Grimoire - Reagents")
+-- Reagent restock, under the stones: auto-buy targets used when a vendor opens.
 do
-    local b = WarlockHudUI.Builder(reagentsPanel, -50)
-    b:Note("When you open a vendor that sells these, Grimoire buys up to your target count.")
-    b:Section("Restock")
+    local b = stones.whudBuilder
+    b:Space(6)
+    b:Section("Reagent restock", "When you open a vendor that sells these, Grimoire buys up to your target count.")
     b:Row({ type = "toggle", text = "Restock at vendors", key = "restockEnabled", default = false, rebuild = false,
             tooltip = "Buys only what is missing up to each target, never more than the gold cap per visit, and prints what it bought." },
         { type = "slider", text = "Gold cap per visit", min = 1, max = 100, rebuild = false,
             get = function() return Profile().restockGoldCap or 5 end,
             set = function(value) Profile().restockGoldCap = value end })
-    b:Section("Targets")
     local cfgs = {}
     for _, reagent in ipairs(WarlockHudRestock.Reagents) do
         cfgs[#cfgs + 1] = { type = "slider", text = reagent.name, min = 0, max = 20, rebuild = false,
@@ -1362,10 +1337,8 @@ do
     end
     for index = 1, #cfgs, 2 do b:Row(cfgs[index], cfgs[index + 1] or { type = "spacer" }) end
 end
-SettingsWindow.AddPage("reagents", "Reagents", "Warlock", reagentsPanel)
 SettingsWindow.AddPage("summons", "Summons", "Group", summons)
-SettingsWindow.AddPage("assignments", "Assignments", "Group", assignmentsPanel)
-SettingsWindow.AddPage("raidtools", "Raid Tools", "Group", WarlockHudOptionsRaidTools.Build({
+SettingsWindow.AddPage("raidtools", "Raid & Assignments", "Group", WarlockHudOptionsRaidTools.Build({
     Panel = Panel, Text = Text, Check = Check, Button = Button,
     Profile = Profile, MarkChanged = MarkChanged, refreshers = refreshers,
 }))

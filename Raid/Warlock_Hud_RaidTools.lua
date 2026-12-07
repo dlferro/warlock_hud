@@ -195,7 +195,7 @@ function raid.CurseStatus()
     local p = Profile()
     if not p then return "Settings are still loading." end
     if p.assignmentsEnabled == false then
-        return "Assignments are off. Turn them on on the Assignments page to choose a curse."
+        return "Assignments are off. Turn them on in the Group Assignments window to choose a curse."
     end
     local spell = AssignedCurse()
     if not spell then return "No curse chosen. Pick one above or in the Assignments window." end
@@ -635,7 +635,7 @@ local function Build()
         if not p or p.ccLocked then return end
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:SetText("Banish / Fear timers")
-        GameTooltip:AddLine("Drag to move. Lock it on the Raid Tools settings page.", 1, 1, 1, true)
+        GameTooltip:AddLine("Drag to move. Lock it on the Raid & Assignments settings page.", 1, 1, 1, true)
         GameTooltip:Show()
     end)
     root:SetScript("OnLeave", function() GameTooltip:Hide() end)

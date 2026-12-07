@@ -1,10 +1,10 @@
--- Pet health warning settings page.
+-- Demon settings page: Sayaad pick and the low-health pet alert.
 WarlockHudOptionsPetHealth = {}
 
 function WarlockHudOptionsPetHealth.Build(context)
     local Panel, Profile, MarkChanged = context.Panel, context.Profile, context.MarkChanged
     local UI = WarlockHudUI
-    local panel = Panel("Grimoire - Pet Health Alert")
+    local panel = Panel("Grimoire - Demon")
     local b = UI.Builder(panel, -50)
 
     local function Changed()
@@ -14,8 +14,13 @@ function WarlockHudOptionsPetHealth.Build(context)
         end
     end
 
-    b:Note("Flashes the pet frame when your demon is at or below 35% health.")
-    b:Section("Alert")
+    b:Section("Sayaad")
+    b:Row({ type = "dropdown", text = "Summon", key = "sayaadPick", default = "Succubus",
+        tooltip = "Succubus and Incubus have separate summon spells and abilities. When you know both, every demon summon (Utility Bar, missing-demon icon, Demonic Sacrifice steps) uses this one.",
+        values = { { key = "Succubus", label = "Succubus" }, { key = "Incubus", label = "Incubus" } } },
+        { type = "spacer" })
+
+    b:Section("Low-health alert", "Flashes the pet frame when your demon is at or below 35% health.")
     b:Row({ type = "toggle", text = "Low-health pet alert", key = "petHealthAlertEnabled", default = true,
             tooltip = "Show the flashing warning around the pet name and health/mana bars.",
             onChange = Changed },

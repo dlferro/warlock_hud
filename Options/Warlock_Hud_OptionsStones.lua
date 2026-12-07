@@ -5,7 +5,7 @@ function WarlockHudOptionsStones.Build(context)
     local Panel, Profile, RefreshAll = context.Panel, context.Profile, context.RefreshAll
     local UI = WarlockHudUI
 
-    local stones = Panel("Grimoire - Stones")
+    local stones = Panel("Grimoire - Stones & Reagents")
     local b = UI.Builder(stones, -50)
 
     local function Stones()
@@ -46,5 +46,7 @@ function WarlockHudOptionsStones.Build(context)
         if WarlockHudResetDistribution then WarlockHudResetDistribution() end
         RefreshAll()
     end } })
+    -- Options.lua adds the reagent restock sections below.
+    stones.whudBuilder = b
     return stones
 end

@@ -533,7 +533,7 @@ local function Analyze(fight, finishedAt)
     end
     if report.petLost > 0 then
         Tip(10, "warn", "You lost your demon during the fight.",
-            "Watch the Pet Health Alert, and keep Health Funnel or a Soulstone-free resummon ready.")
+            "Watch the low-health demon alert, and keep Health Funnel or a Soulstone-free resummon ready.")
     end
     if report.died then
         local recap = review.HitList(report.deathHits, 3)

@@ -251,46 +251,13 @@ local function UpdateHud(frame)
 end
 
 local hudSpec = { height = HUD_HEIGHT, build = BuildHud, update = UpdateHud }
-for _, key in ipairs({ "general", "layout", "auras", "bars" }) do
+for _, key in ipairs({ "general", "auras", "bars" }) do
     Window.SetPreview(key, { height = hudSpec.height, build = hudSpec.build, update = hudSpec.update })
 end
 
 ---------------------------------------------------------------------------
--- Single HUD rows: Consumes, Buffs, Procs
+-- Procs
 ---------------------------------------------------------------------------
-local function RowPreview(orderKey, sizeKey, defaultSize, fallback)
-    local height = 90
-    return { height = height,
-        build = function(frame)
-            frame.canvas = NewCanvas(frame)
-            frame.icons = {}
-            for index = 1, 12 do frame.icons[index] = NewIcon(frame.canvas) end
-        end,
-        update = function(frame)
-            local p = Profile()
-            if not p then return end
-            local items = OrderTextures(p[orderKey], 12, fallback)
-            local size = p[sizeKey] or defaultSize
-            local rowW = math.max(1, #items * (size + 1) - 1)
-            FitCanvas(frame.canvas, frame, rowW, size, height)
-            for index, icon in ipairs(frame.icons) do
-                local item = items[index]
-                if item then
-                    PlaceIcon(icon, size, size, item.texture)
-                    icon:ClearAllPoints()
-                    icon:SetPoint("TOPLEFT", frame.canvas, "TOPLEFT", (index - 1) * (size + 1), 0)
-                    SetFont(icon.text, p.fontTimerSize and math.min(p.fontTimerSize, size) or
-                        Clamp(math.floor(size * 0.4), 8, 16), "hudFontFace")
-                    icon.text:SetText(TIMERS[index] .. "m")
-                else
-                    icon:Hide()
-                end
-            end
-        end }
-end
-
-Window.SetPreview("consumes", RowPreview("consumeOrder", "consumeSize", 24))
-Window.SetPreview("buffs", RowPreview("buffOrder", "buffSize", 24))
 -- Procs: the overlay graphic of each enabled proc in its colour, or the
 -- icon row, depending on the display style.
 local PROC_ORDER = { "nightfall", "decimation", "powerinfusion", "soulharvest" }

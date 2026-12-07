@@ -41,7 +41,7 @@ function WarlockHudOptionsAbout.Build(context)
     for index, label in ipairs({
         "Version", "Interface", "Active profile", "Specialization",
         "Spec profile", "Multi-Target DoTs", "Summon Queue",
-        "Missing buffs bar", "Utility bar",
+        "Missing buffs", "Utility bar",
     }) do
         local row = Text(about, "", 24, -220 - (index - 1) * 21,
             "GameFontHighlightSmall")
@@ -114,8 +114,8 @@ function WarlockHudOptionsAbout.Build(context)
             tostring(specProfile), profile.multiDotEnabled and "On" or "Off",
             profile.summonQueueEnabled and "On" or "Off",
             WarlockHudLauncher and WarlockHudLauncher.FixitsOn and WarlockHudLauncher.FixitsOn()
-                and "Row under the shard orb"
-                or (profile.combinedMissingBar ~= false and "On" or "Off (separate rows)"),
+                and "Pop out under the shard orb"
+                or (profile.combinedMissingBar ~= false and "Missing buffs bar" or "Separate rows"),
             profile.utilityBarEnabled == false and "Off"
                 or (profile.utilityBarStyle ~= "row" and profile.launcherEnabled ~= false
                     and (profile.orbRingAlwaysOpen ~= false and "Ring around the orb (kept open)"

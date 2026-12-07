@@ -19,52 +19,14 @@ function WarlockHudOptionsRows.BuildBuffs(context)
     local ResetRowValues, DefaultProfile = context.ResetRowValues, context.DefaultProfile
     local Profile, MarkChanged = context.Profile, context.MarkChanged
     local UI = WarlockHudUI
-    local function Combined() return WarlockHudOptionsModes.Combined() end
-    local function Separate() return not Combined() end
-    local function OrbOn() return WarlockHudOptionsModes.OrbFixits() end
 
     local buffLayout = Panel("Grimoire - Buffs & Consumes")
     local b = UI.Builder(buffLayout, -50)
     buffLayout.whudBuilder = b
-    b:Note("Which buffs and consumes to track. With the shard orb's buff row on (General, the default), what's missing or running out shows under the orb, and only these still apply: the check on each icon (track it or not), right-click on an icon (always, party or raid, raid only) and Show consumes. The greyed settings style the old bar, which stays empty while the orb's row is on. Drag the grips to reorder.")
+    b:Note("Which of your buffs and consumes Grimoire watches. When one is missing or about to run out, it pops out under the shard orb with a one-click fix. The check on an icon tracks it or not; right-click an icon (or click the word under it) to choose where it counts: always, in a party or raid, or in raids only. Drag the grips to reorder.")
 
-    b:Section("Display", nil, { { text = "Test bar", width = 90, onClick = function()
-        if not api.TestMissingBar then return end
-        if not api.TestMissingBar(15) then
-            print("|cffff7a7aGrimoire:|r Turn on the combined bar first. The HUD must be built (out of combat).")
-        end
-    end, tooltip = "Shows Demon Armor / Skin, Soul Link, and every tracked consume in the combined bar as missing for 15 seconds. Click again to stop. Also: /whud testbar" } })
-    b:Row({ type = "toggle", text = "One missing-only bar", key = "combinedMissingBar", default = true,
-            tooltip = "On: one bar shows only your missing self-cast buffs (Demon Armor / Skin, Soul Link) and missing consumes, packed left to right. Group buffs from other players are not shown. Off: separate Buffs and Consumes rows with active timers. While auras are restricted in combat, the bar keeps the last readable state. With the shard orb's fix-it pop-outs on (General), the same items show in a row under the orb instead." },
-        { type = "slider", text = "Icon size", key = "buffSize", min = 16, max = 64,
-            disabled = function() return Combined() and OrbOn() end,
-            tooltip = "Buffs row, and the combined bar. Not used by the orb's buff row." })
-    b:Row({ type = "toggle", text = "Buffs row", key = "buffsEnabled", default = true, rebuild = false,
-            disabled = Combined,
-            tooltip = "Separate rows only. The row stays available in Edit Mode when hidden.",
-            onChange = function()
-                MarkChanged(false)
-                if api.RefreshRowVisibility then api.RefreshRowVisibility() end
-            end },
-        { type = "toggle", text = "Colour when active", disabled = Combined,
-            tooltip = "Separate rows only. On (default): colour when active, grey when missing. Off reverses the colours. Missing-buff pulses stay red. The combined bar always shows its icons in colour.",
-            get = function() return Profile().colorActiveBuffs ~= false end,
-            set = function(value) Profile().colorActiveBuffs = (not value) and false or nil end })
-    b:Note("Combined bar: only self-cast buffs (Demon Armor / Skin, Soul Link) plus consumes. Group buffs, sacrifice buffs and Unending Breath show only in the separate Buffs row, where missing group buffs pulse when your group has the matching class. With the shard orb's fix-it pop-outs on (General), what's missing shows in a row under the orb instead and this bar stays empty; the tracker checks here still pick which consumes count.")
-
-    -- Separate rows order the Buffs row; the combined bar has one order for
-    -- its self-cast buffs and consumes together.
-    b:Section("Icons")
-    local separateBuffs = WarlockHudOptionsShowWhen(buffLayout, Separate)
-    local combinedItems = WarlockHudOptionsShowWhen(buffLayout, Combined)
-    local mark = b.y
-    Grid(context, b, separateBuffs, 175, "buffOrder", api.BuffKeys, 8, 50, function()
-        ResetRowValues("buffSize", "buffOrder", api.BuffKeys, DefaultProfile())
-        Profile().colorActiveBuffs = nil
-        MarkChanged()
-    end)
-    b.y = mark
-    Grid(context, b, combinedItems, 190, "missingBarOrder", api.MissingBarKeys,
+    b:Section("Tracked buffs and consumes")
+    Grid(context, b, buffLayout, 190, "missingBarOrder", api.MissingBarKeys,
         math.ceil(#api.MissingBarKeys / 2), 50, function()
             ResetRowValues("buffSize", "missingBarOrder", {}, DefaultProfile())
             MarkChanged()
@@ -75,78 +37,19 @@ end
 -- Built onto the Buffs & Consumes page, under the buffs (context.page).
 function WarlockHudOptionsRows.BuildConsumes(context)
     local api = context.api
-    local ResetRowValues = context.ResetRowValues
-    local DefaultProfile, Profile, MarkChanged = context.DefaultProfile, context.Profile, context.MarkChanged
-    local UI = WarlockHudUI
+    local Profile, MarkChanged = context.Profile, context.MarkChanged
     local page = context.page
     local b = page.whudBuilder
-    local function Combined() return WarlockHudOptionsModes.Combined() end
-    local function OrbOn() return WarlockHudOptionsModes.OrbFixits() end
-    local function ResetConsumes()
-        local defaults = DefaultProfile()
-        ResetRowValues("consumeSize", "consumeOrder", api.ConsumeKeys, defaults)
-        for _, key in ipairs(api.ConsumeKeys) do
-            Profile().enabled[key] = defaults.enabled[key]
-        end
-        Profile().consumeReminders = defaults.consumeReminders
-        Profile().consumesEnabled = nil
-        Profile().showOutOfCombat.consumes = nil
-        Profile().colorActiveConsumes = nil
-        MarkChanged()
-    end
 
     b:Space(10)
-    b:Section("Consumes", nil, { UI.ResetButton("Consumes", ResetConsumes) })
-    b:Row({ type = "toggle", text = "Show consumes", key = "consumesEnabled", default = true, rebuild = false,
-            tooltip = "The row stays movable in Edit Mode when hidden. In the combined bar, this hides consumes from the bar.",
+    b:Section("Consumes")
+    b:Row({ type = "toggle", text = "Track consumes", key = "consumesEnabled", default = true, rebuild = false,
+            tooltip = "Off: food, flasks, elixirs and weapon coatings never pop out, whatever their checks above say.",
             onChange = function()
                 MarkChanged(false)
                 if api.RefreshRowVisibility then api.RefreshRowVisibility() end
             end },
-        { type = "toggle", text = "Colour when active", disabled = OrbOn,
-            tooltip = "Bar and rows only. On (default): colour when active, grey when missing. Off reverses the colours.",
-            get = function() return Profile().colorActiveConsumes ~= false end,
-            set = function(value) Profile().colorActiveConsumes = (not value) and false or nil end })
-
-    b:Section("Flash when missing", "Bar and rows only (greyed while the orb's buff row is on): these control flashing alerts. The icon checks control which trackers show. A reminder flashes only when its tracker is on and the effect is confirmed missing.")
-    local reminders = {
-        { "wellfed", "Well Fed" }, { "flask", "Flask" },
-        { "spelldamage", "Spell Damage" }, { "shadow", "Shadow Damage" },
-        { "fire", "Fire Damage" }, { "wizardoil", "Weapon Stone" },
-        { "weaponoil", "Wizard Oil" }, { "manaregen", "Mana Regeneration" },
-        { "owl", "Owl" }, { "wickedregen", "Wicked Regen" },
-        { "greaterfortitude", "Greater Fortitude" }, { "phalanx", "Phalanx" },
-        { "whale", "Whale" },
-    }
-    local cfgs = {}
-    for _, option in ipairs(reminders) do
-        local key = option[1]
-        cfgs[#cfgs + 1] = { type = "toggle", text = option[2], rebuild = false, disabled = OrbOn,
-            get = function() return Profile().consumeReminders[key] == true end,
-            set = function(value) Profile().consumeReminders[key] = value end,
-            onChange = function()
-                MarkChanged(false)
-                if api.RefreshConsumableGlows then api.RefreshConsumableGlows() end
-            end }
-    end
-    for index = 1, #cfgs, 2 do b:Row(cfgs[index], cfgs[index + 1] or { type = "spacer" }) end
-
-    -- The consume row's own size and order only apply to separate rows;
-    -- the combined bar orders its consumes with the icons above.
-    local separate = WarlockHudOptionsShowWhen(page, function() return not Combined() end)
-    local sb = UI.Builder(separate, b.y)
-    sb:Section("Consumes row", "Separate rows only. With the combined bar, consumes are ordered with the bar's icons above.")
-    sb:Row({ type = "slider", text = "Icon size", key = "consumeSize", min = 16, max = 64 }, { type = "spacer" })
-    Grid(context, sb, separate, 245, "consumeOrder", api.ConsumeKeys, 6, 74, function()
-        local defaults = DefaultProfile()
-        ResetRowValues("consumeSize", "consumeOrder", api.ConsumeKeys, defaults)
-        for _, key in ipairs(api.ConsumeKeys) do
-            Profile().enabled[key] = defaults.enabled[key]
-        end
-        Profile().consumeReminders = defaults.consumeReminders
-        Profile().colorActiveConsumes = nil
-        MarkChanged()
-    end)
+        { type = "spacer" })
     return page
 end
 

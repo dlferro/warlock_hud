@@ -34,7 +34,7 @@ local sections = {
         fontMultiTargetSize="number", fontMultiTargetTimerSize="number",
         mainOrder="list", cooldownOrder="list", consumeOrder="list",
         buffOrder="list", procOrder="list", missingBarOrder="list",
-        enabled="boolmap", autoTrackedAuras="boolean", specAuraOverrides="boolmap",
+        enabled="boolmap", autoTrackedAuras="boolean", specAuraOverrides="boolmap", downrankIgnore="boolmap",
         specMainOrder="stringmap", orderSpec="string", consumeReminders="boolmap",
         showOutOfCombat="boolmap", defaultDotIcons="stringmap",
         colorActiveDoTs="boolean", colorActiveConsumes="boolean", colorActiveBuffs="boolean",

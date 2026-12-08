@@ -223,6 +223,13 @@ function WarlockHudProfile.CreateNormalizer(keys)
                 p.specAuraOverrides[key] = nil
             end
         end
+        -- Lower ranks kept on purpose: "Spell Name:rank" = true.
+        if type(p.downrankIgnore) ~= "table" then p.downrankIgnore = {} end
+        for key, value in pairs(p.downrankIgnore) do
+            if type(key) ~= "string" or value ~= true or not key:find(":%d+$") then
+                p.downrankIgnore[key] = nil
+            end
+        end
         -- Raid Tools: curse warnings and Banish/Fear timers.
         for key, default in pairs({ raidCurseWarn = true, raidCurseOther = true,
             raidCurseCombatOnly = true, raidCurseGroupOnly = true,

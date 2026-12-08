@@ -85,6 +85,47 @@ function WarlockHudOptionsGeneral.Build(context)
                 if WarlockHudRefreshDownrankWarnings then WarlockHudRefreshDownrankWarnings() end
             end),
         { type = "spacer" })
+
+    -- Lower ranks kept on purpose. Each menu's first entry is a prompt that
+    -- stays shown, so picking a spell acts on it and the menu resets.
+    local Ranks = function() return WarlockHudDownranks end
+    local function WarningsOn() return Profile().enabled.downrankWarnings ~= false end
+    local function RankMenu(text, tooltip, prompt, list, ignore)
+        return { type = "dropdown", text = text, tooltip = tooltip, menuWidth = 190, rebuild = false,
+            values = function()
+                local values = { { key = "", label = prompt } }
+                for _, item in ipairs(Ranks() and list() or {}) do
+                    values[#values + 1] = { key = item.key, label = item.label,
+                        name = item.name, rank = item.rank }
+                end
+                return values
+            end,
+            get = function() return "" end,
+            set = function(value)
+                if value == "" or not Ranks() then return end
+                local name, rank = value:match("^(.+):(%d+)$")
+                if name then Ranks().SetIgnored(name, rank, ignore) end
+            end,
+            -- After the menu writes the picked label, so the prompt comes back.
+            onChange = function()
+                if C_Timer and C_Timer.After then C_Timer.After(0, function() MarkChanged(false) end)
+                else MarkChanged(false) end
+            end }
+    end
+    local ranks = b:Under(WarningsOn)
+    ranks:Row(RankMenu("Ignore a rank",
+            "Stops warnings for a lower rank you keep on purpose, such as a cheaper rank for mana. Lists the lower ranks on your bars right now. You can also click [Ignore this rank] in the chat warning.",
+            "Choose a spell", function() return Ranks().Current() end, true),
+        RankMenu("Stop ignoring",
+            "Warns about this rank again.",
+            "Choose a spell", function() return Ranks().IgnoredList() end, false))
+    ranks:Status(function()
+        local list = Ranks() and Ranks().IgnoredList() or {}
+        if #list == 0 then return "Ignored ranks: none." end
+        local names = {}
+        for _, item in ipairs(list) do names[#names + 1] = item.label end
+        return "Ignored ranks: " .. table.concat(names, ", ") .. "."
+    end, 2)
 end
 
 -- The shard orb, its fix-it pop-outs and Expiring soon, built with the

@@ -1,13 +1,42 @@
 -- Warn once per changed action-bar spell when a higher learned rank exists.
 -- Covers your own spells and your demon's (pet bar, pet spellbook, pet casts).
+-- Ranks kept low on purpose can be ignored: profile.downrankIgnore holds
+-- "Spell Name:rank" = true, set from the [Ignore this rank] link in the
+-- warning or from the General settings page.
 local frame = CreateFrame("Frame")
 local warned = {}
 local queued = false
 local highestRanks = {}
+local lastFound = {}
+
+local LINK_COLOR = "|cff71d5ff"
 
 local function Enabled()
     local profile = WarlockHudAPI and WarlockHudAPI.GetProfile()
     return profile and profile.enabled and profile.enabled.downrankWarnings ~= false
+end
+
+local function IgnoreKey(name, rank) return name .. ":" .. rank end
+
+local function IgnoreList(create)
+    local profile = WarlockHudAPI and WarlockHudAPI.GetProfile()
+    if not profile then return nil end
+    if type(profile.downrankIgnore) ~= "table" then
+        if not create then return nil end
+        profile.downrankIgnore = {}
+    end
+    return profile.downrankIgnore
+end
+
+local function Ignored(name, rank)
+    local list = IgnoreList(false)
+    return list and list[IgnoreKey(name, rank)] == true or false
+end
+
+-- Clickable chat text, handled by the SetItemRef hook at the end.
+local function Link(action, name, rank, label)
+    return "|Haddon:grimoire:" .. action .. ":" .. rank .. ":" .. name .. "|h"
+        .. LINK_COLOR .. "[" .. label .. "]|r|h"
 end
 
 local function Rank(text)
@@ -93,7 +122,7 @@ local function CheckActionBars()
         if kind == "spell" and type(spellID) == "number" then
             local name, rank = SpellDetails(spellID)
             local best = name and highest[name]
-            if rank and best and rank < best then
+            if rank and best and rank < best and not Ignored(name, rank) then
                 local key = name .. ":" .. rank .. ":" .. best
                 local entry = found[key]
                 if not entry then
@@ -111,7 +140,7 @@ local function CheckActionBars()
             if ok and type(spellID) == "number" and spellID > 0 then
                 local name, rank = SpellDetails(spellID)
                 local best = name and highest[name]
-                if rank and best and rank < best then
+                if rank and best and rank < best and not Ignored(name, rank) then
                     local key = "pet:" .. name .. ":" .. rank .. ":" .. best
                     found[key] = found[key] or { name = name, rank = rank, best = best,
                         slots = {}, pet = true }
@@ -127,15 +156,18 @@ local function CheckActionBars()
             print("|cffffaa33Grimoire:|r Your demon's " .. entry.name .. " Rank "
                 .. entry.rank .. " is on its pet bar (slot "
                 .. table.concat(entry.slots, ", ") .. "); Rank " .. entry.best
-                .. " is known. Drag the newer rank from the pet spellbook.")
+                .. " is known. Drag the newer rank from the pet spellbook. "
+                .. Link("rankignore", entry.name, entry.rank, "Ignore this rank"))
         elseif not warned[key] then
             print("|cffffaa33Grimoire:|r " .. entry.name .. " Rank "
                 .. entry.rank .. " is on your action bar (slot "
                 .. table.concat(entry.slots, ", ") .. "); Rank " .. entry.best
-                .. " is known. Replace the button if you want the newer rank.")
+                .. " is known. Replace the button if you want the newer rank. "
+                .. Link("rankignore", entry.name, entry.rank, "Ignore this rank"))
         end
     end
     warned = current
+    lastFound = found
 end
 
 local function CheckCast(unit, _, spellID)
@@ -148,10 +180,11 @@ local function CheckCast(unit, _, spellID)
     if (issecretvalue and (issecretvalue(name) or issecretvalue(rank)))
         or not name or not rank then return end
     local best = highestRanks[name]
-    if not best or rank >= best then return end
+    if not best or rank >= best or Ignored(name, rank) then return end
     print("|cffffaa33Grimoire:|r " .. (unit == "pet" and "Your demon cast " or "You cast ")
         .. name .. " Rank "
-        .. rank .. ", but Rank " .. best .. " is known.")
+        .. rank .. ", but Rank " .. best .. " is known. "
+        .. Link("rankignore", name, rank, "Ignore this rank"))
     if WarlockHudFightReviewNote then
         WarlockHudFightReviewNote("downrank", (unit == "pet" and "your demon's " or "") .. name
             .. " Rank " .. rank .. " (Rank " .. best .. " known)")
@@ -171,6 +204,84 @@ end
 function WarlockHudRefreshDownrankWarnings()
     warned = {}
     QueueCheck()
+end
+
+-- Shared with the General settings page.
+WarlockHudDownranks = {}
+
+-- Returns true when the stored state changed.
+function WarlockHudDownranks.SetIgnored(name, rank, value)
+    rank = tonumber(rank)
+    if type(name) ~= "string" or name == "" or not rank then return false end
+    local list = IgnoreList(value)
+    if not list then return false end
+    local key = IgnoreKey(name, rank)
+    local was = list[key] == true
+    list[key] = value and true or nil
+    QueueCheck()
+    return was ~= (value and true or false)
+end
+
+-- Ignored ranks as { key, name, rank, label }, sorted by name then rank.
+function WarlockHudDownranks.IgnoredList()
+    local out = {}
+    for key, value in pairs(IgnoreList(false) or {}) do
+        local name, rank
+        if type(key) == "string" then name, rank = key:match("^(.+):(%d+)$") end
+        if value == true and name then
+            out[#out + 1] = { key = key, name = name, rank = tonumber(rank),
+                label = name .. " Rank " .. rank }
+        end
+    end
+    table.sort(out, function(a, b)
+        if a.name ~= b.name then return a.name < b.name end
+        return a.rank < b.rank
+    end)
+    return out
+end
+
+-- Lower ranks on your bars at the last scan that are not ignored.
+function WarlockHudDownranks.Current()
+    local out, seen = {}, {}
+    for _, entry in pairs(lastFound) do
+        local key = IgnoreKey(entry.name, entry.rank)
+        if not seen[key] and not Ignored(entry.name, entry.rank) then
+            seen[key] = true
+            out[#out + 1] = { key = key, name = entry.name, rank = entry.rank,
+                label = (entry.pet and "Demon: " or "") .. entry.name
+                    .. " Rank " .. entry.rank .. " (Rank " .. entry.best .. " known)" }
+        end
+    end
+    table.sort(out, function(a, b) return a.label < b.label end)
+    return out
+end
+
+local function OnLink(link)
+    if type(link) ~= "string" then return end
+    local action, rank, name = link:match("^addon:grimoire:(%a+):(%d+):(.+)$")
+    if not action then return end
+    local label = name .. " Rank " .. rank
+    if action == "rankignore" then
+        WarlockHudDownranks.SetIgnored(name, rank, true)
+        print("|cffffaa33Grimoire:|r No more lower-rank warnings for " .. label
+            .. ". " .. Link("rankunignore", name, rank, "Undo")
+            .. " Ignored ranks are listed on the General settings page.")
+    elseif action == "rankunignore" then
+        WarlockHudDownranks.SetIgnored(name, rank, false)
+        print("|cffffaa33Grimoire:|r Lower-rank warnings for " .. label .. " are back on.")
+    else
+        return
+    end
+    if WarlockHudSettingsFrame and WarlockHudSettingsFrame:IsShown()
+        and WarlockHudSettingsWindow and WarlockHudSettingsWindow.Refresh then
+        pcall(WarlockHudSettingsWindow.Refresh)
+    end
+end
+
+-- Chat links reach SetItemRef; "addon:" links are left alone by Blizzard's
+-- own handler, so the hook only acts on Grimoire's.
+if hooksecurefunc and SetItemRef then
+    hooksecurefunc("SetItemRef", function(link) pcall(OnLink, link) end)
 end
 
 frame:RegisterEvent("PLAYER_LOGIN")

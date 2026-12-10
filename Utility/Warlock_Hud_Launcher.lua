@@ -557,7 +557,8 @@ local function UpdateFixits()
             -- time left.
             button.back:SetVertexColor(0, 0, 0, 0)
             button.icon:SetDesaturated(false)
-            local window = WarlockHudExpiring.Window()
+            local window = WarlockHudExpiring.WindowFor and WarlockHudExpiring.WindowFor(entry.key) or WarlockHudExpiring.Window()
+            if not window or window <= 0 then window = WarlockHudExpiring.Window() end
             button.ring:SetCooldown(entry.expiresAt - window, window)
             button.ring:Show()
         else

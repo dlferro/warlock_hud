@@ -164,38 +164,79 @@ function WarlockHudOptionsGeneral.BuildOrb(context, b)
             rebuild = false, onChange = function() Launcher() end,
             tooltip = "While you swim without Unending Breath, a pop-out casts it on you." })
 
-    -- Expiring soon shows in the fix-it row, so it needs both.
-    local soon = b:Under(function() return WarlockHudOptionsModes.OrbFixits() end)
-    soon:Section("Expiring soon", "A few minutes before your own buffs and consumes run out, they pop out under the orb with a gold ring that drains as the time runs out. One click renews it.")
+    -- Remind before buffs run out, the Warlock Kit way: one time for all of
+    -- them, and each kind can have its own (or be off). They pop out under
+    -- the orb, or with the orb's pop-outs off, in the missing buffs bar.
+    local soon = b:Under(function() return WarlockHudOptionsModes.Combined() end)
+    soon:Card("Remind before buffs run out", "A few minutes before your own buffs and consumes run out, they show with the missing ones: under the shard orb with a gold ring that drains, or with the orb's pop-outs off, in the missing buffs bar marked Renew. One click renews it. Shown only when you can renew it: spell known, or the item in your bags.")
     local function Expiry() if WarlockHudExpiring then WarlockHudExpiring.Check() end end
-    soon:Row({ type = "toggle", text = "Warn before buffs run out", key = "expiryEnabled", default = true,
-            rebuild = false, onChange = function() Expiry(); Launcher() end,
-            tooltip = "Needs the shard orb and its fix-it pop-outs. Hover one for the time left. Shown only when you can renew it: spell known, or the item in your bags." },
-        { type = "slider", text = "Minutes before", key = "expiryMinutes", default = 5, min = 1, max = 15, step = 1,
-            hidden = ExpiryOff,
-            rebuild = false, onChange = function() Expiry(); Launcher() end })
-    local function ExpiryItem(group)
-        return { type = "toggle", text = group.label, rebuild = false,
-            hidden = ExpiryOff,
+    local MINUTES = { 1, 2, 3, 5, 10, 15, 20, 30 }
+    local function MinuteLabel(m) return m .. " min" end
+    local function PageValues()
+        local list = { { key = "off", label = "Off" } }
+        local current = tonumber(Profile().expiryMinutes) or 5
+        local listed = false
+        for _, m in ipairs(MINUTES) do
+            list[#list + 1] = { key = tostring(m), label = MinuteLabel(m) }
+            if m == current then listed = true end
+        end
+        if not listed then list[#list + 1] = { key = tostring(current), label = MinuteLabel(current) } end
+        return list
+    end
+    soon:Row({ type = "dropdown", text = "Remind before they run out", rebuild = false, menuWidth = 110,
+            tooltip = "How long before they run out your buffs and consumes remind you. Off: only once they're gone (a kind with its own time below still reminds you). To give one kind its own time, use its menu below.",
+            values = PageValues,
             get = function()
-                local items = Profile().expiryItems
-                return type(items) ~= "table" or items[group.key] ~= false
+                if Profile().expiryEnabled == false then return "off" end
+                return tostring(tonumber(Profile().expiryMinutes) or 5)
+            end,
+            set = function(value)
+                if value == "off" then
+                    Profile().expiryEnabled = false
+                else
+                    Profile().expiryEnabled = true
+                    Profile().expiryMinutes = tonumber(value) or 5
+                end
+            end,
+            onChange = function() Expiry(); Launcher() end },
+        { type = "toggle", text = "Play a sound", key = "expirySound", default = false, rebuild = false,
+            tooltip = "A short alert when something enters its warning time." })
+    -- Each kind: As above (the time at the top), Off, or its own time.
+    local function ItemSetting(group)
+        local function Values()
+            local p = Profile()
+            local page = p.expiryEnabled == false and "Off" or MinuteLabel(tonumber(p.expiryMinutes) or 5)
+            local list = { { key = "page", label = "As above (" .. page .. ")" }, { key = "off", label = "Off" } }
+            for _, m in ipairs(MINUTES) do list[#list + 1] = { key = tostring(m), label = MinuteLabel(m) } end
+            return list
+        end
+        return { type = "dropdown", text = group.label, rebuild = false, menuWidth = 130,
+            tooltip = "How long before " .. group.label:lower() .. " runs out it reminds you. As above: the time at the top. Off: only once it's gone.",
+            values = Values,
+            get = function()
+                local own = WarlockHudExpiring.OwnMinutes(Profile(), group.key)
+                if own == nil then return "page" end
+                if own == 0 then return "off" end
+                return tostring(own)
             end,
             set = function(value)
                 local p = Profile()
-                if type(p.expiryItems) ~= "table" then p.expiryItems = {} end
-                if value then p.expiryItems[group.key] = nil else p.expiryItems[group.key] = false end
-                Expiry(); Launcher()
-            end }
+                if type(p.expiryItemMinutes) ~= "table" then p.expiryItemMinutes = {} end
+                if type(p.expiryItems) == "table" then p.expiryItems[group.key] = nil end
+                if value == "page" then
+                    p.expiryItemMinutes[group.key] = nil
+                elseif value == "off" then
+                    p.expiryItemMinutes[group.key] = 0
+                else
+                    p.expiryItemMinutes[group.key] = tonumber(value)
+                end
+            end,
+            onChange = function() Expiry(); Launcher() end }
     end
     local groups = WarlockHudExpiring and WarlockHudExpiring.GROUPS or {}
-    if #groups >= 4 then
-        soon:Row(ExpiryItem(groups[1]), ExpiryItem(groups[2]))
-        soon:Row(ExpiryItem(groups[3]), ExpiryItem(groups[4]))
+    for index = 1, #groups, 2 do
+        soon:Row(ItemSetting(groups[index]), groups[index + 1] and ItemSetting(groups[index + 1]) or { type = "spacer" })
     end
-    soon:Row({ type = "toggle", text = "Play a sound", key = "expirySound", default = false, rebuild = false,
-            hidden = ExpiryOff,
-            tooltip = "A short alert when something enters the warning window." },
-        { type = "spacer" })
+    soon:EndCard()
     refreshers[#refreshers + 1] = function() pcall(Launcher) end
 end

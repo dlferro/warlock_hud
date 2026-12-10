@@ -1755,9 +1755,24 @@ local function LayoutMissingBar()
     -- Missing icons are collected first, then centered in the bar's Edit
     -- Mode area so the row stays centered as icons come and go.
     local queue = {}
-    local function Place(holder, missing, key)
+    local function Place(holder, missing, key, label, renewTexture)
         if not holder then return end
         holder:SetShown(missing and true or false)
+        -- A buff about to run out: its own icon over the slot, since the
+        -- slot's missing icon stays hidden while the buff is up.
+        if renewTexture and not holder.renewFrame then
+            holder.renewFrame = CreateFrame("Frame", nil, holder)
+            holder.renewFrame:SetAllPoints(holder)
+            holder.renewFrame:SetFrameLevel(holder:GetFrameLevel() + 8)
+            holder.renewFrame:EnableMouse(false)
+            holder.renewFrame.icon = holder.renewFrame:CreateTexture(nil, "ARTWORK")
+            holder.renewFrame.icon:SetAllPoints(holder.renewFrame)
+            holder.renewFrame.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        end
+        if holder.renewFrame then
+            if renewTexture then holder.renewFrame.icon:SetTexture(renewTexture) end
+            holder.renewFrame:SetShown(renewTexture ~= nil and missing and true or false)
+        end
         if missing then
             if not holder.barLabel then
                 local label = holder:CreateFontString(nil, "OVERLAY",
@@ -1767,7 +1782,7 @@ local function LayoutMissingBar()
                 WarlockHudFonts.Apply(label, profile, "fontIconSize", 10, "hudFontFace")
                 holder.barLabel = label
             end
-            holder.barLabel:SetText(missingBar.LABELS[key] or "")
+            holder.barLabel:SetText(label or missingBar.LABELS[key] or "")
             queue[#queue + 1] = holder
         end
     end
@@ -1844,12 +1859,23 @@ local function LayoutMissingBar()
     local orbTakes = WarlockHudLauncher and WarlockHudLauncher.FixitsOn
         and WarlockHudLauncher.FixitsOn() or false
     local visible = {}
+    local soon = not orbTakes and WarlockHudExpiring and WarlockHudExpiring.List
+        and WarlockHudExpiring.List() or {}
     for _, key in ipairs(missingBar.order) do
         local scope = scopes[key]
         local allowed = scope == nil or (scope == "group" and inGroup)
             or (scope == "raid" and inRaid)
         if states[key] and allowed then visible[#visible + 1] = key end
-        Place(holders[key] or consumeHolders[key], states[key] and allowed and not orbTakes, key)
+        -- About to run out (Expiring soon): with the orb's pop-outs off it
+        -- shows here, labelled Renew, when you can renew it.
+        local action = not states[key] and not orbTakes and soon[key] ~= nil and MissingBarAction(key)
+        local renewTexture = action and (action.itemID and C_Item and C_Item.GetItemIconByID
+            and C_Item.GetItemIconByID(action.itemID)
+            or action.spell and C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(action.spell))
+            or nil
+        local renew = action and renewTexture and true or false
+        Place(holders[key] or consumeHolders[key], (states[key] or renew) and allowed and not orbTakes, key,
+            renew and "Renew" or nil, renew and renewTexture or nil)
     end
     Flush()
     -- The orb's fix-it pop-outs read the same answers (out of combat only).

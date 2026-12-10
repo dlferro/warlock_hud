@@ -121,27 +121,46 @@ local function Tracked(p, key)
     return reminders[key] and true or false
 end
 
-local function GroupOn(p, key)
+local function GroupOf(key)
     for _, group in ipairs(expiring.GROUPS) do
         for _, member in ipairs(group.keys) do
-            if member == key then
-                return type(p.expiryItems) ~= "table" or p.expiryItems[group.key] ~= false
-            end
+            if member == key then return group end
         end
     end
-    return false
+end
+
+-- How long before it runs out a group reminds you, in minutes (as Warlock
+-- Kit does it): its own time (expiryItemMinutes), Off (0, or the older
+-- expiryItems switch off), or nil for the page's time (expiryMinutes).
+function expiring.OwnMinutes(p, groupKey)
+    if type(p.expiryItems) == "table" and p.expiryItems[groupKey] == false then return 0 end
+    local own = type(p.expiryItemMinutes) == "table" and tonumber(p.expiryItemMinutes[groupKey]) or nil
+    return own
+end
+
+-- The warning window for one key, in seconds (0: this one is off).
+function expiring.WindowFor(key)
+    local p = Profile()
+    if not p then return 0 end
+    -- The page's time Off leaves only the ones with a time of their own.
+    local page = p.expiryEnabled == false and 0 or (tonumber(p.expiryMinutes) or 5) * 60
+    local group = GroupOf(key)
+    if not group then return 0 end
+    local own = expiring.OwnMinutes(p, group.key)
+    if own == nil then return page end
+    return own * 60
 end
 
 -- { key = seconds left } for tracked buffs inside the warning window.
 function expiring.List()
     local p = Profile()
     local list = {}
-    if not p or p.expiryEnabled == false then return list end
-    local window = (tonumber(p.expiryMinutes) or 5) * 60
+    if not p then return list end
     local now = GetTime()
     for key, at in pairs(ends) do
         local left = at - now
-        if left > 0 and left <= window and GroupOn(p, key) and Tracked(p, key) then list[key] = left end
+        local window = expiring.WindowFor(key)
+        if left > 0 and left <= window and Tracked(p, key) then list[key] = left end
     end
     return list
 end
@@ -186,6 +205,10 @@ local function Check()
     end
     -- Pop-outs change only out of combat; the orb re-checks after combat.
     if WarlockHudFixitsChanged then WarlockHudFixitsChanged() end
+    -- With the orb off they show in the missing buffs bar instead.
+    if not InCombatLockdown() and WarlockHudAPI and WarlockHudAPI.LayoutMissingBar then
+        WarlockHudAPI.LayoutMissingBar()
+    end
 end
 expiring.Check = Check
 

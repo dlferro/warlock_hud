@@ -870,9 +870,17 @@ end
 
 function PlaceAnchor()
     local p = Profile()
+    anchor:ClearAllPoints()
+    -- A row that was never moved sits where the shard orb is (or would be),
+    -- so turning the orb off leaves the tools where you last saw them
+    -- instead of down behind the action bars.
+    if p and type(p.utilityBarX) ~= "number" then
+        anchor:SetPoint("CENTER", UIParent, "CENTER",
+            tonumber(p.launcherX) or -330, tonumber(p.launcherY) or -170)
+        return
+    end
     local x = p and type(p.utilityBarX) == "number" and p.utilityBarX or 0.5
     local y = p and type(p.utilityBarY) == "number" and p.utilityBarY or 0.18
-    anchor:ClearAllPoints()
     anchor:SetPoint("CENTER", UIParent, "BOTTOMLEFT",
         x * UIParent:GetWidth(), y * UIParent:GetHeight())
 end

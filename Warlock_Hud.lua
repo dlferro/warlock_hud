@@ -515,6 +515,61 @@ local function MakeReminderGlow(anchor, x, border, iconSize, red, iconHeight)
     return glow
 end
 
+-- Cooldown ready glow: when a tracked cooldown comes off cooldown, a violet
+-- glow flashes round its icon, grows a little and fades (like Warlock Kit's
+-- ready flash, in Grimoire's violet). It only reads the same active/ready
+-- state the icons already use, so it never infers anything from secrets.
+local READY_GLOW_SECONDS = 0.8
+local READY_GLOW_MIN_ACTIVE = 2 -- ignore the global cooldown
+local READY_GLOW_SCALE = 1.65
+
+local function MakeReadyGlow(anchor, icon, iconSize, iconHeight)
+    local glow = CreateFrame("Frame", nil, anchor)
+    glow:SetFrameStrata(hudRoot:GetFrameStrata())
+    glow:SetFrameLevel(hudRoot:GetFrameLevel() + 2)
+    glow:SetPoint("CENTER", icon, "CENTER")
+    glow.baseWidth = iconSize * READY_GLOW_SCALE
+    glow.baseHeight = (iconHeight or iconSize) * READY_GLOW_SCALE
+    glow:SetSize(glow.baseWidth, glow.baseHeight)
+    local texture = glow:CreateTexture(nil, "OVERLAY")
+    texture:SetAllPoints(glow)
+    texture:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
+    texture:SetBlendMode("ADD")
+    texture:SetVertexColor(0.72, 0.36, 1, 1)
+    glow.texture = texture
+    glow:SetScript("OnUpdate", function(self, elapsed)
+        self.elapsed = (self.elapsed or 0) + elapsed
+        local k = self.elapsed / READY_GLOW_SECONDS
+        if k >= 1 then
+            self:Hide()
+            return
+        end
+        self:SetAlpha(1 - k)
+        local grow = 1 + 0.25 * k
+        self:SetSize(self.baseWidth * grow, self.baseHeight * grow)
+    end)
+    glow:Hide()
+    return glow
+end
+
+-- active: true while cooling, false once ready, nil when the game can't say.
+local function TrackReadyGlow(entry, active, shown)
+    if not entry.readyGlow then return end
+    if active == true then
+        entry.activeSince = entry.activeSince or GetTime()
+    elseif active == false then
+        local since = entry.activeSince
+        entry.activeSince = nil
+        if since and GetTime() - since >= READY_GLOW_MIN_ACTIVE and shown
+            and profile and profile.cooldownReadyGlow ~= false then
+            entry.readyGlow.elapsed = 0
+            entry.readyGlow:SetAlpha(1)
+            entry.readyGlow:Show()
+        end
+    end
+    if not shown then entry.readyGlow:Hide() end
+end
+
 -- Combined-bar styling follows EllesmereUI's buff reminders: no glow or
 -- motion (the icon appearing is the alert), a short label under each
 -- spaced-out icon, a bag count for items, and grey when a click cannot fix it. The empty
@@ -821,6 +876,7 @@ local function UpdateStones()
         end
         if entry.glow then entry.glow:SetShown(shown
             and entry.glow:IsShown()) end
+        TrackReadyGlow(entry, cooldownActive, shown)
     end
 end
 
@@ -893,7 +949,9 @@ local function UpdateSpellCooldowns()
             if entry.icon then entry.icon:SetShown(true) end
             if entry.border then entry.border:SetShown(true) end
             if entry.cooldown.SetShown then entry.cooldown:SetShown(true) end
+            shown = true
         end
+        TrackReadyGlow(entry, active, shown)
     end
     for _, entry in ipairs(icons) do
         if entry.spell and entry.spell.group == 2 then
@@ -3081,6 +3139,8 @@ local function Build()
         itemIcons[#itemIcons + 1] = {
             stone = stone, icon = icon, border = border, cooldown = cooldown,
             glow = glow,
+            readyGlow = stone.name ~= "Soulstone"
+                and MakeReadyGlow(anchor, icon, iconSize, iconHeight) or nil,
         }
         end
     end
@@ -3102,6 +3162,7 @@ local function Build()
         spellCooldownIcons[#spellCooldownIcons + 1] = {
             spellID = racial[2], icon = icon, cooldown = cooldown,
             border = MakeBorder(anchor, x, iconSize, iconHeight),
+            readyGlow = MakeReadyGlow(anchor, icon, iconSize, iconHeight),
         }
         end
     end
@@ -3123,6 +3184,7 @@ local function Build()
         spellCooldownIcons[#spellCooldownIcons + 1] = {
             spellID = conflagrateID, icon = icon, cooldown = cooldown,
             border = MakeBorder(conflagrateAnchor, conflagrateX, conflagrateSize, conflagrateHeight),
+            readyGlow = MakeReadyGlow(conflagrateAnchor, icon, conflagrateSize, conflagrateHeight),
         }
         local glow = MakeReminderGlow(conflagrateAnchor, conflagrateX, nil,
             conflagrateSize, nil, conflagrateHeight)
@@ -3158,6 +3220,7 @@ local function Build()
             spellCooldownIcons[#spellCooldownIcons + 1] = {
                 spellID = spellID, icon = icon, cooldown = cooldown,
                 border = MakeBorder(anchor, x, iconSize, iconHeight),
+                readyGlow = MakeReadyGlow(anchor, icon, iconSize, iconHeight),
             }
         end
     end
@@ -3181,6 +3244,7 @@ local function Build()
             spellCooldownIcons[#spellCooldownIcons + 1] = {
                 spellID = spellID, icon = icon, cooldown = cooldown,
                 border = MakeBorder(anchor, x, iconSize, iconHeight),
+                readyGlow = MakeReadyGlow(anchor, icon, iconSize, iconHeight),
             }
         end
     end

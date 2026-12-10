@@ -162,6 +162,7 @@ function WarlockHudOptionsTrackedAuras.Build(context)
             Profile().colorActiveDoTs = nil
             Profile().dotTimerMilliseconds = true
             Profile().expiryGlow, Profile().onlyActiveCooldowns = nil, nil
+            Profile().cooldownReadyGlow = nil
             -- Icon order and Cooldowns visibility too; sizes stay (HUD Block).
             local defaults = api.NormalizeProfile({})
             for _, orderKey in ipairs({ "mainOrder", "cooldownOrder" }) do
@@ -202,6 +203,13 @@ function WarlockHudOptionsTrackedAuras.Build(context)
                 if api.RefreshCooldownVisibility then api.RefreshCooldownVisibility() end
                 MarkChanged(false)
             end })
+    b:Row({ type = "toggle", text = "Cooldown ready glow",
+            tooltip = "On (default): a violet glow flashes round a Cooldowns icon when it comes off cooldown. The global cooldown never sets it off.",
+            get = function() return Profile().cooldownReadyGlow ~= false end,
+            set = function(value)
+                if value then Profile().cooldownReadyGlow = nil else Profile().cooldownReadyGlow = false end
+            end,
+            onChange = function() MarkChanged(false) end })
 
     -- Icon order: Target DoTs and Cooldowns share one drag area.
     b:Section("Icon order")

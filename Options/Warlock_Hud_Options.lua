@@ -1438,6 +1438,24 @@ registration:SetScript("OnEvent", function(_, event)
     end
     api.InitializeProfiles()
     RefreshAll()
+    if category then return end
+    -- As Warlock Kit does it: one "Grimoire settings [Open]" row that closes
+    -- the game's options and opens Grimoire's own window. The canvas page
+    -- above is the fallback when this client lacks the button initializer.
+    if Settings and Settings.RegisterVerticalLayoutCategory
+        and CreateSettingsButtonInitializer then
+        local ok = pcall(function()
+            local vertical, layout = Settings.RegisterVerticalLayoutCategory("Grimoire")
+            layout:AddInitializer(CreateSettingsButtonInitializer("Grimoire settings", "Open",
+                function() WarlockHudSettingsWindow.Open() end,
+                "Grimoire's settings are in their own window. Also from the minimap button,"
+                    .. " the addon menu by the minimap, shift-right-click on the Shard Orb, or /grim.",
+                true))
+            Settings.RegisterAddOnCategory(vertical)
+            category = vertical
+        end)
+        if ok then return end
+    end
     if Settings and Settings.RegisterCanvasLayoutCategory then
         category = Settings.RegisterCanvasLayoutCategory(launcher, "Grimoire")
         Settings.RegisterAddOnCategory(category)

@@ -715,6 +715,12 @@ local function Create()
     orb:HookScript("OnClick", function(_, mouse)
         if orb.dragged then
             -- The release that ends a drag is not a click.
+        elseif mouse == "RightButton" and IsShiftKeyDown() then
+            -- Shift-right-click goes straight to settings, like Warlock
+            -- Kit's kit button.
+            HideMenu()
+            GameTooltip:Hide()
+            if WarlockHudSettingsWindow then WarlockHudSettingsWindow.Open() end
         elseif mouse == "RightButton" then
             ToggleMenu()
         else
@@ -778,6 +784,7 @@ local function Create()
             GameTooltip:AddDoubleLine("Left-click", "Tool ring", 0.4, 1, 0.4, 1, 1, 1)
         end
         GameTooltip:AddDoubleLine("Right-click", "Windows menu", 0.4, 1, 0.4, 1, 1, 1)
+        GameTooltip:AddDoubleLine("Shift-right-click", "Settings", 0.4, 1, 0.4, 1, 1, 1)
         if p and p.launcherLocked then
             GameTooltip:AddDoubleLine("Drag", "Locked", 0.4, 1, 0.4, 0.6, 0.6, 0.6)
         else

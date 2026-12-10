@@ -77,8 +77,8 @@ local function CreateButton()
     button:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
         GameTooltip:SetText("Grimoire")
-        GameTooltip:AddLine("Click to open settings. Drag to move around the minimap.",
-            1, 1, 1, true)
+        GameTooltip:AddLine("Left-click: settings", 1, 1, 1)
+        GameTooltip:AddLine("Drag: move around the minimap", 1, 1, 1)
         GameTooltip:Show()
     end)
     button:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -115,3 +115,16 @@ end
 local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_LOGIN")
 events:SetScript("OnEvent", CreateButton)
+
+-- The addon menu entry (the button by the minimap that lists your addons),
+-- as Warlock Kit has: clicking it opens or closes the settings window.
+if AddonCompartmentFrame and AddonCompartmentFrame.RegisterAddon then
+    pcall(AddonCompartmentFrame.RegisterAddon, AddonCompartmentFrame, {
+        text = "Grimoire",
+        icon = "Interface\\Icons\\INV_Misc_Book_06",
+        notCheckable = true,
+        func = function()
+            if WarlockHudToggleSettings then WarlockHudToggleSettings() end
+        end,
+    })
+end

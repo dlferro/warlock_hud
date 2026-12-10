@@ -4261,6 +4261,10 @@ SlashCmdList.WARLOCKHUD = function(message)
         Report("TapWise: " .. WarlockHudTapWise.StatsText())
         return
     end
+    -- /grim settings or /grim options opens settings too (as /wk does).
+    if message == "settings" or message == "options" or message == "config" then
+        message = ""
+    end
     if message == "resetwindow" and WarlockHudSettingsWindow then
         WarlockHudSettingsWindow.ResetPosition()
         WarlockHudSettingsWindow.Open()

@@ -839,6 +839,19 @@ BuildHalf = function(region, cfg, inPopup)
 end
 
 ---------------------------------------------------------------------------
+-- Search index (the settings window's "Find a setting" box, as in Warlock
+-- Kit): every section title and named setting built through a Builder,
+-- with the page panel it is on and the row that holds it.
+---------------------------------------------------------------------------
+UI.searchIndex = {}
+
+function UI.IndexSetting(panel, row, text, tooltip, section, hidden)
+    if type(text) ~= "string" or text == "" then return end
+    UI.searchIndex[#UI.searchIndex + 1] = { panel = panel, row = row, text = text,
+        tooltip = type(tooltip) == "string" and tooltip or nil, section = section, hidden = hidden }
+end
+
+---------------------------------------------------------------------------
 -- Page builder
 ---------------------------------------------------------------------------
 -- Items are placed top to bottom. Anything built inside b:When(predicate,
@@ -932,6 +945,8 @@ function Builder:Section(title, tooltip, actions)
     line:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
     line:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.25)
     if tooltip then Tooltip(frame, title, tooltip) end
+    self.sectionTitle = title
+    UI.IndexSetting(self.panel, frame, title, tooltip, nil)
     -- Small buttons on the right of the header: { { text, onClick, width, tooltip } }.
     local right = frame
     for index = #(actions or {}), 1, -1 do
@@ -998,6 +1013,17 @@ function Builder:Row(left, right)
         divider:SetPoint("BOTTOM", frame, "BOTTOM", 0, 8)
         divider:SetColorTexture(1, 1, 1, 0.06)
     end
+    -- Every named setting goes in the search index (Find a setting).
+    local function Index(cfg)
+        if type(cfg) ~= "table" then return end
+        if cfg.type == "either" then
+            for _, option in ipairs(cfg.options or {}) do Index(option) end
+        elseif type(cfg.text) == "string" and cfg.text ~= "" then
+            UI.IndexSetting(self.panel, frame, cfg.text, cfg.tooltip, self.sectionTitle, cfg.hidden)
+        end
+    end
+    Index(left)
+    Index(right)
     -- A broken setting must not stop the rest of the settings from loading.
     for _, half in ipairs({ { leftRegion, left }, { rightRegion, right } }) do
         local ok, err = pcall(BuildHalf, half[1], half[2])

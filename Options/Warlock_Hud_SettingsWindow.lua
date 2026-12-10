@@ -53,6 +53,10 @@ local function UpdateScroll()
     if not scrollFrame or not contentHost then return end
     local height = PAGE_HEIGHT
     local top = contentHost:GetTop()
+    if Window.searching and Window.resultsHeight then
+        height = math.max(PAGE_HEIGHT, Window.resultsHeight)
+        top = nil
+    end
     for _, page in ipairs(pages) do
         if page.key == activeKey and top then
             local lowest = LowestBottom(page.panel, nil, 1)
@@ -98,6 +102,38 @@ function Window.AddPage(key, label, group, panel, options)
         groups[#groups + 1] = group
     end
     panel:Hide()
+    if frame then Window.Rebuild() end
+end
+
+-- Puts the pages in Warlock Kit's kind of order: sections grouped by what
+-- they are for. layout = { { group, { key, ... } }, ... } (group nil: above
+-- the first label). Pages it leaves out keep their group, after these.
+function Window.Arrange(layout)
+    local ordered, placed, newGroups = {}, {}, {}
+    for _, entry in ipairs(layout) do
+        local group = entry[1]
+        for _, key in ipairs(entry[2]) do
+            local page = pagesByKey[key]
+            if page and not placed[key] then
+                page.group = group
+                ordered[#ordered + 1] = page
+                placed[key] = true
+            end
+        end
+    end
+    for _, page in ipairs(pages) do
+        if not placed[page.key] then ordered[#ordered + 1] = page end
+    end
+    for index = #pages, 1, -1 do pages[index] = nil end
+    for index, page in ipairs(ordered) do pages[index] = page end
+    for index = #groups, 1, -1 do groups[groups[index]] = nil groups[index] = nil end
+    for _, page in ipairs(pages) do
+        if page.group and not newGroups[page.group] then
+            newGroups[page.group] = true
+            groups[page.group] = true
+            groups[#groups + 1] = page.group
+        end
+    end
     if frame then Window.Rebuild() end
 end
 
@@ -190,7 +226,10 @@ function Window.UpdatePreview()
     if not ok then geterrorhandler()(err) end
 end
 
+local HideResults -- (the search results, below)
+
 local function SelectPage(key)
+    if HideResults then HideResults() end
     local page = pagesByKey[key] or pages[1]
     if page and not PageVisible(page) then
         page = page.fallback and pagesByKey[page.fallback] or pages[1]
@@ -216,6 +255,257 @@ local function SelectPage(key)
     for _, button in ipairs(navButtons) do
         StyleNav(button, button.key == activeKey, button:IsMouseOver())
     end
+end
+
+---------------------------------------------------------------------------
+-- Find a setting (as in Warlock Kit): two or more letters in the header's
+-- search box list every matching setting from every page; click one to go
+-- to its page, scrolled to it, with the row lit briefly.
+---------------------------------------------------------------------------
+local searchBox, results
+local resultRows = {}
+local MAX_RESULTS = 40
+local RESULT_H = 34
+
+local function PageForPanel(panel)
+    for _, page in ipairs(pages) do
+        if page.panel == panel then return page end
+    end
+end
+
+local function Flash(row)
+    if not row then return end
+    if not row.whudFlash then
+        row.whudFlash = row:CreateTexture(nil, "OVERLAY")
+        row.whudFlash:SetAllPoints(row)
+        row.whudFlash:SetColorTexture(THEME.shadow[1], THEME.shadow[2], THEME.shadow[3], 0.35)
+    end
+    row.whudFlash:Show()
+    if C_Timer and C_Timer.After then
+        C_Timer.After(1.4, function() row.whudFlash:Hide() end)
+    end
+end
+
+local function GoTo(entry)
+    local page = PageForPanel(entry.panel)
+    if not page then return end
+    if searchBox then
+        searchBox:SetText("")
+        searchBox:ClearFocus()
+    end
+    SelectPage(page.key)
+    local function Scroll()
+        local top, rowTop = entry.panel:GetTop(), entry.row and entry.row:GetTop()
+        if scrollBar and top and rowTop then
+            local _, maximum = scrollBar:GetMinMaxValues()
+            scrollBar:SetValue(math.max(0, math.min(maximum or 0, top - rowTop - 40)))
+        end
+        Flash(entry.row)
+    end
+    if C_Timer and C_Timer.After then C_Timer.After(0.05, Scroll) else Scroll() end
+end
+
+HideResults = function()
+    Window.searching = nil
+    Window.resultsHeight = nil
+    if results then results:Hide() end
+end
+
+local function ResultRow(index)
+    local row = resultRows[index]
+    if row then return row end
+    row = CreateFrame("Button", nil, results)
+    row:SetSize(PAGE_WIDTH - 40, RESULT_H)
+    row.back = row:CreateTexture(nil, "BACKGROUND")
+    row.back:SetAllPoints(row)
+    row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    row.name:SetPoint("TOPLEFT", row, "TOPLEFT", 10, -4)
+    row.name:SetPoint("RIGHT", row, "RIGHT", -10, 0)
+    row.name:SetJustifyH("LEFT")
+    row.name:SetWordWrap(false)
+    row.where = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    row.where:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -3)
+    row.where:SetPoint("RIGHT", row, "RIGHT", -10, 0)
+    row.where:SetJustifyH("LEFT")
+    row.where:SetWordWrap(false)
+    row:SetScript("OnEnter", function(self)
+        self.back:SetColorTexture(THEME.hover[1], THEME.hover[2], THEME.hover[3], 0.9)
+        if self.entry and self.entry.tooltip then
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(self.entry.text, 1, 1, 1)
+            GameTooltip:AddLine(self.entry.tooltip, nil, nil, nil, true)
+            GameTooltip:Show()
+        end
+    end)
+    row:SetScript("OnLeave", function(self)
+        self.back:SetColorTexture(1, 1, 1, self.stripe)
+        GameTooltip:Hide()
+    end)
+    row:SetScript("OnClick", function(self) if self.entry then GoTo(self.entry) end end)
+    resultRows[index] = row
+    return row
+end
+
+local function Matches(query)
+    local named, described, seen = {}, {}, {}
+    local index = WarlockHudUI and WarlockHudUI.searchIndex or {}
+    for _, entry in ipairs(index) do
+        local page = PageForPanel(entry.panel)
+        local shown = page and PageVisible(page)
+            and (not entry.row or not entry.row.IsShown or entry.row:IsShown())
+        if shown and entry.hidden then
+            local ok, hidden = pcall(entry.hidden)
+            if ok and hidden then shown = false end
+        end
+        local id = page and (page.key .. "\1" .. entry.text .. "\1" .. (entry.section or ""))
+        if shown and not seen[id] then
+            local text = entry.text:lower()
+            if text:find(query, 1, true) or (entry.section or ""):lower():find(query, 1, true) then
+                seen[id] = true
+                named[#named + 1] = { entry = entry, page = page }
+            elseif entry.tooltip and entry.tooltip:lower():find(query, 1, true) then
+                seen[id] = true
+                described[#described + 1] = { entry = entry, page = page }
+            end
+        end
+    end
+    for _, match in ipairs(described) do named[#named + 1] = match end
+    return named
+end
+
+local function ShowResults(query)
+    if not results then
+        results = CreateFrame("Frame", nil, contentHost)
+        results:SetPoint("TOPLEFT", contentHost, "TOPLEFT", 0, 0)
+        results:SetSize(PAGE_WIDTH, PAGE_HEIGHT)
+        results.title = results:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        results.title:SetPoint("TOPLEFT", results, "TOPLEFT", 20, -18)
+        results.title:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+    end
+    Window.searching = true
+    for _, page in ipairs(pages) do page.panel:Hide() end
+    if previewHost then previewHost:Hide() end
+    viewHeight = PAGE_HEIGHT
+    scrollFrame:ClearAllPoints()
+    scrollFrame:SetPoint("TOPLEFT", frame, "TOPLEFT",
+        SIDEBAR_WIDTH + PADDING, -(TITLE_HEIGHT + PADDING))
+    scrollFrame:SetSize(PAGE_WIDTH, viewHeight)
+    local found = Matches(query)
+    local count = math.min(#found, MAX_RESULTS)
+    results.title:SetText(#found == 0 and ("No settings match \"" .. query .. "\".")
+        or (#found > MAX_RESULTS and ("First " .. MAX_RESULTS .. " of " .. #found .. " settings matching \"" .. query .. "\"")
+        or (#found == 1 and "1 setting" or (#found .. " settings")) .. " matching \"" .. query .. "\""))
+    local y = -44
+    for index = 1, count do
+        local row, match = ResultRow(index), found[index]
+        row.entry = match.entry
+        row.stripe = index % 2 == 1 and 0.035 or 0.015
+        row.back:SetColorTexture(1, 1, 1, row.stripe)
+        row.name:SetText(match.entry.text)
+        local where = match.page.label
+        if match.entry.section and match.entry.section ~= match.entry.text then
+            where = where .. "  >  " .. match.entry.section
+        end
+        row.where:SetText(where)
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", results, "TOPLEFT", 20, y)
+        row:Show()
+        y = y - RESULT_H - 2
+    end
+    for index = count + 1, #resultRows do resultRows[index]:Hide() end
+    Window.resultsHeight = -y + 16
+    results:Show()
+    if scrollBar then scrollBar:SetValue(0) end
+    for _, button in ipairs(navButtons) do StyleNav(button, false, button:IsMouseOver()) end
+    UpdateScroll()
+end
+
+local function CreateSearchBox()
+    local box = CreateFrame("EditBox", nil, frame)
+    box:SetSize(170, 18)
+    box:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -32, -4)
+    box:SetFrameLevel(frame:GetFrameLevel() + 10)
+    box:SetAutoFocus(false)
+    box:SetFontObject("GameFontHighlightSmall")
+    box:SetTextInsets(20, 6, 0, 0)
+    box:SetMaxLetters(40)
+    local back = box:CreateTexture(nil, "BACKGROUND")
+    back:SetAllPoints(box)
+    back:SetColorTexture(0, 0, 0, 0.55)
+    local edge = box:CreateTexture(nil, "BORDER")
+    edge:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", 0, 0)
+    edge:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", 0, 0)
+    edge:SetHeight(1)
+    edge:SetColorTexture(THEME.shadow[1], THEME.shadow[2], THEME.shadow[3], 0.8)
+    local glass = box:CreateTexture(nil, "OVERLAY")
+    glass:SetSize(12, 12)
+    glass:SetPoint("LEFT", box, "LEFT", 5, 0)
+    glass:SetTexture("Interface\\Common\\UI-Searchbox-Icon")
+    glass:SetVertexColor(THEME.chevron[1], THEME.chevron[2], THEME.chevron[3])
+    local placeholder = box:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    placeholder:SetPoint("LEFT", box, "LEFT", 20, 0)
+    placeholder:SetText("Find a setting")
+    local function Hint() placeholder:SetShown(box:GetText() == "" and not box:HasFocus()) end
+    box:SetScript("OnEditFocusGained", Hint)
+    box:SetScript("OnEditFocusLost", Hint)
+    box:SetScript("OnEscapePressed", function(self)
+        self:SetText("")
+        self:ClearFocus()
+    end)
+    box:SetScript("OnEnterPressed", function(self)
+        -- Enter goes to the first match.
+        local first = resultRows[1]
+        if Window.searching and first and first:IsShown() and first.entry then
+            GoTo(first.entry)
+        else
+            self:ClearFocus()
+        end
+    end)
+    box:SetScript("OnTextChanged", function(self)
+        Hint()
+        local query = (self:GetText() or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
+        if #query >= 2 then
+            ShowResults(query)
+        elseif Window.searching then
+            SelectPage(activeKey)
+        end
+    end)
+    searchBox = box
+    return box
+end
+
+local function OpenKeyBindings()
+    if InCombatLockdown() then
+        print("|cffff7a7aGrimoire:|r Key bindings open after combat.")
+        return
+    end
+    if Settings and Settings.OpenToCategory and Settings.KEYBINDINGS_CATEGORY_ID then
+        frame:Hide()
+        Settings.OpenToCategory(Settings.KEYBINDINGS_CATEGORY_ID)
+    else
+        print("|cffff7a7aGrimoire:|r Open Esc > Options > Keybindings and look for Grimoire.")
+    end
+end
+
+local function FootButton(parent, text, tooltip, onClick)
+    local button = CreateFrame("Button", nil, parent)
+    button:SetSize(SIDEBAR_WIDTH - 12, 20)
+    button.label = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    button.label:SetPoint("LEFT", button, "LEFT", 10, 0)
+    button.label:SetText(text)
+    button.label:SetTextColor(0.86, 0.86, 0.88)
+    local highlight = button:CreateTexture(nil, "HIGHLIGHT")
+    highlight:SetAllPoints(button)
+    highlight:SetColorTexture(THEME.hover[1], THEME.hover[2], THEME.hover[3], 0.85)
+    button:SetScript("OnClick", onClick)
+    button:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(text, 1, 1, 1)
+        GameTooltip:AddLine(tooltip, nil, nil, nil, true)
+        GameTooltip:Show()
+    end)
+    button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    return button
 end
 
 local function NavButton(parent)
@@ -305,13 +595,13 @@ local function CreateWindow()
 
     local version = AddonVersion()
     WarlockHudWindowChrome.Apply(frame,
-        "Grimoire Settings" .. (version and ("  |cff9a9aa0v" .. version .. "|r") or ""),
+        "Grimoire settings" .. (version and ("  |cff9a9aa0v" .. version .. "|r") or ""),
         function() frame:Hide() end, 0.97, "WarlockHudSettingsFrameClose")
 
     -- Drag by the title bar only, so page widgets keep their own mouse input.
     local titleBar = CreateFrame("Frame", nil, frame)
     titleBar:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
-    titleBar:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -28, 0)
+    titleBar:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -210, 0)
     titleBar:SetHeight(TITLE_HEIGHT)
     titleBar:EnableMouse(true)
     titleBar:RegisterForDrag("LeftButton")
@@ -349,7 +639,7 @@ local function CreateWindow()
 
     local nav = CreateFrame("Frame", nil, sidebar)
     nav:SetPoint("TOPLEFT", sidebar, "TOPLEFT", 4, -56)
-    nav:SetPoint("BOTTOMRIGHT", sidebar, "BOTTOMRIGHT", -5, 64)
+    nav:SetPoint("BOTTOMRIGHT", sidebar, "BOTTOMRIGHT", -5, 112)
     frame.nav = nav
 
     -- Status at the foot of the sidebar: the save hint, or a pending HUD
@@ -359,6 +649,26 @@ local function CreateWindow()
     footLine:SetPoint("BOTTOMLEFT", sidebar, "BOTTOMLEFT", 8, 58)
     footLine:SetPoint("BOTTOMRIGHT", sidebar, "BOTTOMRIGHT", -8, 58)
     footLine:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.2)
+    -- Move everything and Key bindings at the foot of the list, as in
+    -- Warlock Kit.
+    local keys = FootButton(sidebar, "Key bindings",
+        "Opens the game's key bindings; Grimoire's are under its own heading.", OpenKeyBindings)
+    keys:SetPoint("BOTTOMLEFT", sidebar, "BOTTOMLEFT", 6, 64)
+    local move = FootButton(sidebar, "Move everything",
+        "Shows every Grimoire piece on a grid so you can drag them where you want. Done (or /grim move) when you're finished.",
+        function()
+            if WarlockHudPlace and WarlockHudPlace.Toggle then
+                frame:Hide()
+                WarlockHudPlace.Toggle()
+            end
+        end)
+    move:SetPoint("BOTTOMLEFT", keys, "TOPLEFT", 0, 2)
+    local footTop = sidebar:CreateTexture(nil, "ARTWORK")
+    footTop:SetHeight(1)
+    footTop:SetPoint("BOTTOMLEFT", move, "TOPLEFT", 2, 4)
+    footTop:SetPoint("BOTTOMRIGHT", move, "TOPRIGHT", -2, 4)
+    footTop:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.2)
+    CreateSearchBox()
     hint = sidebar:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     hint:SetPoint("TOPLEFT", footLine, "BOTTOMLEFT", 2, -8)
     hint:SetWidth(SIDEBAR_WIDTH - 20)

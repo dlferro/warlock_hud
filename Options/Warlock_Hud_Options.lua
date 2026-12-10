@@ -1401,6 +1401,17 @@ SettingsWindow.AddPage("notifications", "Notifications", "Group", notifications)
 SettingsWindow.AddPage("profiles", "Profiles", "Profiles", profiles)
 SettingsWindow.AddPage("sharing", "Share Settings", "Profiles", sharingPanel)
 
+-- The sidebar in Warlock Kit's order: Grimoire's own pieces first, then the
+-- timers and bars, then group play, then the rest. A page added later
+-- without a place here keeps its own group, after these.
+SettingsWindow.Arrange({
+    { nil, { "overview" } },
+    { "Grimoire", { "general", "utilitybar", "shards", "stones", "buffs", "pethealth", "tapwise" } },
+    { "Timers", { "bars", "auras", "multitarget", "procs" } },
+    { "Group play", { "summons", "raidtools", "notifications" } },
+    { "More", { "review", "profiles", "sharing" } },
+})
+
 -- Blizzard's AddOns list keeps one launcher entry; every page lives in the
 -- Grimoire settings window.
 local launcher = CreateFrame("Frame")

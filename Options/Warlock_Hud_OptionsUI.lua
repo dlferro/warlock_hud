@@ -845,10 +845,10 @@ end
 ---------------------------------------------------------------------------
 UI.searchIndex = {}
 
-function UI.IndexSetting(panel, row, text, tooltip, section, hidden)
+function UI.IndexSetting(panel, row, text, tooltip, section, hidden, card)
     if type(text) ~= "string" or text == "" then return end
     UI.searchIndex[#UI.searchIndex + 1] = { panel = panel, row = row, text = text,
-        tooltip = type(tooltip) == "string" and tooltip or nil, section = section, hidden = hidden }
+        tooltip = type(tooltip) == "string" and tooltip or nil, section = section, hidden = hidden, card = card }
 end
 
 ---------------------------------------------------------------------------
@@ -871,13 +871,14 @@ end
 -- Records an item (frame may be nil for plain space) at the current y and
 -- moves y down by advance.
 function Builder:Place(frame, x, offset, advance)
-    local item = { frame = frame, x = x, offset = offset, advance = advance, when = self.when }
+    local item = { frame = frame, x = x, offset = offset, advance = advance, when = self.when,
+        card = self.card }
     self.items[#self.items + 1] = item
     if frame then
         frame:ClearAllPoints()
         frame:SetPoint("TOPLEFT", self.panel, "TOPLEFT", x, self.y + offset)
     end
-    if item.when and not self.hooked then
+    if (item.when or item.card) and not self.hooked then
         self.hooked = true
         AddRefresher(function() self:Layout() end)
     end
@@ -885,13 +886,39 @@ function Builder:Place(frame, x, offset, advance)
     return item
 end
 
+-- Cards (Warlock Kit's groups inside a section): the box behind a card
+-- runs from its title to its last shown item.
+local CARD_PAD = 8
+
+local function PlaceCard(builder, card)
+    local back = card.back
+    if not card.layTop or not card.headerShown then
+        back:Hide()
+        return
+    end
+    local bottom = card.layBottom or (card.layTop - 30)
+    back:ClearAllPoints()
+    back:SetPoint("TOPLEFT", builder.panel, "TOPLEFT", PAD - CARD_PAD, card.layTop + 2)
+    back:SetSize(builder.width + CARD_PAD * 2, math.max(30, card.layTop - bottom + 4))
+    back:Show()
+end
+
 function Builder:Layout()
     local y = self.startY
+    for _, card in ipairs(self.cards or {}) do
+        card.layTop, card.layBottom, card.headerShown = nil, nil, false
+    end
     for _, item in ipairs(self.items) do
         local shown = true
         if item.when then
             local ok, value = pcall(item.when)
             shown = not ok or value and true or false
+        end
+        -- A folded card shows only its title.
+        if shown and item.card and not item.cardHeader and not item.card.open then shown = false end
+        if item.cardHeader and shown then
+            item.card.layTop = y + item.offset
+            item.card.headerShown = true
         end
         if item.frame then
             item.frame:SetShown(shown)
@@ -900,8 +927,99 @@ function Builder:Layout()
                 item.frame:SetPoint("TOPLEFT", self.panel, "TOPLEFT", item.x, y + item.offset)
             end
         end
-        if shown then y = y - item.advance end
+        if shown then
+            y = y - item.advance
+            local card = item.cardHeader or item.card
+            if card and card.headerShown then card.layBottom = y end
+        end
     end
+    for _, card in ipairs(self.cards or {}) do PlaceCard(self, card) end
+end
+
+-- A card: a titled box around the items that follow, up to the next Card,
+-- Section or EndCard (as Warlock Kit draws the groups on its pages).
+-- tooltip: hover text for the title. opts.fold: starts folded away under
+-- its title, for settings few people need (click the title to open it).
+function Builder:Card(title, tooltip, opts)
+    self:EndCard()
+    opts = opts or {}
+    local card = { title = title, open = not opts.fold }
+    local back = CreateFrame("Frame", nil, self.panel)
+    back:SetFrameLevel(math.max(0, (self.panel:GetFrameLevel() or 1)))
+    local fill = back:CreateTexture(nil, "BACKGROUND", nil, -6)
+    fill:SetAllPoints(back)
+    fill:SetColorTexture(1, 1, 1, 0.025)
+    local edgeColor = THEME and THEME.shadow or { 0.58, 0.42, 0.86 }
+    for _, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
+        local line = back:CreateTexture(nil, "BACKGROUND", nil, -5)
+        line:SetColorTexture(edgeColor[1], edgeColor[2], edgeColor[3], 0.35)
+        if side == "TOP" or side == "BOTTOM" then
+            line:SetHeight(1)
+            line:SetPoint(side .. "LEFT", back, side .. "LEFT")
+            line:SetPoint(side .. "RIGHT", back, side .. "RIGHT")
+        else
+            line:SetWidth(1)
+            line:SetPoint("TOP" .. side, back, "TOP" .. side)
+            line:SetPoint("BOTTOM" .. side, back, "BOTTOM" .. side)
+        end
+    end
+    back:Hide()
+    card.back = back
+
+    local header = CreateFrame("Button", nil, self.panel)
+    header:SetSize(self.width, 28)
+    local label = Font(header, "GameFontNormal")
+    label:SetPoint("LEFT", header, "LEFT", opts.fold and 18 or 4, 0)
+    label:SetText(title)
+    local light = THEME and THEME.accentLight or GOLD
+    label:SetTextColor(light[1], light[2], light[3])
+    if opts.fold then
+        local chevron = WarlockHudWindowChrome.Chevron(header, 11, 6, card.open and "DOWN" or "RIGHT")
+        chevron:SetPoint("LEFT", header, "LEFT", 4, 0)
+        local hint = Font(header, "GameFontDisableSmall")
+        hint:SetPoint("LEFT", label, "RIGHT", 8, 0)
+        local function Show()
+            WarlockHudWindowChrome.ChevronArt(chevron, card.open and "DOWN" or "RIGHT")
+            hint:SetText(card.open and "" or "click to show")
+        end
+        function card.SetOpen(open)
+            card.open = open and true or false
+            Show()
+            self:Layout()
+            if WarlockHudSettingsWindow and WarlockHudSettingsWindow.Refresh then
+                WarlockHudSettingsWindow.Refresh()
+            end
+        end
+        header:SetScript("OnClick", function() card.SetOpen(not card.open) end)
+        local highlight = header:CreateTexture(nil, "HIGHLIGHT")
+        highlight:SetAllPoints(header)
+        highlight:SetColorTexture(1, 1, 1, 0.04)
+        Show()
+    end
+    if tooltip then
+        Tooltip(header, title, tooltip)
+        if opts.fold then
+            -- Tooltip replaced OnEnter; the click still folds.
+            header:SetScript("OnClick", function() card.SetOpen(not card.open) end)
+        end
+    end
+    UI.IndexSetting(self.panel, header, title, tooltip, self.sectionTitle)
+    local item = self:Place(header, PAD, 0, 30)
+    item.cardHeader = card
+    item.card = nil
+    self.cards = self.cards or {}
+    self.cards[#self.cards + 1] = card
+    self.card = card
+    self.cardTitle = title
+    return card
+end
+
+-- Ends the current card (a gap under it).
+function Builder:EndCard()
+    if not self.card then return end
+    self.card = nil
+    self.cardTitle = nil
+    self:Place(nil, 0, 0, 14)
 end
 
 -- Builds fn(b) so its items show only while predicate() is true (and any
@@ -933,6 +1051,7 @@ function Builder:Under(predicate)
 end
 
 function Builder:Section(title, tooltip, actions)
+    self:EndCard()
     local frame = CreateFrame("Frame", nil, self.panel)
     frame:SetSize(self.width, HEADER_H)
     local label = Font(frame, "GameFontNormal")
@@ -1019,7 +1138,7 @@ function Builder:Row(left, right)
         if cfg.type == "either" then
             for _, option in ipairs(cfg.options or {}) do Index(option) end
         elseif type(cfg.text) == "string" and cfg.text ~= "" then
-            UI.IndexSetting(self.panel, frame, cfg.text, cfg.tooltip, self.sectionTitle, cfg.hidden)
+            UI.IndexSetting(self.panel, frame, cfg.text, cfg.tooltip, self.cardTitle or self.sectionTitle, cfg.hidden, self.card)
         end
     end
     Index(left)

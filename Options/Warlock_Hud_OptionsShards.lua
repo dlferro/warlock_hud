@@ -22,7 +22,10 @@ function WarlockHudOptionsShards.Build(context)
     local onUtilityBar = function() return WarlockHudOptionsModes.UtilityShards() end
     local function KeepBag() return Profile().shardKeepFromBag ~= false end
 
-    b:Section("Keep", "Trimming (the shard orb's red badge, the shard icon, its key binding or the macro below) deletes one shard above what you keep, regular bags first.")
+    -- Laid out as Warlock Kit lays out a page: related settings in titled
+    -- cards, the fine-tuning folded away, longer explanations in tooltips.
+    -- The deletion warning stays in plain sight.
+    b:Card("Keeping shards", "Trimming (the shard orb's red badge, the shard icon, its key binding or the macro under Trim while you cast) deletes one shard above what you keep, regular bags first.")
     b:Row({ type = "dropdown", text = "Keep", rebuild = false, menuWidth = 170,
             values = { { key = "bag", label = "A full soul bag" }, { key = "count", label = "This many" } },
             tooltip = "A full soul bag: keep as many shards as your largest equipped soul bag holds. This many: keep the number you set.",
@@ -39,13 +42,25 @@ function WarlockHudOptionsShards.Build(context)
     local warning = b:Note("Trimming permanently deletes one shard per press. It stops at what you keep and also works in combat.")
     warning:SetTextColor(1, 0.65, 0.25)
 
-    b:Section("Warnings")
+    local function Colouring() return Profile().shardWarningsEnabled ~= false end
+    b:Card("Shard count colours", "Red when you are low on shards, yellow when you have more than your soul bag holds or shards sit in regular bags.")
     b:Row({ type = "toggle", text = "Colour the shard count", key = "shardWarningsEnabled", onChange = RefreshShardWarning,
-            tooltip = "Red when you are low on shards, yellow when you have more than your soul bag holds or shards sit in regular bags. The exact counts are under Advanced." },
-        { type = "spacer" })
+            tooltip = "Red when you are low on shards, yellow when you have more than your soul bag holds or shards sit in regular bags. The exact counts are under Warning counts." },
+        { type = "toggle", text = "Yellow when the bag overflows", key = "shardHighFromBag", default = true,
+            onChange = RefreshShardWarning, hidden = function() return not Colouring() end,
+            tooltip = "Yellow when you have more shards than your largest soul bag holds, or shards sit in regular bags while a soul bag is equipped. Off, or without a soul bag, the Yellow at or above count applies." })
+
+    -- The exact counts matter only while the count is coloured.
+    b:Under(Colouring):Card("Warning counts", "The exact counts for the red and yellow shard count.", { fold = true })
+    b:Under(Colouring):Row({ type = "slider", text = "Red at or below", key = "shardLowThreshold", onChange = RefreshShardWarning,
+            limits = function() return 0, math.max(0, ((Profile() or {}).shardHighThreshold or 1) - 1) end },
+        { type = "slider", text = "Yellow at or above", key = "shardHighThreshold", onChange = RefreshShardWarning,
+            limits = function() return ((Profile() or {}).shardLowThreshold or 0) + 1, 64 end,
+            hidden = function() return BagOverrides("shardHighFromBag") end })
+
     -- Trim while casting: a macro line or key binding is the press the game
     -- requires for each delete.
-    b:Section("Trim while you cast", "Life Tap works in the macro too. Or bind a key: Key Bindings > Grimoire > Trim one Soul Shard.")
+    b:Card("Trim while you cast", "Life Tap works in the macro too. Or bind a key: Key Bindings > Grimoire > Trim one Soul Shard.", { fold = true })
     local box = b:Custom(52)
     local label = box:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     label:SetPoint("TOPLEFT", box, "TOPLEFT", 14, -8)
@@ -73,7 +88,21 @@ function WarlockHudOptionsShards.Build(context)
     macroBox:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
     macroBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
 
-    b:Space(6)
+    -- The standalone icon matters only while neither the orb nor the
+    -- Utility Bar row stands in for it.
+    local function IconShown()
+        local enabled = Profile().enabled.soulshards
+        if enabled ~= nil then return enabled == true end
+        return api.FeatureSpellLearned and api.FeatureSpellLearned("soulshards") == true
+    end
+    local ib = b:Under(function() return not onUtilityBar() end)
+    ib:Card("Shard icon", "Used while the shard orb is off and the Utility Bar is not a row with its Shards button. Hidden until Drain Soul is learned by default; turn it on early to place it in Edit Mode.")
+    ib:Row({ type = "toggle", text = "Show the shard icon", get = IconShown,
+            set = function(value) Profile().enabled.soulshards = value and true or false end },
+        { type = "slider", text = "Icon size", key = "shardSize", min = 16, max = 64,
+            hidden = function() return not IconShown() end })
+    b:EndCard()
+
     b:Buttons({
         UI.ResetButton("Soul Shards", function()
             local defaults = DefaultProfile()
@@ -90,32 +119,5 @@ function WarlockHudOptionsShards.Build(context)
             MarkChanged()
         end),
     })
-
-    -- The standalone icon matters only while neither the orb nor the
-    -- Utility Bar row stands in for it.
-    local function IconShown()
-        local enabled = Profile().enabled.soulshards
-        if enabled ~= nil then return enabled == true end
-        return api.FeatureSpellLearned and api.FeatureSpellLearned("soulshards") == true
-    end
-    local ib = b:Under(function() return not onUtilityBar() end)
-    ib:Section("Shard icon", "Used while the shard orb is off and the Utility Bar is not a row with its Shards button. Hidden until Drain Soul is learned by default; enable it early to place it in Edit Mode.")
-    ib:Row({ type = "toggle", text = "Show the shard icon", get = IconShown,
-            set = function(value) Profile().enabled.soulshards = value and true or false end },
-        { type = "slider", text = "Icon size", key = "shardSize", min = 16, max = 64,
-            hidden = function() return not IconShown() end })
-
-    -- The exact counts matter only while the count is coloured.
-    local adv = WarlockHudOptionsAdvanced(shards, b, "Advanced: warning counts",
-        function() return Profile().shardWarningsEnabled ~= false end)
-    adv:Row({ type = "slider", text = "Red at or below", key = "shardLowThreshold", onChange = RefreshShardWarning,
-            limits = function() return 0, math.max(0, ((Profile() or {}).shardHighThreshold or 1) - 1) end },
-        { type = "slider", text = "Yellow at or above", key = "shardHighThreshold", onChange = RefreshShardWarning,
-            limits = function() return ((Profile() or {}).shardLowThreshold or 0) + 1, 64 end,
-            hidden = function() return BagOverrides("shardHighFromBag") end })
-    adv:Row({ type = "toggle", text = "Yellow when the bag overflows", key = "shardHighFromBag", default = true,
-            onChange = RefreshShardWarning,
-            tooltip = "Yellow when you have more shards than your largest soul bag holds, or shards sit in regular bags while a soul bag is equipped. Off, or without a soul bag, the Yellow at or above count applies." },
-        { type = "spacer" })
     return shards
 end

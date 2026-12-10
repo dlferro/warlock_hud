@@ -294,6 +294,7 @@ local function GoTo(entry)
         searchBox:ClearFocus()
     end
     SelectPage(page.key)
+    if entry.card and not entry.card.open and entry.card.SetOpen then entry.card.SetOpen(true) end
     local function Scroll()
         local top, rowTop = entry.panel:GetTop(), entry.row and entry.row:GetTop()
         if scrollBar and top and rowTop then
@@ -351,8 +352,10 @@ local function Matches(query)
     local index = WarlockHudUI and WarlockHudUI.searchIndex or {}
     for _, entry in ipairs(index) do
         local page = PageForPanel(entry.panel)
+        -- (A row in a folded card counts as shown: going to it opens the card.)
+        local folded = entry.card and not entry.card.open
         local shown = page and PageVisible(page)
-            and (not entry.row or not entry.row.IsShown or entry.row:IsShown())
+            and (folded or not entry.row or not entry.row.IsShown or entry.row:IsShown())
         if shown and entry.hidden then
             local ok, hidden = pcall(entry.hidden)
             if ok and hidden then shown = false end

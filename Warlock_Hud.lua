@@ -1434,6 +1434,15 @@ local function ChosenDemon(forSacrifice, sacrificeBuild)
     return known[1]
 end
 
+-- After Demonic Sacrifice, summoning a demon ends the sacrifice buff, so
+-- the reminder stays quiet while it is up (Affliction plays this way). Only
+-- Demonic Pact (the Demonology capstone, which needs Soul Link) keeps the
+-- sacrifice through a summon; as Warlock Kit does, that is read as Soul
+-- Link known with Demonology the leading tree.
+function missingBar.KeepsDemonAfterSacrifice()
+    return HighestKnownSpell({ "Soul Link" }) ~= nil and TreeKey() == "demonology"
+end
+
 -- /grim debug demon: how the demon reminder picks its demon.
 function missingBar.DemonDebug()
     local function Say(text) print("|cff9482c9Grimoire demon:|r " .. text) end
@@ -1650,7 +1659,10 @@ local function MissingBarAction(key)
             return { type = "spell", spell = "Demonic Sacrifice",
                 label = "Cast Demonic Sacrifice" }
         end
-        local forSacrifice = stage == "summon_sacrifice"
+        -- With a sacrifice build and no Demonic Pact, the only demon worth
+        -- summoning is the one to sacrifice.
+        local forSacrifice = stage == "summon_sacrifice" or (stage == nil
+            and KnownSpellID(18788) == true and not missingBar.KeepsDemonAfterSacrifice())
         local name = ChosenDemon(forSacrifice, KnownSpellID(18788) == true)
         return name and { type = "spell", spell = "Summon " .. name,
             label = "Summon " .. name .. (forSacrifice and " to sacrifice" or "")
@@ -2332,7 +2344,9 @@ local function UpdateDemonology()
                 else
                     stage = "sacrifice"
                 end
-            elseif sacrificeUp and pet == false then stage = "summon" end
+            elseif sacrificeUp and pet == false and missingBar.KeepsDemonAfterSacrifice() then
+                stage = "summon"
+            end
         elseif allSacrificesInactive and pet == false then
             stage = "summon"
         end

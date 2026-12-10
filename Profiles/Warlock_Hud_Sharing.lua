@@ -27,6 +27,8 @@ local sections = {
         manaBarTextX="number", manaBarTextY="number", manaBarGap="number",
         hudFontFace="string", tapwiseFontFace="string", sayaadPick="string",
         manaBarFontFace="string",
+        castTicks="boolean", castTicksGold="boolean", wrackBonus="boolean", wrackGaps="boolean",
+        wrackNightfall="boolean", wrackCount="boolean", wrackAgonyStages="boolean",
         procStyle="string", procOverlayScale="number", procArtColor="stringmap", procArtTimer="boolean",
         restockEnabled="boolean", restockGoldCap="number",
         fontFace="string", multiTargetFontFace="string",

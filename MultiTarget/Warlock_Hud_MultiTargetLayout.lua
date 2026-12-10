@@ -3,13 +3,18 @@ WarlockHudMultiTargetLayout = {}
 
 function WarlockHudMultiTargetLayout.New(getRows, dotSlots, iconSize, rowHeight,
     profile, getScrollFrames, markPending)
-    local ICON_SIZE, ROW_HEIGHT = iconSize, rowHeight
+    local ICON_SIZE = iconSize
+    -- rowHeight: a number, or a function (the Bars style makes rows taller).
+    local function RowHeight()
+        if type(rowHeight) == "function" then return rowHeight() end
+        return rowHeight
+    end
     local Profile = profile
 
     local function UpdateScrollRange(height, present)
         local scrollFrame, _, scrollBar = getScrollFrames()
         local viewportHeight = height - 57
-        local maxScroll = math.max(0, present * ROW_HEIGHT - viewportHeight)
+        local maxScroll = math.max(0, present * RowHeight() - viewportHeight)
         scrollBar:SetMinMaxValues(0, maxScroll)
         scrollBar:SetShown(maxScroll > 0)
         if scrollBar:GetValue() > maxScroll then scrollBar:SetValue(maxScroll) end
@@ -23,13 +28,14 @@ function WarlockHudMultiTargetLayout.New(getRows, dotSlots, iconSize, rowHeight,
         local displayWidth = width - 20
         local healthWidth = displayWidth - 44
         local profile = Profile()
-        local showIcons = not profile or profile.multiDotShowIcons ~= false
+        local showIcons = (not profile or profile.multiDotShowIcons ~= false)
+            and not WarlockHudMultiTargetBars.On(profile)
         local iconWidth = showIcons and (dotSlots() * (ICON_SIZE + 3) + 3) or 0
         local showExecute = profile and profile.enabled
             and profile.enabled.executeMarker ~= false
         local showExecute35 = profile and profile.enabled
             and profile.enabled.executeMarker35 ~= false
-        local step = ROW_HEIGHT
+        local step = RowHeight()
         local present = 0
         for _, row in ipairs(getRows()) do
             if row.present and not row.clickable then present = present + 1 end

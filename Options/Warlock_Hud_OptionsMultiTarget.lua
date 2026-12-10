@@ -52,9 +52,25 @@ function WarlockHudOptionsMultiTarget.Build(context)
             tooltip = "Personal threat: LOW / MED / HIGH. A grey dash means unavailable." },
         { type = "toggle", text = "Predicted DoT damage", key = "multiDotDamageEnabled", default = true,
           onChange = Refresh, tooltip = "Approximate remaining DoT damage on each row. Damage is estimated." })
-    on:Row({ type = "toggle", text = "DoT icons", key = "multiDotShowIcons", default = true, onChange = Refresh,
-            tooltip = "Hide or show the native DoT icons in each row. Visual changes wait until safe." },
-        { type = "spacer" })
+    local function Bars() return Profile().multiDotStyle ~= "icons" end
+    on:Section("DoT display")
+    on:Row({ type = "dropdown", text = "Style", disabled = NotInCombat, onChange = Refresh,
+            values = { { key = "bars", label = "Bars" }, { key = "icons", label = "Icons" } },
+            get = function() return Profile().multiDotStyle == "icons" and "icons" or "bars" end,
+            set = function(value) Profile().multiDotStyle = value end,
+            tooltip = "Bars: a draining bar for each of your DoTs under the enemy, with its name and time left. Icons: a small icon per DoT beside the name, as before. Rows stay clickable either way; changing it rebuilds the window out of combat." },
+        { type = "toggle", text = "DoT icons", key = "multiDotShowIcons", default = true, onChange = Refresh,
+          hidden = Bars,
+          tooltip = "Hide or show the native DoT icons in each row. Visual changes wait until safe." })
+    on:Row({ type = "slider", text = "Bar height", key = "multiDotBarHeight", default = 14, min = 10, max = 24,
+            disabled = NotInCombat, onChange = Refresh, hidden = function() return not Bars() end,
+            tooltip = "Height of each DoT bar. Rebuilds the window out of combat." },
+        { type = "dropdown", text = "Bar order", disabled = NotInCombat, onChange = Refresh,
+          hidden = function() return not Bars() end,
+          values = { { key = "order", label = "Target DoTs order" }, { key = "soonest", label = "Soonest to run out first" } },
+          get = function() return Profile().multiDotBarSort == "soonest" and "soonest" or "order" end,
+          set = function(value) Profile().multiDotBarSort = value end,
+          tooltip = "Target DoTs order: the order of your Target DoTs row, each DoT in its own colour. Soonest to run out first: the game sorts the bars by time left, so they share one colour." })
 
     on:Section("Appearance")
     on:Row(Percent("Window scale", "multiDotWindowScale", 50, Refresh),

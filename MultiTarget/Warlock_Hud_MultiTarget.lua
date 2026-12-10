@@ -79,7 +79,8 @@ end
 
 local function NameWidth(displayWidth, profile)
     local iconWidth = 0
-    if not profile or profile.multiDotShowIcons ~= false then
+    if (not profile or profile.multiDotShowIcons ~= false)
+        and not WarlockHudMultiTargetBars.On(profile) then
         iconWidth = DOT_SLOTS * (ICON_SIZE + 3) + 3
     end
     return math.max(42, displayWidth - 45 - iconWidth - 6)
@@ -115,7 +116,7 @@ local function ApplyAppearance()
             tonumber(p.multiDotWindowScale) or 1))
         SetWindowScale(nextScale)
         local showThreat = p.multiDotThreatIndicator ~= false
-        local showIcons = p.multiDotShowIcons ~= false
+        local showIcons = p.multiDotShowIcons ~= false or WarlockHudMultiTargetBars.On(p)
         for _, row in ipairs(rows) do
             row.threatLabel:SetShown(showThreat)
             row.threatDot:SetShown(showThreat)
@@ -305,7 +306,8 @@ end
 
 local CompactRows = WarlockHudMultiTargetLayout.New(function() return rows end,
     function() return DOT_SLOTS end, ICON_SIZE,
-    ROW_HEIGHT, Profile, function() return scrollFrame, scrollContent, scrollBar end,
+    function() return ROW_HEIGHT end, Profile,
+    function() return scrollFrame, scrollContent, scrollBar end,
     function() pending = true end)
 
 -- The two spread DoTs for modifier clicks: Corruption, then the spec's
@@ -520,6 +522,10 @@ local function Build()
     clickMode = p.multiDotClickable ~= false
     DOT_KEYS = api.GetMultiTargetEffectOrder()
     DOT_SLOTS = #DOT_KEYS
+    -- Bars style rows are taller (Warlock_Hud_MultiTargetBars.lua).
+    ROW_HEIGHT = WarlockHudMultiTargetBars.RowHeight(p, DOT_SLOTS)
+    WarlockHudMultiTargetBars.builtSig = WarlockHudMultiTargetBars.Signature(p)
+    local barsMode = WarlockHudMultiTargetBars.On(p)
     local active = {}
     for _, key in ipairs(DOT_KEYS) do active[key] = true end
     if not C_AddOns or not C_AddOns.LoadAddOn then
@@ -642,7 +648,13 @@ local function Build()
         local current = Profile()
         current.multiDotWidth, current.multiDotHeight = newWidth, newHeight
     end)
-    resize:SetScript("OnDragStop", function() resizing = false end)
+    resize:SetScript("OnDragStop", function()
+        resizing = false
+        -- Bars are sized when built: rebuild them at the new width.
+        if WarlockHudMultiTargetBars.On(Profile()) and C_Timer then
+            C_Timer.After(0, function() WarlockHudMultiTarget.Refresh() end)
+        end
+    end)
     scrollFrame = CreateFrame("ScrollFrame", FrameName("WarlockHudMultiTargetScroll"), root)
     scrollFrame:SetPoint("TOPLEFT", root, "TOPLEFT", 7, -50)
     scrollFrame:SetSize(width - 16, height - 57)
@@ -845,7 +857,9 @@ local function Build()
         row:SetThreat("UNKNOWN")
         rows[i] = row
         local positions = DotOrder(p)
-        for _, key in ipairs(DOT_KEYS) do
+        local barsBuilt = barsMode and WarlockHudMultiTargetBars.Setup(row, p,
+            positions, active, SPELLS, SLOT_KEYS)
+        for _, key in ipairs(barsBuilt and {} or DOT_KEYS) do
             local preview = api.GetDotDefaultSpell(key)
             if not preview then
                 for _, spell in ipairs(SPELLS) do
@@ -869,7 +883,7 @@ local function Build()
             end
         end
         if source ~= "ghost" then
-            for _, spell in ipairs(SPELLS) do
+            for _, spell in ipairs(barsBuilt and {} or SPELLS) do
                 if spell.group ~= 2 and active[SLOT_KEYS[spell.slot]]
                     and WarlockHudSpecAuras.Tracked(p, spell.name) then
                     CreateAuraSlot(row, spell, positions[SLOT_KEYS[spell.slot]], size)
@@ -909,7 +923,8 @@ local function Refresh()
         or builtFontFace ~= p.multiTargetFontFace
         or builtFontSize ~= p.fontMultiTargetSize
         or builtTimerFontSize ~= p.fontMultiTargetTimerSize
-        or builtClickMode ~= (p.multiDotClickable ~= false)) then
+        or builtClickMode ~= (p.multiDotClickable ~= false)
+        or WarlockHudMultiTargetBars.builtSig ~= WarlockHudMultiTargetBars.Signature(p)) then
         RetireWindow()
     end
     UpdateClickSpells()

@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Grimoire
 ## Notes: Warlock HUD: auras, cooldowns, Soul Shards and tools, with profiles
-## Version: 1.2.0-bars102
+## Version: 1.2.0-bars103
 ## SavedVariables: WarlockHudDB
 ## IconTexture: Interface\Icons\INV_Misc_Book_06
 
@@ -22,6 +22,7 @@ Bars/Warlock_Hud_Bars.lua
 MultiTarget/Warlock_Hud_MultiTargetIdentity.lua
 MultiTarget/Warlock_Hud_MultiTargetLayout.lua
 MultiTarget/Warlock_Hud_MultiTargetAuras.lua
+MultiTarget/Warlock_Hud_MultiTargetBars.lua
 MultiTarget/Warlock_Hud_MultiTargetProbe.lua
 MultiTarget/Warlock_Hud_MultiTargetDamage.lua
 MultiTarget/Warlock_Hud_MultiTarget.lua

@@ -431,16 +431,35 @@ local function HideOther(frame)
     pcall(frame.Hide, frame)
 end
 
+local visibilityHooked = false
+
 function CB.ApplyHiding()
+    -- And when EllesmereUI fades its bar back in (SetElementVisibility).
+    local eui = _G.EllesmereUI
+    if not visibilityHooked and hooksecurefunc and type(eui) == "table"
+        and type(eui.SetElementVisibility) == "function" then
+        visibilityHooked = true
+        pcall(hooksecurefunc, eui, "SetElementVisibility", function(frame, visible)
+            local kind = visible and frame and hooked[frame]
+            if kind and WantHidden(kind) then HideOther(frame) end
+        end)
+    end
     for _, entry in ipairs(OTHERS) do
         local ok, frame = pcall(entry.get)
         if ok and type(frame) == "table" and frame.HookScript then
             if not hooked[frame] then
-                hooked[frame] = true
                 local kind = entry.kind
-                pcall(frame.HookScript, frame, "OnShow", function(self)
+                hooked[frame] = kind
+                local function Check(self)
                     if WantHidden(kind) then HideOther(self) end
-                end)
+                end
+                pcall(frame.HookScript, frame, "OnShow", Check)
+                -- EllesmereUI never hides its cast bar between casts: it
+                -- fades it to alpha 0 and calls Show() again on the next
+                -- cast, which fires no OnShow. Catch the Show call itself.
+                if hooksecurefunc and type(frame.Show) == "function" then
+                    pcall(hooksecurefunc, frame, "Show", Check)
+                end
             end
             local okS, shown = pcall(frame.IsShown, frame)
             if WantHidden(entry.kind) and okS and Plain(shown) and shown then HideOther(frame) end

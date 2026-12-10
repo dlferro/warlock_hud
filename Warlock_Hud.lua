@@ -1815,6 +1815,20 @@ local function ReadConsumableEffect(effect)
         if not ok or (issecretvalue and issecretvalue(aura)) then return nil end
         if aura then return true end
     end
+    -- None of the known effect IDs: look the buff up by name, and remember
+    -- its ID (Forever's elixir effects often differ from classic's).
+    if effect.names and C_UnitAuras.GetAuraDataBySpellName then
+        for _, name in ipairs(effect.names) do
+            local ok, aura = pcall(C_UnitAuras.GetAuraDataBySpellName, "player", name, "HELPFUL")
+            if ok and aura and not (issecretvalue and issecretvalue(aura)) then
+                local spellID = aura.spellId
+                if type(spellID) == "number" and not (issecretvalue and issecretvalue(spellID)) then
+                    effect.ids[spellID] = true
+                end
+                return true
+            end
+        end
+    end
     return false
 end
 

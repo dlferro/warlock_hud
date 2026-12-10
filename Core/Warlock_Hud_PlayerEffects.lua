@@ -127,7 +127,7 @@ WarlockHudPlayerEffects = {
         { key = "spelldamage", label = "Spell Damage Elixir",
             names = { "Lesser Arcane Elixir", "Arcane Elixir", "Greater Arcane Elixir" },
             ids = { [1250971] = true, [439959] = true, [11390] = true,
-                [16889] = true }, itemID = 13454 },
+                [16889] = true, [17539] = true }, itemID = 13454 },
         { key = "shadow", label = "Shadow Damage Elixir",
             names = { "Shadow Power", "Elixir of Shadow Power" },
             ids = { [11474] = true }, itemID = 9264 },

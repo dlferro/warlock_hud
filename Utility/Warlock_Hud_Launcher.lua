@@ -436,12 +436,13 @@ local function UpdateFixits()
         -- Consumes, in the bar's order, only when one is in your bags.
         local consume = {}
         for _, key in ipairs(api.ConsumeKeys or {}) do consume[key] = true end
-        -- The main hand holds one coating, so the stone and the oil share
-        -- one button: the first that you can apply.
+        -- With nothing on the weapon, the stone and the oil both show so
+        -- you can pick either; applying one clears both. A coating that is
+        -- running out still gets one renew button (below).
         local WEAPON = { wizardoil = true, weaponoil = true }
         local weaponDone = false
         for _, key in ipairs(api.MissingList and api.MissingList() or {}) do
-            local action = consume[key] and not (WEAPON[key] and weaponDone) and api.MissingBarAction(key)
+            local action = consume[key] and api.MissingBarAction(key)
             if action then
                 extra[#extra + 1] = { key = key, action = action }
                 if WEAPON[key] then weaponDone = true end

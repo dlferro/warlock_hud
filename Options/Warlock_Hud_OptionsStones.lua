@@ -40,6 +40,11 @@ function WarlockHudOptionsStones.Build(context)
             "Supplied means a completed trade was recorded; current possession is unknown. The chat line for a trade is on the Notifications page."),
         Stone("Auto-place one in trades", "autoPlaceHealthstone", false,
             "Only in an empty trade with a matched group member. You must press Accept yourself."))
+    b:Row(Stone("Healthstone button on the trade window", "tradeHealthstoneButton", true,
+            "A Healthstone button beside your portrait in the trade window. Click it to put your biggest Healthstone in the trade; with none in your bags it makes one of your best rank (1 Soul Shard) and puts that in. You still press Accept yourself.",
+            function()
+                if WarlockHudTradeHealthstoneUpdate then WarlockHudTradeHealthstoneUpdate() end
+            end))
     local tracked = b:Under(StoneOn("distributionTracker"))
     tracked:Status(function()
         return WarlockHudDistributionSummary and WarlockHudDistributionSummary()

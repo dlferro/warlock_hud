@@ -118,7 +118,7 @@ local ICON_HELP = {
     ubstones = "Click: use or create your favorite (a Healthstone at first). Right-click: the list.",
     ubsacrifice = "Click: Demonic Sacrifice. Shows once it is talented.",
     ubsummon = "Click: Ritual of Summoning. Pulses while someone waits; right-click opens the summon queue.",
-    ubwindows = "Row style only (the ring uses the orb). Click: summon queue. Right-click: show or hide Multi-Target DoTs.",
+    ubwindows = "Row style only (the ring uses the orb). Click: summon queue. Right-click: show or hide DoT Bars.",
 }
 
 local function Profile()
@@ -1086,7 +1086,7 @@ local function ResetPageButton(parent, pageName, reset, x, y)
 end
 
 local general = Panel("Grimoire - General", false)
-local multiDotPanel = Panel("Grimoire - Multi-Target DoTs", false)
+local multiDotPanel = Panel("Grimoire - DoT Bars", false)
 WarlockHudOptionsMultiTarget.Build({
     multiDotPanel = multiDotPanel,
     Text = Text,
@@ -1257,7 +1257,7 @@ local SettingsWindow = WarlockHudSettingsWindow
 SettingsWindow.AddPage("overview", "Overview", nil, about)
 SettingsWindow.AddPage("general", "General", "HUD", general)
 SettingsWindow.AddPage("auras", "Target DoTs", "HUD", spells)
-SettingsWindow.AddPage("multitarget", "Multi-Target DoTs", "HUD", multiDotPanel)
+SettingsWindow.AddPage("multitarget", "DoT Bars", "HUD", multiDotPanel)
 SettingsWindow.AddPage("buffs", "Buffs & Consumes", "HUD", buffLayout)
 refreshers[#refreshers + 1] = function() SettingsWindow.Refresh() end
 SettingsWindow.AddPage("procs", "Procs", "HUD", procLayout)

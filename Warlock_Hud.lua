@@ -4148,7 +4148,7 @@ function WarlockHudSlashHelp()
         { "review", "open the last fight review" },
         { "summons", "open the summon queue" },
         { "assignments", "open Group Assignments" },
-        { "mtd", "show or hide Multi-Target DoTs" },
+        { "dotbars", "show or hide DoT Bars (/grim mtd works too)" },
         { "trimshard", "trim one Soul Shard (macros: /grim [mod:alt] trimshard)" },
         { "shards", "shard count and bags" },
         { "cctest", "test the Banish and Fear timers" },
@@ -4391,7 +4391,7 @@ SlashCmdList.WARLOCKHUD = function(message)
         WarlockHudMultiTarget.PrintTargets()
         return
     end
-    if message == "mtd" and WarlockHudMultiTarget
+    if (message == "mtd" or message == "dotbars") and WarlockHudMultiTarget
         and WarlockHudMultiTarget.Toggle then
         WarlockHudMultiTarget.Toggle()
         return

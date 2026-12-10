@@ -47,7 +47,7 @@ function WarlockHudOptionsAbout.Build(context)
     local setupRows = {}
     for index, label in ipairs({
         "Version", "Interface", "Active profile", "Specialization",
-        "Spec profile", "Multi-Target DoTs", "Summon Queue",
+        "Spec profile", "DoT Bars", "Summon Queue",
         "Missing buffs", "Utility bar",
     }) do
         local row = Text(about, "", 24, -220 - (index - 1) * 21,

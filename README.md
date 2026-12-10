@@ -8,7 +8,7 @@ other panels.
 
 Getting Started opens after login when combat is over while setup is incomplete.
 Choose **Basic** for the essential combat HUD with secondary windows initially
-hidden, or **Advanced** for Multi-Target DoTs, predicted damage, personal threat,
+hidden, or **Advanced** for DoT Bars, predicted damage, personal threat,
 and the summon request queue. Both choices are presets for the current profile:
 every feature remains available in Settings. The completion screen points to
 `/whud`, Edit Mode, and profile sharing.
@@ -44,13 +44,13 @@ so you can see the full layout before choosing what to track. Open it from
 | Display | What it tracks |
 | --- | --- |
 | Main row | Corruption, Immolate, Siphon Life, Banes, Curses, Drain spells, and Demonic Brand when talented. Banes, Curses, and Drains each share an icon slot. Active target effects show a native countdown, with optional decimals near expiration. Brand also shows Blizzard's native application count. |
-| Multi-Target DoTs (optional) | Up to 16 view-only rows drawn from available nameplates, your current target, and group target tokens, plus grey last-seen rows for mobs with readable GUIDs and active estimated DoTs. Live rows have native slots for your tracked effects, including Demonic Brand when talented and enabled in Target DoTs settings. Brand shows a native countdown and application count. Mobs with confirmed group threat, mobs targeting someone in your group, or a safely verified player effect appear; a group member selecting an idle mob is not enough, and matching tokens are deduplicated by identity. Each live row has the mob's portrait, any assigned raid marker, a name with threat beneath it, right-aligned DoT icons, and a separate health bar with current HP and percent. A 20% health tick appears when the execute marker is enabled, with a slim gold accent when selected. Target through world nameplates or Tab. New standalone profiles enable the window by default; the first-run Basic preset hides it, and an existing off choice stays off. Use `/whud mtd` to open or close it outside combat. Outside combat, drag the title to move it or the lower-right grip to resize it. Shorter windows keep fixed row spacing and show a scroll bar when needed. Settings can hide it outside combat, adjust transparency, and set its scale on the Multi-Target DoTs page. Moving and resizing are unavailable during combat. |
+| DoT Bars (optional) | Up to 16 view-only rows drawn from available nameplates, your current target, and group target tokens, plus grey last-seen rows for mobs with readable GUIDs and active estimated DoTs. Live rows have native slots for your tracked effects, including Demonic Brand when talented and enabled in Target DoTs settings. Brand shows a native countdown and application count. Mobs with confirmed group threat, mobs targeting someone in your group, or a safely verified player effect appear; a group member selecting an idle mob is not enough, and matching tokens are deduplicated by identity. Each live row has the mob's portrait, any assigned raid marker, a name with threat beneath it, right-aligned DoT icons, and a separate health bar with current HP and percent. A 20% health tick appears when the execute marker is enabled, with a slim gold accent when selected. Target through world nameplates or Tab. New standalone profiles enable the window by default; the first-run Basic preset hides it, and an existing off choice stays off. Use `/whud mtd` to open or close it outside combat. Outside combat, drag the title to move it or the lower-right grip to resize it. Shorter windows keep fixed row spacing and show a scroll bar when needed. Settings can hide it outside combat, adjust transparency, and set its scale on the DoT Bars page. Moving and resizing are unavailable during combat. |
 | Cooldown row | Healthstone, Soulstone, Fear, Banish, Death Coil, Shadow Ward, Conflagrate when learned, available racial abilities, pet abilities, and an optional flashing Sense Demons reminder when no demon or active Demonic Sacrifice is confirmed. Cooldowns show Blizzard-native countdown text in whole seconds and minute:second format. Conflagrate pulses while your Immolate is active on the current target. |
 | Consumes row | Well Fed plus optional Flask of Supreme Power, Arcane Elixir family, Shadow Power, Greater Firepower, Mageblood family, and Wizard Oil or Firestone tracking. Aura effects use native countdowns. Firestone shows remaining time when the client exposes it; Wizard Oil has no HUD timer. The missing-enchant reminder is labeled Weapon Buff. Each category has its own tracking and reminder choice. The row has its own position, icon size, visibility, and color settings. |
 | Buff row | Demon Armor / Demon Skin, Fortitude, Mark or Gift of the Wild, Intellect, Spirit, Kings, Salvation, Thorns, Demonic Sacrifice, Soul Link, and Unending Breath. Active buffs show colored icons with native countdowns when available; a setting reverses active and missing colors. Soul Link reminds when known, a demon is present, and its buff is confirmed missing. Thorns follows the same Druid-aware missing-buff reminder and active-buff formatting as Mark of the Wild. Unending Breath appears at the right end only while active. Visible buffs pack left to right. |
 | Proc row | Power Infusion, Nightfall, Decimation, and Soul Harvest appear only while active, with a pulsing glow and native countdown. |
 | Soul Shards | A separate icon near the Player Frame shows your shard count. It flashes red at or below the low warning threshold (default 4), or yellow at or above the high threshold (default 24) or when shards occupy regular bags alongside an equipped Soul Bag. Clicking the icon permanently destroys one shard from a regular bag; it does not run automatically. Each click stops if the total shard count is at your configured minimum (8 by default), the only shards left are in Soul Bags, or deletion is unavailable. Shards cannot be destroyed in combat, and you must clear your cursor first. |
-| Nameplates | Copper ticks mark 20% and 35% health on attackable enemies' health bars. Each marker can be enabled independently; the same settings also control the target health bar and Multi-Target rows. |
+| Nameplates | Copper ticks mark 20% and 35% health on attackable enemies' health bars. Each marker can be enabled independently; the same settings also control the target health bar and DoT Bars rows. |
 | Stones | A Soulstone recipient label centered below the Utility row only while the aura is confirmed active; details and a Healthstone distribution list are on the Stones settings page. |
 
 ### How Warlock HUD differs from WarlockToolsForever
@@ -71,7 +71,7 @@ WarlockToolsForever describes automatic deletion of newly created shards above
 its limit when the game permits it. Choose based on the workflow and features
 you want; this comparison describes documented features, not an in-game test.
 
-Live Multi-Target rows show an approximate remaining DoT total next to HP and
+Live DoT Bars rows show an approximate remaining DoT total next to HP and
 percent. Colored segments compare Corruption, Bane of Agony, Siphon Life, and
 Immolate against the mob's full health bar. The portrait pulses red when the
 estimate exceeds current health. A grey last-seen row retains the last available
@@ -81,15 +81,15 @@ damage estimate continues to decrease.
 Live rows can also show your personal threat as a small dot and LOW (green),
 MED (yellow), or HIGH (red). A grey dash means the client did not provide a
 readable status; it does not mean low threat. This is a category, not a threat
-percentage. Use **Multi-Target DoTs → Show Threat Indicator** to turn it off for
+percentage. Use **DoT Bars → Show Threat Indicator** to turn it off for
 the current profile. The choice is included in profile sharing. Last-seen rows
 always show a grey dash, and confirmed dead mobs clear promptly.
-Predicted damage can be turned off independently under **Multi-Target DoTs → Show
+Predicted damage can be turned off independently under **DoT Bars → Show
 predicted DoT damage**.
 
-![Multi-Target DoTs tracking three mobs](screenshots/warlock_hud_mtd_overview.png)
+![DoT Bars tracking three mobs](screenshots/warlock_hud_mtd_overview.png)
 
-![Multi-Target DoTs with a portrait warning](screenshots/warlock_hud_mtd.png)
+![DoT Bars with a portrait warning](screenshots/warlock_hud_mtd.png)
 
 Main row icons fade when there is no attackable target and turn red when the target
 is out of range. Demon Armor / Demon Skin and Well Fed have missing-buff reminders.
@@ -269,7 +269,7 @@ nameplate 20% marker.
 
 Choose eligible Corruption, Immolate, Siphon Life, Bane, Curse, Drain, and Fear
 auras. Set whether active Target DoTs appear in color or grey. The milliseconds
-toggle controls native countdowns in both Target DoTs and Multi-Target DoTs and
+toggle controls native countdowns in both Target DoTs and DoT Bars and
 is saved per profile.
 
 ![Tracked Auras settings](screenshots/whud_options_4_tracked_auras.png)
@@ -336,13 +336,13 @@ when the effect should end. **Test timers** or `/whud cctest` shows sample bars;
 </details>
 
 <details>
-<summary>Multi-Target DoTs</summary>
+<summary>DoT Bars</summary>
 
 Enable the view-only tracker, set its out-of-combat visibility, choose threat,
 damage, and DoT icon visibility, and adjust its size, position, transparency,
 and window scale.
 
-![Multi-Target DoTs settings](screenshots/whud_options_5_multi_target_dots.png)
+![DoT Bars settings](screenshots/whud_options_5_multi_target_dots.png)
 
 </details>
 
@@ -457,7 +457,7 @@ The addon prints its version and the settings command in chat when it loads.
 For a one-time diagnostic snapshot, use `/whub debug`. It prints the active
 profile, configured rows and tracked spell IDs, target/range status when safe,
 and aura-tracker initialization without reading aura data.
-Live Multi-Target rows show each mob's current HP, health percent, and remaining
+Live DoT Bars rows show each mob's current HP, health percent, and remaining
 DoT estimate on their top line. Grey rows show last-seen HP and percent.
 `/whub dotdebug` hides or restores the live DoT number. The header
 keeps the target count.

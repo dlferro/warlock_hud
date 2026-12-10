@@ -228,7 +228,7 @@ local function MakeWindow()
         "Interface\\AddOns\\Warlock_Hud\\Textures\\WelcomeBasic.tga")
     welcome.advanced = MakeCard(welcome, "advanced", 333, "Full toolkit",
         "The complete Warlock toolkit.",
-        { "Everything in Essentials", "Multi-Target & Threat", "Summons & Raid Tools" },
+        { "Everything in Essentials", "DoT Bars & Threat", "Summons & Raid Tools" },
         "Interface\\AddOns\\Warlock_Hud\\Textures\\WelcomeAdvanced.tga")
     welcome.basic:Refresh()
     welcome.advanced:Refresh()

@@ -565,7 +565,7 @@ local function Build()
     local title = root:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
     WarlockHudFonts.Apply(title, p, "fontMultiTargetSize", 10, "multiTargetFontFace")
     title:SetPoint("TOPLEFT", root, "TOPLEFT", 9, -8)
-    title:SetText(clickMode and "Multi-Target DoTs" or "Multi-Target DoTs (view only)")
+    title:SetText(clickMode and "DoT Bars" or "DoT Bars (view only)")
     title:SetShadowColor(0, 0, 0, 1)
     title:SetShadowOffset(1, -1)
     status = root:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
@@ -933,7 +933,7 @@ local function GuardedRefresh()
     if ok then return result end
     failed = true
     if root and not InCombatLockdown() then root:Hide() end
-    print("Grimoire: Multi-Target window could not initialize: " .. tostring(result))
+    print("Grimoire: DoT Bars window could not initialize: " .. tostring(result))
     return false
 end
 
@@ -1051,7 +1051,7 @@ WarlockHudMultiTarget = {
             end
         end
         if included == 0 then
-            output("Multi-Target rows: none eligible or present")
+            output("DoT Bars rows: none eligible or present")
         end
     end,
 }

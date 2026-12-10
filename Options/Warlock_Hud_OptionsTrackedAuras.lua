@@ -30,7 +30,7 @@ function WarlockHudOptionsTrackedAuras.Build(context)
     trackValues[#trackValues + 1] = { key = "manual", label = "Manual (my own list)" }
     b:Row({ type = "dropdown", text = "Track", values = trackValues, menuWidth = 180,
             tooltip = "My talents (auto, default): the tree with the most points picks the DoTs, "
-                .. "Banes and Drains its rotation uses, here and in Multi-Target DoTs. A tree: use "
+                .. "Banes and Drains its rotation uses, here and in DoT Bars. A tree: use "
                 .. "its defaults whatever your talents say, for example a hybrid that plays like "
                 .. "Destruction. Manual: one list of your own. Curses, Fear and Banish are never "
                 .. "picked for you, so their switches always show.",
@@ -180,7 +180,7 @@ function WarlockHudOptionsTrackedAuras.Build(context)
             get = function() return Profile().colorActiveDoTs ~= false end,
             set = function(value) Profile().colorActiveDoTs = (not value) and false or nil end },
         { type = "toggle", text = "Timer milliseconds",
-            tooltip = "Applies to Target DoTs and Multi-Target DoTs. Saves now; native timers update when combat and aura protection allow a rebuild.",
+            tooltip = "Applies to Target DoTs and DoT Bars. Saves now; native timers update when combat and aura protection allow a rebuild.",
             get = function() return Profile().dotTimerMilliseconds ~= false end,
             set = function(value) Profile().dotTimerMilliseconds = value end })
     b:Row({ type = "toggle", text = "DoT refresh pulse",

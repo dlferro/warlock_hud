@@ -92,9 +92,9 @@ local ITEMS = {
     { text = "Summon queue", run = function()
         if WarlockHudOpenSummonQueue then WarlockHudOpenSummonQueue() end
     end },
-    { text = "Multi-Target DoTs", run = function()
+    { text = "DoT Bars", run = function()
         if InCombatLockdown() then
-            Print("The Multi-Target window can be shown or hidden after combat.")
+            Print("The DoT Bars window can be shown or hidden after combat.")
         elseif WarlockHudMultiTarget and WarlockHudMultiTarget.Toggle then
             WarlockHudMultiTarget.Toggle()
         end

@@ -449,7 +449,7 @@ Window.SetPreview("tapwise", { height = 120,
     end })
 
 ---------------------------------------------------------------------------
--- Multi-Target DoTs: a small window with three sample rows
+-- DoT Bars: a small window with three sample rows
 ---------------------------------------------------------------------------
 local MT_ROWS = {
     { name = "Focus: Skeletal Guardian", health = 0.82, dots = { 1, 2, 3 }, threat = "LOW", focus = true },
@@ -485,7 +485,7 @@ Window.SetPreview("multitarget", { height = 170,
         end
         canvas.title = canvas:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         canvas.title:SetPoint("TOPLEFT", canvas, "TOPLEFT", 8, -6)
-        canvas.title:SetText("Multi-Target DoTs")
+        canvas.title:SetText("DoT Bars")
         frame.rows = {}
         for index = 1, #MT_ROWS do
             local row = CreateFrame("Frame", nil, canvas)

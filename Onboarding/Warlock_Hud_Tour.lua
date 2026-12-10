@@ -82,7 +82,7 @@ local STEPS = {
           .. "oil you carry but haven't used. Click one to fix it. A gold ring that drains means it's about "
           .. "to run out, and one click renews it. Bind keys in Key Bindings > Grimoire > Rebuff button 1-6, "
           .. "counted from the left. The row is empty when nothing needs fixing." },
-    { title = "Multi-Target DoTs",
+    { title = "DoT Bars",
       text = "For pulls with several enemies: one row per mob with your DoTs, its health, your threat and "
           .. "an estimate of the damage your DoTs still have to deal. Show or hide it from the orb's "
           .. "right-click menu or /grim mtd, out of combat. Drag its title to move it." },

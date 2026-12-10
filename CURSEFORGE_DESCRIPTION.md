@@ -15,13 +15,13 @@ It started as a personal addon and has grown through suggestions, testing, and f
 Choose a starting preset in the welcome screen:
 
 - **Basic** sets up the core HUD: DoTs, buffs, procs, cooldowns, consumables, and Soul Shards.
-- **Advanced** adds Multi-Target DoTs, damage estimates, threat indicators, and summon tools.
+- **Advanced** adds DoT Bars, damage estimates, threat indicators, and summon tools.
 
 Presets are starting points. You can change individual features afterward. Applying a preset updates the selected profile while keeping other profiles and Edit Mode positions.
 
 ![Getting Started](https://raw.githubusercontent.com/data-lock/warlock_hud/main/screenshots/whud_options_0_welcome.png)
 
-## Multi-Target DoTs
+## DoT Bars
 
 **Spread the DoTs. Keep track of the chaos.**
 
@@ -34,9 +34,9 @@ Track up to **16 enemies** in a compact, customizable window:
 - Keep last-seen targets in view along with their estimated DoT state.
 - Adjust the window size, scale, layout, transparency, and icon visibility.
 
-![Multi-Target DoTs](https://raw.githubusercontent.com/data-lock/warlock_hud/main/screenshots/warlock_hud_mtd.gif)
+![DoT Bars](https://raw.githubusercontent.com/data-lock/warlock_hud/main/screenshots/warlock_hud_mtd.gif)
 
-Damage predictions are estimates, not guaranteed kills. WoW: Forever restricts some combat information, which can limit target discovery and estimates. The Multi-Target window is view-only; select enemies through normal game controls.
+Damage predictions are estimates, not guaranteed kills. WoW: Forever restricts some combat information, which can limit target discovery and estimates. The DoT Bars window is view-only; select enemies through normal game controls.
 
 ## Combat HUD
 

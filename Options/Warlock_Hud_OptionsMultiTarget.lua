@@ -1,4 +1,4 @@
--- Multi-Target DoTs settings page. The panel is created by Options/Warlock_Hud_Options.lua.
+-- DoT Bars settings page. The panel is created by Options/Warlock_Hud_Options.lua.
 WarlockHudOptionsMultiTarget = {}
 
 function WarlockHudOptionsMultiTarget.Build(context)
@@ -32,8 +32,8 @@ function WarlockHudOptionsMultiTarget.Build(context)
 
     b:Note("Your DoTs on up to 16 enemies. Bars: each dotted enemy's name, health and a draining bar per DoT, stacked on screen with no window. Icons: the window with a row per engaged enemy.")
 
-    b:Section("Multi-Target DoTs")
-    b:Row({ type = "toggle", text = "Show Multi-Target DoTs", key = "multiDotEnabled", disabled = NotInCombat,
+    b:Section("DoT Bars")
+    b:Row({ type = "toggle", text = "Show DoT Bars", key = "multiDotEnabled", disabled = NotInCombat,
             tooltip = "Turn the DoT bars (or the window) on or off. Saved immediately.", onChange = Refresh },
         { type = "toggle", text = "Hide outside combat", key = "multiDotHideOutOfCombat",
           disabled = NotInCombat, onChange = Refresh, hidden = function() return not WindowOn() end,
@@ -45,7 +45,7 @@ function WarlockHudOptionsMultiTarget.Build(context)
             values = { { key = "bars", label = "Bars (no window)" }, { key = "icons", label = "Icons (window)" } },
             get = function() return Profile().multiDotStyle == "icons" and "icons" or "bars" end,
             set = function(value) Profile().multiDotStyle = value end,
-            tooltip = "Bars: Warlock Kit style. Every enemy with your DoTs on it gets a plate and a draining bar per DoT; the stack closes up as DoTs and enemies drop off. Move it in move mode (/grim move) or Edit Mode. Icons: the Multi-Target window, a row per engaged enemy with DoT icons, threat and predicted damage." },
+            tooltip = "Bars: Warlock Kit style. Every enemy with your DoTs on it gets a plate and a draining bar per DoT; the stack closes up as DoTs and enemies drop off. Move it in move mode (/grim move) or Edit Mode. Icons: the DoT Bars window, a row per engaged enemy with DoT icons, threat and predicted damage." },
         { type = "spacer" })
 
     on:Section("Clicking")

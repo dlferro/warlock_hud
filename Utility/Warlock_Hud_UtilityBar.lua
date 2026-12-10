@@ -987,13 +987,13 @@ local function Build()
     end)
 
     -- Windows: left-click opens the summon queue, right-click shows or hides
-    -- the Multi-Target DoTs window (out of combat: it has secure rows).
+    -- the DoT Bars window (out of combat: it has secure rows).
     local windows = buttons.windows
     windows:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     windows:SetScript("OnClick", function(_, mouseButton)
         if mouseButton == "RightButton" then
             if InCombatLockdown() then
-                print("|cffff7a7aGrimoire:|r The Multi-Target window can be shown or hidden after combat.")
+                print("|cffff7a7aGrimoire:|r The DoT Bars window can be shown or hidden after combat.")
             elseif WarlockHudMultiTarget and WarlockHudMultiTarget.Toggle then
                 WarlockHudMultiTarget.Toggle()
             end
@@ -1005,7 +1005,7 @@ local function Build()
         PlaceTooltip(self, anchor or self)
         GameTooltip:SetText("Windows")
         GameTooltip:AddLine("Click: open the summon queue.", 0.4, 1, 0.4, true)
-        GameTooltip:AddLine("Right-click: show or hide the Multi-Target DoTs window (out of combat).",
+        GameTooltip:AddLine("Right-click: show or hide the DoT Bars window (out of combat).",
             0.4, 1, 0.4, true)
         GameTooltip:Show()
     end)

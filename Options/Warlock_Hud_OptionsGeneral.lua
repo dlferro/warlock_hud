@@ -71,7 +71,7 @@ function WarlockHudOptionsGeneral.Build(context)
     b:Section("Warnings")
     local function Marker(text, key)
         return { type = "toggle", text = text,
-            tooltip = "On attackable nameplates, the target health bar and Multi-Target rows.",
+            tooltip = "On attackable nameplates, the target health bar and DoT Bars rows.",
             get = function() return Profile().enabled[key] ~= false end,
             set = function(value)
                 if value then Profile().enabled[key] = nil else Profile().enabled[key] = false end

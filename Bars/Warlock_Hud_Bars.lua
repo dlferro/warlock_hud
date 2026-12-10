@@ -1,6 +1,7 @@
 -- Mana bar of the HUD block: a thin mana bar with its value on the top edge
 -- above Target DoTs. It is parented to the Target DoTs row, so it moves,
--- scales and hides with the HUD. The cast bar comes from EllesmereUI.
+-- scales and hides with the HUD. The cast bar is its own piece
+-- (CastBar/Warlock_Hud_CastBar.lua).
 --
 -- Forever hides the player's health and mana in combat (secret values).
 -- StatusBar:SetValue, SetMinMaxValues and FontString:SetText accept secret
@@ -225,6 +226,8 @@ end
 -- Called at the end of every HUD build, with the new row anchors.
 function bars.Attach()
     local profile = Profile()
+    -- A HUD build (profile switch, reset) also restyles the cast bar.
+    if WarlockHudCastBar and WarlockHudCastBar.Apply then pcall(WarlockHudCastBar.Apply) end
     local anchors = WarlockHudAPI and WarlockHudAPI.GetDemoAnchors
         and WarlockHudAPI.GetDemoAnchors()
     local row = anchors and anchors.main

@@ -369,8 +369,9 @@ function WarlockHudProfile.CreateNormalizer(keys)
         p.manaBarEnabled = p.manaBarEnabled ~= false
         p.manaBarText = p.manaBarText ~= false
         p.manaBarHeight = math.max(6, math.min(30, tonumber(p.manaBarHeight) or 9))
-        -- The HUD cast bar was removed (EllesmereUI draws it): drop its saved
-        -- settings, and the old Blizzard cast bar tick toggle.
+        -- The old HUD cast bar (removed Dec 5) kept castBar* keys: drop them,
+        -- and the old Blizzard cast bar tick toggle. The cast bar that came
+        -- back (CastBar/Warlock_Hud_CastBar.lua) keeps its settings in cb* keys.
         for key in pairs(p) do
             if type(key) == "string" and key:sub(1, 7) == "castBar" then p[key] = nil end
         end

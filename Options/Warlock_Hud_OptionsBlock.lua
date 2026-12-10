@@ -1,5 +1,5 @@
 -- HUD Block settings page: the mana bar, Target DoTs and Utility row as one
--- stacked unit. The cast bar comes from EllesmereUI.
+-- stacked unit. The cast bar has its own page (Warlock_Hud_OptionsCastBar.lua).
 -- Built by Options/Warlock_Hud_Options.lua.
 WarlockHudOptionsBlock = {}
 
@@ -45,7 +45,7 @@ function WarlockHudOptionsBlock.Build(context)
         return { title = title, rows = rows }
     end
 
-    b:Note("Mana bar, Target DoTs and Cooldowns stacked as one block. The cast bar comes from EllesmereUI. Move it by dragging Target DoTs in Edit Mode.")
+    b:Note("Mana bar, Target DoTs and Cooldowns stacked as one block. Move it by dragging Target DoTs in Edit Mode or /grim move. The cast bar, its ticks and the Wrack guide are on the Cast Bar page.")
 
     b:Section("Layout")
     b:Row(
@@ -116,44 +116,17 @@ function WarlockHudOptionsBlock.Build(context)
                  tooltip = "Font for the mana value. Global follows the font on the General page. Its size and position are in the Mana text cog." }),
           { type = "spacer" })
 
-    -- Marks over EllesmereUI's (or the game's) cast bar while you channel.
-    -- They are read live, so nothing needs a rebuild.
-    local function Saved() MarkChanged(false) end
-    local function TicksOff() return Profile().castTicks == false end
-    b:Section("Cast bar ticks")
-    b:Row(
-        { type = "toggle", text = "Channel tick marks", key = "castTicks", default = true, onChange = Saved,
-          tooltip = "A mark where each tick of Drain Life, Drain Soul, Drain Mana, Health Funnel, Hellfire, Rain of Fire and Wrack lands. Marks move in with pushback." },
-        { type = "toggle", text = "Gold last tick", key = "castTicksGold", default = true, onChange = Saved,
-          hidden = TicksOff, tooltip = "The last tick before the channel ends is wider and gold." })
-    b:Row(
-        { type = "toggle", text = "Wrack bonus ticks", key = "wrackBonus", default = true, onChange = Saved,
-          tooltip = "While you channel Wrack, a mark for each extra tick of your Corruption, Siphon Life and Bane of Agony, in its colour. Yellow with ! when it lands too close to Wrack's end to be sure; a stub past the end shows ticks lost unless you recast in time." },
-        { type = "toggle", text = "Wrack gaps", key = "wrackGaps", default = true, onChange = Saved,
-          tooltip = "A band over each stretch of a global cooldown or more with no bonus tick, with the seconds left in it." })
-    b:Row(
-        { type = "toggle", text = "Nightfall over next gap", key = "wrackNightfall", default = true, onChange = Saved,
-          tooltip = "While Shadow Bolt is instant, its icon sits over the next gap and that gap turns gold." },
-        { type = "toggle", text = "Bonus tick count", key = "wrackCount", default = true, onChange = Saved,
-          tooltip = "Landed / due by the bar, and in orange how many pushback cost." })
-    b:Row(
-        { type = "toggle", text = "Bane of Agony stages", key = "wrackAgonyStages", default = true, onChange = Saved,
-          tooltip = "Each Bane of Agony bonus tick shows its stage, 1 to 3: it hits harder as it runs." },
-        { type = "spacer" })
-    b:Buttons({ { text = "Test Wrack", width = 120,
-        tooltip = "Runs a 6 second sample Wrack, with a pushback hit, on a bar over your cast bar. Also /grimticks.",
-        onClick = function() if WarlockHudCastTicks then WarlockHudCastTicks.Test() end end } })
-
     b:Buttons({
+        { text = "Cast Bar settings", width = 150,
+          tooltip = "Grimoire's cast bar, its channel ticks and the Wrack guide.",
+          onClick = function() WarlockHudSettingsWindow.Open("castbar") end },
         UI.ResetButton("HUD Block", function()
             local p = Profile()
             p.hudBlockLinked = true
             p.manaBarEnabled, p.manaBarText, p.manaBarTextPos = true, true, nil
             p.manaBarTexture, p.manaBarColor, p.manaBarFontFace = nil, nil, nil
             p.hudFontFace, p.fontIconSize, p.fontTimerSize = nil, nil, nil
-            for _, key in ipairs({ "manaBarFontSize", "manaBarTextX", "manaBarTextY", "manaBarGap",
-                    "castTicks", "castTicksGold", "wrackBonus", "wrackGaps", "wrackNightfall",
-                    "wrackCount", "wrackAgonyStages" }) do
+            for _, key in ipairs({ "manaBarFontSize", "manaBarTextX", "manaBarTextY", "manaBarGap" }) do
                 p[key] = nil
             end
             bars.ApplyReferenceLayout(p)

@@ -1,10 +1,11 @@
 -- Cast bar ticks for channels, and a guide to Wrack's bonus ticks.
 --
--- Grimoire has no cast bar of its own (EllesmereUI draws it), so the marks
--- are laid over every player cast bar that could be showing the channel:
--- EllesmereUI's Resource Bars cast bar, its Player frame cast bar, and the
--- game's. A hidden bar hides its own marks, so whichever one is in use shows
--- them. They are plain textures on a frame of Grimoire's; no bar is changed.
+-- The marks go on Grimoire's own cast bar (CastBar/Warlock_Hud_CastBar.lua)
+-- while it is on. With it off, they are laid over every other player cast
+-- bar that could be showing the channel: EllesmereUI's Resource Bars cast
+-- bar, its Player frame cast bar, and the game's. A hidden bar hides its own
+-- marks, so whichever one is in use shows them. They are plain textures on a
+-- frame of Grimoire's; no bar is changed. docs/WRACK.md explains every mark.
 --
 -- Channel ticks. A channel deals its damage in equal steps, so tick i of n
 -- lands i/n of the way through the channel as it was first cast, whatever
@@ -70,6 +71,8 @@ local DOTS = {
       ranks = { [172] = 12, [6222] = 15 } },
     { key = "siphon", name = "Siphon Life", every = 3, lasts = 30, color = { 0.36, 0.88, 0.52 } },
 }
+M.Dots = DOTS
+M.WrackID = WRACK_ID
 local DOT_BY_ID = {}
 local function LoadDotIDs()
     local spells = WarlockHudEffects and WarlockHudEffects.Spells
@@ -238,6 +241,7 @@ end
 ---------------------------------------------------------------------------
 -- Bars and their overlays
 ---------------------------------------------------------------------------
+-- The other player cast bars, used while Grimoire's own is off.
 local BARS = {
     function() return _G.ERB_CastBar end,
     function()
@@ -247,6 +251,18 @@ local BARS = {
     function() return _G.PlayerCastingBarFrame end,
     function() return _G.CastingBarFrame end,
 }
+
+local function GrimoireBar()
+    local cb = WarlockHudCastBar
+    return cb and cb.TickBar and cb.TickBar() or nil
+end
+
+-- The bars to draw on now: Grimoire's alone while it is on.
+local function Bars()
+    local own = GrimoireBar()
+    if own then return { function() return own end } end
+    return BARS
+end
 
 local overlays = {} -- bar -> overlay
 
@@ -396,14 +412,21 @@ local function Draw(frame, bar, state, now)
             if t < state.finish - 0.05 then last = i end
         end
         local gold = Setting("castTicksGold")
+        local p = Profile()
+        local Color = WarlockHudCastBar and WarlockHudCastBar.Color
+        local tr, tg, tb, lr, lg, lb = 1, 1, 1, 1, 0.82, 0.2
+        if Color and p then
+            tr, tg, tb = Color(p.cbTickColor, WarlockHudCastBar.DefaultTickColor)
+            lr, lg, lb = Color(p.cbLastTickColor, WarlockHudCastBar.DefaultLastTickColor)
+        end
         for i = 1, last or 0 do
             local x = X(state.start + i * state.interval)
             if i == last and gold then
-                Mark(frame, x, h, 3, 1, 0.82, 0.2, 1)
+                Mark(frame, x, h, 3, lr, lg, lb, 1)
             elseif state.wrack then
-                Mark(frame, x, h, 2, 1, 1, 1, 0.45)
+                Mark(frame, x, h, 2, tr, tg, tb, 0.45)
             else
-                Mark(frame, x, h, 2, 1, 1, 1, 0.85)
+                Mark(frame, x, h, 2, tr, tg, tb, 0.85)
             end
         end
     end
@@ -533,9 +556,10 @@ local function Draw(frame, bar, state, now)
 end
 
 ---------------------------------------------------------------------------
--- Test: a sample Wrack on a bar of Grimoire's own
+-- Test: a sample Wrack, on Grimoire's cast bar while it is on, otherwise
+-- on a bar of its own over the cast bar in use.
 ---------------------------------------------------------------------------
-local testBar
+local testBar, testDrawnOn
 
 local function TestBar()
     if testBar then return testBar end
@@ -553,7 +577,38 @@ local function TestBar()
     return testBar
 end
 
+local function WrackIcon()
+    if C_Spell and C_Spell.GetSpellTexture then
+        local ok, value = pcall(C_Spell.GetSpellTexture, WRACK_ID)
+        if ok and Plain(value) and value then return value end
+    end
+    return "Interface\\Icons\\Spell_Shadow_AbominationExplosion"
+end
+
+-- A Wrack state: start/finish around `now`, three DoTs placed so every
+-- kind of mark shows. The same sample feeds the test and the preview.
+local function SampleState(now)
+    return {
+        test = true, count = 6, wrack = true, start = now, finish = now + 6,
+        firstFinish = now + 6, interval = 1, seen = {}, landed = 0, nightfall = true,
+        dots = {
+            agony = { cast = now - 7.3, lasts = 24 },
+            corruption = { cast = now - 2.2, lasts = 18 },
+            siphon = { cast = now - 16.8, lasts = 30 },
+        },
+    }
+end
+
 local function StartTest()
+    local now = GetTime()
+    testState = SampleState(now)
+    -- A pushback hit 3.5 sec in takes 0.8 sec off.
+    testState.pushAt, testState.push = now + 3.5, 0.8
+    testState.cast = { name = "Wrack (sample)", icon = WrackIcon(), start = now,
+        finish = now + 6, channel = true }
+end
+
+local function PlaceTestBar()
     local bar = TestBar()
     -- Over the first cast bar there is, or below the middle of the screen.
     bar:ClearAllPoints()
@@ -571,21 +626,28 @@ local function StartTest()
     else
         bar:SetPoint("CENTER", UIParent, "CENTER", 0, -160)
     end
-    local now = GetTime()
-    testState = {
-        test = true, count = 6, wrack = true, start = now, finish = now + 6,
-        firstFinish = now + 6, interval = 1, seen = {}, landed = 0, nightfall = true,
-        dots = {
-            agony = { cast = now - 7.3, lasts = 24 },
-            corruption = { cast = now - 2.2, lasts = 18 },
-            siphon = { cast = now - 16.8, lasts = 30 },
-        },
-        -- A pushback hit 3.5 sec in takes 0.8 sec off.
-        pushAt = now + 3.5, push = 0.8,
-    }
-    bar.label:SetText("Grimoire: sample Wrack (pushback at 3.5 sec)")
+    bar.label:SetText(testState and testState.wrack and "Grimoire: sample Wrack (pushback at 3.5 sec)"
+        or "Grimoire: sample channel")
     bar:SetMinMaxValues(0, 6)
     bar:Show()
+end
+
+-- A still sample of every Wrack mark on any bar (the settings preview):
+-- 2.4 sec into a 6 sec Wrack. Not touched by the live driver.
+local samples = {}
+function M.DrawSample(bar, w, h)
+    if not bar then return end
+    local frame = samples[bar]
+    if not frame then
+        frame = Overlay(bar)
+        overlays[bar] = nil
+        samples[bar] = frame
+        if not frame then return end
+    end
+    -- The size the bar was given, for before the game has laid it out.
+    if w and h then frame.w, frame.h = w, h end
+    local state = SampleState(0)
+    if Draw(frame, bar, state, 2.4) then frame:Show() else frame:Hide() end
 end
 
 ---------------------------------------------------------------------------
@@ -601,30 +663,57 @@ local function HideAll()
     end
 end
 
+local function EndTest()
+    local cb = WarlockHudCastBar
+    if testState and testState.cast and cb and cb.EndTest then cb.EndTest(testState.cast) end
+    testState = nil
+    if testBar then testBar:Hide() end
+end
+
 function M.Refresh()
     local now = GetTime()
+    local drawnOn
     if testState then
         if testState.pushAt and now >= testState.pushAt then
             testState.finish = testState.finish - testState.push
             testState.pushAt = nil
         end
         if now >= testState.finish then
-            testState = nil
-            if testBar then testBar:Hide() end
+            EndTest()
         else
-            testBar:SetMinMaxValues(0, testState.finish - testState.start)
-            testBar:SetValue(testState.finish - now)
-            local frame = Overlay(testBar)
-            if frame and Draw(frame, testBar, testState, now) then frame:Show() end
+            local bar
+            local cb = WarlockHudCastBar
+            testState.cast.finish = testState.finish
+            if GrimoireBar() and cb.ShowTest(testState.cast) then
+                bar = GrimoireBar()
+                if testBar then testBar:Hide() end
+            else
+                bar = TestBar()
+                if not bar:IsShown() then PlaceTestBar() end
+                bar:SetMinMaxValues(0, testState.finish - testState.start)
+                bar:SetValue(testState.finish - now)
+            end
+            local frame = Overlay(bar)
+            if frame and Draw(frame, bar, testState, now) then frame:Show() end
+            drawnOn = bar
         end
     end
-    if testBar and not testState and overlays[testBar] then overlays[testBar]:Hide() end
+    if testDrawnOn and testDrawnOn ~= drawnOn and overlays[testDrawnOn] then
+        Clear(overlays[testDrawnOn])
+        overlays[testDrawnOn]:Hide()
+    end
+    testDrawnOn = drawnOn
 
     local state = channel
     if state and now > state.finish + 0.5 then channel, state = nil, nil end
-    for _, get in ipairs(BARS) do
+    -- A real channel takes over from the test.
+    if state and testState then
+        EndTest()
+        drawnOn = nil
+    end
+    for _, get in ipairs(Bars()) do
         local ok, bar = pcall(get)
-        if ok and type(bar) == "table" and bar.GetWidth then
+        if ok and type(bar) == "table" and bar.GetWidth and bar ~= drawnOn then
             local frame = Overlay(bar)
             if frame then
                 if state and Enabled() and Shown(bar) and Draw(frame, bar, state, now) then
@@ -654,6 +743,15 @@ local function Run()
 end
 function M.Test()
     StartTest()
+    Run()
+end
+
+-- A sample Drain Life: 5 ticks over 5 sec, no Wrack marks.
+function M.TestChannel()
+    local now = GetTime()
+    testState = { test = true, count = 5, wrack = false, start = now, finish = now + 5,
+        firstFinish = now + 5, interval = 1, seen = {}, landed = 0,
+        cast = { name = "Drain Life", icon = 136169, start = now, finish = now + 5, channel = true } }
     Run()
 end
 

@@ -139,8 +139,12 @@ flash the missing Soul Link reminder. Active Soul Link behavior still needs an
 in-game check at level 30; the addon should clear the reminder when the aura
 actually appears.
 
-The HUD has no cast bar of its own; use EllesmereUI's cast bar, which shows
-channel ticks and latency. With a wand equipped, Shift+Right-click
+Grimoire has its own cast bar (settings page Cast Bar): size, texture, colours,
+border, spell icon, spell name and timer text, spark and latency, placed with
+`/grim move` or Edit Mode. It can hide the game's and EllesmereUI's player cast
+bars. Channel tick marks and the Wrack guide draw on it (on EllesmereUI's or the
+game's cast bar when it is off); [docs/WRACK.md](docs/WRACK.md) explains every
+Wrack mark. With a wand equipped, Shift+Right-click
 a living enemy in the game world to target it and start Shoot. Ordinary
 right-click keeps its usual behavior. `/whwand` reports the wand binding state.
 

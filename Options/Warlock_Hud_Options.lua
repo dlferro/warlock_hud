@@ -1269,6 +1269,11 @@ SettingsWindow.AddPage("bars", "HUD Block", "HUD", WarlockHudOptionsBlock.Build(
     Profile = Profile, MarkChanged = MarkChanged, refreshers = refreshers,
 }))
 
+-- Cast Bar page: Grimoire's cast bar, channel ticks and the Wrack guide.
+SettingsWindow.AddPage("castbar", "Cast Bar", "HUD", WarlockHudOptionsCastBar.Build({
+    Panel = Panel, Profile = Profile, MarkChanged = MarkChanged, refreshers = refreshers,
+}))
+
 -- Utility Bar page: show it, and order or hide its buttons.
 local utilityPanel = Panel("Grimoire - Shard Orb & Utility Bar")
 do
@@ -1407,7 +1412,7 @@ SettingsWindow.AddPage("sharing", "Share Settings", "Profiles", sharingPanel)
 SettingsWindow.Arrange({
     { nil, { "overview" } },
     { "Grimoire", { "general", "utilitybar", "shards", "stones", "buffs", "pethealth", "tapwise" } },
-    { "Timers", { "bars", "auras", "multitarget", "procs" } },
+    { "Timers", { "bars", "castbar", "auras", "multitarget", "procs" } },
     { "Group play", { "summons", "raidtools", "notifications" } },
     { "More", { "review", "profiles", "sharing" } },
 })

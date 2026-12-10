@@ -1,0 +1,344 @@
+-- Cast Bar settings page: Grimoire's own cast bar (size, look, text,
+-- latency, hiding the other player cast bars), its channel tick marks and
+-- the Wrack guide, with a legend of every Wrack mark. docs/WRACK.md has the
+-- long version. Built by Options/Warlock_Hud_Options.lua.
+WarlockHudOptionsCastBar = {}
+
+-- What each Wrack mark means: the legend on the page, and the tooltip text.
+-- { sample kind, title, text }
+local LEGEND = {
+    { "tick", "Wrack's own ticks",
+      "Faint white lines: Wrack's 6 ticks. With Gold last tick on, the last tick before the end is wider and gold: stop or recast after it and you lose nothing." },
+    { "bonus", "Bonus ticks",
+      "A line in a DoT's colour for each extra tick Wrack makes it deal: violet Corruption, green Siphon Life, yellow-green Bane of Agony. Bright while due, dim once landed." },
+    { "stage", "Bane of Agony stage",
+      "The small number over a Bane of Agony bonus tick: 1, 2 or 3. Agony hits harder as it runs, so stage 3 ticks are worth the most." },
+    { "close", "Close call (!)",
+      "A yellow line with ! is a bonus tick within 0.1 sec of Wrack's end. The server's timing decides whether it lands; don't count on it." },
+    { "stub", "Past the end",
+      "The dark stub past the bar's end holds bonus ticks due in the second after Wrack ends. They are lost unless you are channelling Wrack again by then." },
+    { "gap", "Gaps",
+      "A violet band over each stretch of a global cooldown or more with no bonus tick, with the seconds left in it. Fading towards the tick that closes it. Time for another cast without losing a bonus tick." },
+    { "nightfall", "Nightfall",
+      "While Shadow Bolt is instant (Nightfall / Shadow Trance), its icon sits over the next gap and that gap turns gold: cast it there." },
+    { "count", "Count",
+      "Right of the bar: bonus ticks landed / due by the end. In orange with a minus, how many pushback has cost you." },
+}
+WarlockHudOptionsCastBar.Legend = LEGEND
+
+function WarlockHudOptionsCastBar.Build(context)
+    local Panel, Profile, MarkChanged = context.Panel, context.Profile, context.MarkChanged
+    local UI = WarlockHudUI
+    local CB = WarlockHudCastBar
+
+    local panel = Panel("Grimoire - Cast Bar")
+    local b = UI.Builder(panel, -50)
+
+    local function Restyle()
+        if CB and CB.Apply then pcall(CB.Apply) end
+        MarkChanged(false)
+        if WarlockHudSettingsWindow and WarlockHudSettingsWindow.UpdatePreview then
+            WarlockHudSettingsWindow.UpdatePreview()
+        end
+    end
+    local function Off() return Profile().cbEnabled == false end
+    local function On(cfg) cfg.onChange = cfg.onChange or Restyle; cfg.hidden = cfg.hidden or Off; return cfg end
+    local function Offsets(xKey, yKey)
+        return {
+            { type = "slider", text = "X offset", key = xKey, default = 0, min = -100, max = 100, onChange = Restyle },
+            { type = "slider", text = "Y offset", key = yKey, default = 0, min = -50, max = 50, onChange = Restyle },
+        }
+    end
+    local function TextCog(title, sizeKey, xKey, yKey)
+        local rows = { { type = "slider", text = "Text size", key = sizeKey, min = 6, max = 30,
+            get = function()
+                local p = Profile()
+                local h = math.max(8, math.min(60, tonumber(p.cbHeight) or 22))
+                return p[sizeKey] or math.max(8, math.min(16, math.floor(h * 0.55 + 0.5)))
+            end,
+            set = function(value) Profile()[sizeKey] = value end, onChange = Restyle } }
+        for _, row in ipairs(Offsets(xKey, yKey)) do rows[#rows + 1] = row end
+        return { title = title, rows = rows }
+    end
+    local SIDES = {
+        { key = "left", label = "Left" }, { key = "center", label = "Center" },
+        { key = "right", label = "Right" }, { key = "none", label = "None" },
+    }
+
+    b:Note("Grimoire's own cast bar, with the channel tick marks and the Wrack guide on it. Move it with Move below, /grim move or Edit Mode. Changes show at once.")
+
+    b:Section("Cast bar")
+    b:Card("Bar")
+    b:Row(
+        { type = "toggle", text = "Show Grimoire's cast bar", key = "cbEnabled", default = true, onChange = Restyle,
+          tooltip = "Off: no Grimoire cast bar, and the tick marks go back on EllesmereUI's or the game's cast bar." },
+        On({ type = "button", text = "Position", button = "Move", width = 90,
+             tooltip = "Shows every Grimoire piece with its handle (/grim move). Drag the cast bar; Esc or Done when finished.",
+             onClick = function()
+                 if WarlockHudPlace and WarlockHudPlace.SetActive then WarlockHudPlace.SetActive(true) end
+             end }))
+    b:Row(
+        On({ type = "toggle", text = "Hide the game's cast bar", key = "cbHideBlizzard", default = true,
+             tooltip = "Hides Blizzard's player cast bar while Grimoire's is on. Off: it comes back at your next cast." }),
+        On({ type = "toggle", text = "Hide EllesmereUI's cast bar", key = "cbHideEllesmere", default = true,
+             hidden = function() return Off() or not (CB and CB.EllesmereLoaded and CB.EllesmereLoaded()) end,
+             tooltip = "Hides EllesmereUI's player cast bars (Resource Bars and Player frame) while Grimoire's is on. Off: they come back at your next cast." }))
+    b:Row(
+        On({ type = "slider", text = "Width", key = "cbWidth", default = 240, min = 60, max = 600,
+             tooltip = "The whole bar, spell icon included." }),
+        On({ type = "slider", text = "Height", key = "cbHeight", default = 22, min = 8, max = 60 }))
+    b:Row(
+        On({ type = "toggle", text = "Always show", key = "cbAlwaysShow", default = false,
+             tooltip = "Keep the bar on screen, empty, while you are not casting." }),
+        On({ type = "toggle", text = "Show interrupts and fails", key = "cbShowFail", default = true,
+             tooltip = "The bar turns red for a moment with Interrupted or Failed." }))
+
+    b:Card("Look")
+    b:Row(
+        On({ type = "texture", text = "Bar texture", key = "cbTexture",
+             colorKey = "cbColor", fallbackColor = CB and CB.DefaultColor or "9482c9" }),
+        On({ type = "toggle", text = "Warlock class colour", key = "cbClassColor", default = false,
+             tooltip = "Fill casts with the warlock class colour instead of the colour below." }))
+    b:Row(
+        On({ type = "color", text = "Cast colour", key = "cbColor", fallback = CB and CB.DefaultColor or "9482c9",
+             hidden = function() return Off() or Profile().cbClassColor == true end }),
+        On({ type = "toggle", text = "Own channel colour", key = "cbChannelOwn", default = false,
+             tooltip = "Channels (Drain Life, Wrack, Hellfire...) get their own fill colour.",
+             swatch = { key = "cbChannelColor", fallback = CB and CB.DefaultChannelColor or "5ec27a",
+                        title = "Channel colour", onChange = Restyle } }))
+    b:Row(
+        On({ type = "color", text = "Background", key = "cbBgColor", fallback = "000000" }),
+        On({ type = "slider", text = "Background opacity", key = "cbBgAlpha", default = 70, min = 0, max = 100 }))
+    b:Row(
+        On({ type = "slider", text = "Border size", key = "cbBorderSize", default = 1, min = 0, max = 4 }),
+        On({ type = "color", text = "Border colour", key = "cbBorderColor", fallback = "000000",
+             hidden = function() return Off() or Profile().cbBorderSize == 0 end }))
+    b:Row(
+        On({ type = "dropdown", text = "Spell icon", key = "cbIcon", default = "left",
+             values = { { key = "left", label = "Left" }, { key = "right", label = "Right" },
+                        { key = "none", label = "None" } } }),
+        On({ type = "toggle", text = "Spark", key = "cbSpark", default = true,
+             tooltip = "A bright line at the bar's moving edge." }))
+
+    b:Card("Text")
+    b:Row(
+        On({ type = "dropdown", text = "Spell name", key = "cbSpellText", default = "left", values = SIDES,
+             cog = TextCog("Spell name", "cbSpellSize", "cbSpellX", "cbSpellY"),
+             swatch = { key = "cbSpellColor", fallback = "ffffff", title = "Spell name colour", onChange = Restyle } }),
+        On({ type = "dropdown", text = "Timer", key = "cbTimeText", default = "right",
+             values = { { key = "left", label = "Left" }, { key = "right", label = "Right" },
+                        { key = "none", label = "None" } },
+             cog = TextCog("Timer", "cbTimeSize", "cbTimeX", "cbTimeY"),
+             swatch = { key = "cbTimeColor", fallback = "ffffff", title = "Timer colour", onChange = Restyle } }))
+    b:Row(
+        On({ type = "toggle", text = "Show total time", key = "cbTotalTime", default = false,
+             hidden = function() return Off() or Profile().cbTimeText == "none" end,
+             tooltip = "Timer as 1.2 / 2.5 (time left / whole cast) instead of the time left alone." }),
+        On({ type = "font", text = "Font", key = "cbFontFace", global = true,
+             tooltip = "Global follows the font on the General page. Sizes are in the cogs." }))
+
+    b:Card("Latency")
+    b:Row(
+        On({ type = "toggle", text = "Latency zone", key = "cbLatency", default = true,
+             tooltip = "Shades your latency: at the end of a cast (you can start the next cast there), at the start of a channel.",
+             swatch = { key = "cbLatencyColor", fallback = CB and CB.DefaultLatencyColor or "d54a4a",
+                        title = "Latency colour", onChange = Restyle } }),
+        On({ type = "toggle", text = "Latency in the timer", key = "cbLatencyText", default = false,
+             tooltip = "Adds your latency in brackets after the timer, like 1.2 (45ms)." }))
+    b:EndCard()
+    b:Buttons({
+        { text = "Test cast", width = 110, tooltip = "A 2.5 sec sample Shadow Bolt on the bar.",
+          onClick = function() if CB then CB.TestCast() end end },
+        { text = "Test channel", width = 110, tooltip = "A 5 sec sample Drain Life on the bar, with its tick marks.",
+          onClick = function()
+              if WarlockHudCastTicks and WarlockHudCastTicks.TestChannel then
+                  WarlockHudCastTicks.TestChannel()
+              elseif CB then
+                  CB.TestChannel()
+              end
+          end },
+    })
+
+    -- Marks are read live, so nothing needs a rebuild.
+    local function Saved() MarkChanged(false); Restyle() end
+    local function TicksOff() return Profile().castTicks == false end
+    b:Section("Channel ticks")
+    b:Row(
+        { type = "toggle", text = "Channel tick marks", key = "castTicks", default = true, onChange = Saved,
+          tooltip = "A mark where each tick of Drain Life, Drain Soul, Drain Mana, Health Funnel, Hellfire, Rain of Fire and Wrack lands. Marks move in with pushback.",
+          swatch = { key = "cbTickColor", fallback = "ffffff", title = "Tick colour", onChange = Restyle } },
+        { type = "toggle", text = "Gold last tick", key = "castTicksGold", default = true, onChange = Saved,
+          hidden = TicksOff, tooltip = "The last tick before the channel ends is wider and gold: the last point you can stop or recast without losing a tick.",
+          swatch = { key = "cbLastTickColor", fallback = CB and CB.DefaultLastTickColor or "ffd133",
+                     title = "Last tick colour", onChange = Restyle } })
+
+    b:Section("Wrack guide", "While you channel Wrack, your Corruption, Siphon Life and Bane of Agony on that mob tick again halfway between their usual ticks. The guide shows those bonus ticks on the cast bar.")
+    b:Note("While you channel Wrack, your Corruption, Siphon Life and Bane of Agony on that mob tick again halfway between their usual ticks. The guide marks those bonus ticks on the cast bar, timed from your own casts of each DoT (the mob's auras are hidden in a fight), so a resisted DoT still shows marks. The preview above shows every mark.", 1)
+    b:Row(
+        { type = "toggle", text = "Wrack bonus ticks", key = "wrackBonus", default = true, onChange = Saved,
+          tooltip = LEGEND[2][3] .. " " .. LEGEND[4][3] .. " " .. LEGEND[5][3] },
+        { type = "toggle", text = "Wrack gaps", key = "wrackGaps", default = true, onChange = Saved,
+          tooltip = LEGEND[6][3] })
+    b:Row(
+        { type = "toggle", text = "Nightfall over next gap", key = "wrackNightfall", default = true, onChange = Saved,
+          hidden = function() return Profile().wrackGaps == false end, tooltip = LEGEND[7][3] },
+        { type = "toggle", text = "Bonus tick count", key = "wrackCount", default = true, onChange = Saved,
+          tooltip = LEGEND[8][3] })
+    b:Row(
+        { type = "toggle", text = "Bane of Agony stages", key = "wrackAgonyStages", default = true, onChange = Saved,
+          hidden = function() return Profile().wrackBonus == false end, tooltip = LEGEND[3][3] },
+        { type = "spacer" })
+
+    -- The legend: a small sample of each mark, its name and what it means.
+    b:Card("What the marks mean", "Every mark the Wrack guide draws. docs/WRACK.md in the addon folder has the long version.")
+    local ROW = 52
+    local legend = b:Custom(#LEGEND * ROW)
+    local DOTS = WarlockHudCastTicks and WarlockHudCastTicks.Dots or {}
+    local function DotColor(key)
+        for _, dot in ipairs(DOTS) do
+            if dot.key == key then return dot.color[1], dot.color[2], dot.color[3] end
+        end
+        return 1, 1, 1
+    end
+    local function Sample(parent, kind)
+        local box = CreateFrame("Frame", nil, parent)
+        box:SetSize(56, 18)
+        local back = box:CreateTexture(nil, "BACKGROUND")
+        back:SetAllPoints(box)
+        back:SetColorTexture(0.35, 0.25, 0.55, 0.9)
+        local function Line(x, r, g, bl, a, w, top, bottom)
+            local t = box:CreateTexture(nil, "OVERLAY")
+            t:SetColorTexture(r, g, bl, a)
+            t:SetWidth(w or 2)
+            t:SetPoint("TOP", box, "TOPLEFT", x, top or 0)
+            t:SetPoint("BOTTOM", box, "BOTTOMLEFT", x, bottom or 0)
+            return t
+        end
+        local function Label(x, text, r, g, bl)
+            local fs = box:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            fs:SetPoint("BOTTOM", box, "TOPLEFT", x, 0)
+            fs:SetText(text)
+            fs:SetTextColor(r, g, bl)
+        end
+        if kind == "tick" then
+            Line(14, 1, 1, 1, 0.45)
+            Line(28, 1, 1, 1, 0.45)
+            Line(42, 1, 0.82, 0.2, 1, 3)
+        elseif kind == "bonus" then
+            local r, g, bl = DotColor("corruption")
+            Line(12, r, g, bl, 1, 2, -2, 2)
+            r, g, bl = DotColor("siphon")
+            Line(28, r, g, bl, 1, 2, -2, 2)
+            r, g, bl = DotColor("agony")
+            Line(44, r, g, bl, 0.35, 2, -2, 2)
+        elseif kind == "stage" then
+            local r, g, bl = DotColor("agony")
+            Line(28, r, g, bl, 1, 2, -2, 2)
+            Label(28, "3", r, g, bl)
+        elseif kind == "close" then
+            Line(40, 1, 0.9, 0.15, 1, 2, -2, 2)
+            Label(40, "!", 1, 0.9, 0.15)
+        elseif kind == "stub" then
+            back:ClearAllPoints()
+            back:SetPoint("TOPLEFT", box, "TOPLEFT")
+            back:SetPoint("BOTTOMRIGHT", box, "BOTTOMLEFT", 30, 0)
+            local stub = box:CreateTexture(nil, "ARTWORK")
+            stub:SetColorTexture(0.08, 0.06, 0.1, 0.85)
+            stub:SetPoint("TOPLEFT", box, "TOPLEFT", 30, -4)
+            stub:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", 0, 4)
+            local r, g, bl = DotColor("siphon")
+            Line(44, r, g, bl, 0.6, 2, -4, 4)
+        elseif kind == "gap" or kind == "nightfall" then
+            local band = box:CreateTexture(nil, "ARTWORK")
+            band:SetPoint("TOPLEFT", box, "TOPLEFT", 6, 0)
+            band:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -6, 0)
+            if kind == "gap" then band:SetColorTexture(0.62, 0.42, 1, 0.4)
+            else band:SetColorTexture(1, 0.82, 0.2, 0.55) end
+            local fs = box:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            fs:SetPoint("CENTER", box, "CENTER")
+            fs:SetText("1.8")
+            if kind == "nightfall" then
+                local icon = box:CreateTexture(nil, "OVERLAY", nil, 2)
+                icon:SetSize(14, 14)
+                icon:SetPoint("BOTTOM", box, "TOP", 0, 1)
+                icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+                local tex = "Interface\\Icons\\Spell_Shadow_Twilight"
+                if C_Spell and C_Spell.GetSpellTexture then
+                    local ok, value = pcall(C_Spell.GetSpellTexture, 17941)
+                    if ok and value and not (issecretvalue and issecretvalue(value)) then tex = value end
+                end
+                icon:SetTexture(tex)
+            end
+        elseif kind == "count" then
+            back:SetColorTexture(0, 0, 0, 0)
+            local fs = box:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            fs:SetPoint("CENTER", box, "CENTER")
+            fs:SetText("3/7 |cffff6b3d-1|r")
+        end
+        return box
+    end
+    for index, entry in ipairs(LEGEND) do
+        local y = -(index - 1) * ROW - 8
+        local sample = Sample(legend, entry[1])
+        sample:SetPoint("TOPLEFT", legend, "TOPLEFT", 14, y - 14)
+        local title = legend:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        title:SetPoint("TOPLEFT", legend, "TOPLEFT", 84, y)
+        title:SetText(entry[2])
+        local text = legend:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        text:SetPoint("TOPLEFT", legend, "TOPLEFT", 84, y - 14)
+        text:SetPoint("RIGHT", legend, "RIGHT", -10, 0)
+        text:SetJustifyH("LEFT")
+        text:SetJustifyV("TOP")
+        text:SetHeight(ROW - 18)
+        text:SetText(entry[3])
+        UI.IndexSetting(panel, legend, entry[2], entry[3], "Wrack guide")
+    end
+    b:EndCard()
+    b:Buttons({ { text = "Test Wrack", width = 120,
+        tooltip = "Runs a 6 second sample Wrack, with a pushback hit 3.5 sec in, on the cast bar. Also /grimticks.",
+        onClick = function() if WarlockHudCastTicks then WarlockHudCastTicks.Test() end end } })
+
+    b:Buttons({
+        UI.ResetButton("Cast Bar", function()
+            local p = Profile()
+            for key in pairs(p) do
+                if type(key) == "string" and key:sub(1, 2) == "cb" and key ~= "cbX" and key ~= "cbY" then
+                    p[key] = nil
+                end
+            end
+            for _, key in ipairs({ "castTicks", "castTicksGold", "wrackBonus", "wrackGaps",
+                    "wrackNightfall", "wrackCount", "wrackAgonyStages" }) do
+                p[key] = nil
+            end
+            Restyle()
+            MarkChanged(false)
+        end),
+    })
+
+    -- Preview: the bar as styled, 2.4 sec into a sample Wrack with every mark.
+    if WarlockHudSettingsWindow and WarlockHudSettingsWindow.SetPreview and CB then
+        WarlockHudSettingsWindow.SetPreview("castbar", {
+            height = 96,
+            build = function(frame)
+                frame.sample = CB.NewBar(frame)
+                frame.off = frame:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+                frame.off:SetPoint("CENTER", frame, "CENTER", 0, -6)
+                frame.off:SetText("Grimoire's cast bar is off: the tick marks show on EllesmereUI's or the game's cast bar.")
+            end,
+            update = function(frame)
+                local p = Profile()
+                local on = p and p.cbEnabled ~= false
+                frame.off:SetShown(not on)
+                frame.sample:SetShown(on and true or false)
+                if not on then return end
+                CB.PreviewPaint(frame.sample, p)
+                frame.sample:ClearAllPoints()
+                frame.sample:SetPoint("CENTER", frame, "CENTER", -20, -10)
+                if WarlockHudCastTicks and WarlockHudCastTicks.DrawSample then
+                    WarlockHudCastTicks.DrawSample(frame.sample.bar, frame.sample.barW, frame.sample.barH)
+                end
+            end,
+        })
+    end
+    return panel
+end

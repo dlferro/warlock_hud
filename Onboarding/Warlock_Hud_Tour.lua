@@ -70,7 +70,7 @@ local STEPS = {
       text = function()
           local lead = RingOpen() and "" or "Left-click the orb to open the ring. "
           return lead .. "Your warlock tools sit around the orb: Soul Shards, Summon demon, Buffs, Stones, "
-              .. "Demonic Sacrifice, Ritual of Summoning and Windows. A button with a small gold arrow holds "
+              .. "Demonic Sacrifice, Ritual of Summoning and Windows. A button with a small purple arrow holds"
               .. "a list: left-click casts your favourite, right-click opens the list, click a name to cast it, "
               .. "and Shift+click a name to make it your favourite (it gets a star). Right-click Ritual of "
               .. "Summoning for the summon queue."

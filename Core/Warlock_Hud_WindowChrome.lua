@@ -12,8 +12,42 @@ WarlockHudTheme = {
     sidebar = { 0.018, 0.012, 0.028 },
     hover = { 0.12, 0.06, 0.17 },
     active = { 0.20, 0.09, 0.29 },
+    chevron = { 0.80, 0.60, 1 },        -- soft violet, for menu arrows
 }
 local THEME = WarlockHudTheme
+
+-- A small violet chevron for anything that opens a menu or list (Daniel
+-- liked the purple chevrons in Warlock Kit; this is the game's own flyout
+-- arrow, tinted). direction: "DOWN" (default), "UP", "LEFT" or "RIGHT".
+local CHEVRON_ROTATION = { UP = 0, LEFT = math.pi / 2, DOWN = math.pi, RIGHT = -math.pi / 2 }
+function WarlockHudWindowChrome.ChevronArt(texture, direction)
+    local ok = texture.SetAtlas and pcall(texture.SetAtlas, texture, "UI-HUD-ActionBar-Flyout")
+    if not ok or not texture:GetAtlas() then
+        texture:SetTexture("Interface\\Buttons\\ActionBarFlyoutButton")
+        texture:SetTexCoord(0.625, 0.984375, 0.7421875, 0.828125)
+    end
+    local c = THEME.chevron
+    texture:SetVertexColor(c[1], c[2], c[3], 1)
+    if texture.SetRotation then texture:SetRotation(CHEVRON_ROTATION[direction or "DOWN"] or math.pi) end
+    return texture
+end
+
+function WarlockHudWindowChrome.Chevron(parent, width, height, direction)
+    local texture = parent:CreateTexture(nil, "OVERLAY", nil, 7)
+    texture:SetSize(width or 12, height or 7)
+    return WarlockHudWindowChrome.ChevronArt(texture, direction)
+end
+
+-- Tints a UIDropDownMenuTemplate's arrow button violet.
+function WarlockHudWindowChrome.TintDropdown(menu)
+    local button = menu and (menu.Button or (menu:GetName() and _G[menu:GetName() .. "Button"]))
+    if not button then return end
+    local c = THEME.chevron
+    for _, getter in ipairs({ "GetNormalTexture", "GetPushedTexture" }) do
+        local texture = button[getter] and button[getter](button)
+        if texture then texture:SetVertexColor(c[1], c[2], c[3], 1) end
+    end
+end
 local BORDER_COLOR = { THEME.shadow[1], THEME.shadow[2], THEME.shadow[3], 0.55 }
 local BODY = THEME.body
 

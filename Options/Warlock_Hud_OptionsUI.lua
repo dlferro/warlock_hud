@@ -373,6 +373,7 @@ end
 local function MenuFrame(region, width)
     local menu = CreateFrame("Frame", nil, region, "UIDropDownMenuTemplate")
     UIDropDownMenu_SetWidth(menu, width or 130)
+    if WarlockHudWindowChrome.TintDropdown then WarlockHudWindowChrome.TintDropdown(menu) end
     -- The template pads its art by about 16 px on each side.
     menu:SetPoint("RIGHT", region, "RIGHT", 4, -2)
     return menu

@@ -659,6 +659,7 @@ end
 
 local function NewDrop(parent, category, x)
     local drop = CreateFrame("Frame", nil, parent, "UIDropDownMenuTemplate")
+    WarlockHudWindowChrome.TintDropdown(drop)
     drop:SetPoint("TOPLEFT", x, 3)
     UIDropDownMenu_SetWidth(drop, 145)
     UIDropDownMenu_Initialize(drop, function(_, level)

@@ -684,7 +684,8 @@ end
 
 local function RowAlpha(key)
     if not profile then return end
-    local editMode = EditModeManagerFrame and EditModeManagerFrame:IsShown()
+    local editMode = (EditModeManagerFrame and EditModeManagerFrame:IsShown())
+        or (WarlockHudPlace and WarlockHudPlace.Active())
     if key == "buffs" and missingBar.built and missingBar.testUntil then return 1 end
     -- The combined bar hides in combat (Edit Mode still shows it).
     if key == "buffs" and missingBar.built and not editMode
@@ -2344,13 +2345,15 @@ local function BuildShardRow(saved)
         shardLabel:SetPoint("BOTTOM", shardMover, "TOP", 0, 5)
         shardLabel:SetText("Soul Shards")
         shardMover:SetScript("OnDragStart", function()
-            if not InCombatLockdown() then shardAnchor:StartMoving() end
+            if not InCombatLockdown() then WarlockHudPlace.Begin(shardAnchor, "CENTER") end
         end)
         shardMover:SetScript("OnDragStop", function()
+            WarlockHudPlace.Stop()
             shardAnchor:StopMovingOrSizing()
             local centerX, centerY = shardAnchor:GetCenter()
             if centerX and centerY then
-                local grid = EditModeManagerFrame and EditModeManagerFrame.Grid
+                -- (WarlockHudPlace already put it on the grid while dragging)
+                local grid = not WarlockHudPlace and EditModeManagerFrame and EditModeManagerFrame.Grid
                 if grid and grid:IsShown() and type(grid.gridSpacing) == "number"
                     and grid.gridSpacing > 0 then
                     local gridX, gridY = grid:GetCenter()
@@ -2367,6 +2370,7 @@ local function BuildShardRow(saved)
             end
         end)
         shardMover:Hide()
+        if WarlockHudPlace then WarlockHudPlace.Register("shards", shardMover, shardAnchor) end
         local shardButton = CreateFrame("Button", nil, shardAnchor)
         shardState.button = shardButton
         shardButton:SetSize(shardSize, shardSize)
@@ -2428,13 +2432,15 @@ local function BuildProcAnchor(saved, procOrder)
     procLabel:SetPoint("BOTTOM", rowFrames.procMover, "TOP", 0, 5)
     procLabel:SetText("Grimoire Procs")
     rowFrames.procMover:SetScript("OnDragStart", function()
-        if not InCombatLockdown() then rowFrames.procAnchor:StartMoving() end
+        if not InCombatLockdown() then WarlockHudPlace.Begin(rowFrames.procAnchor, "CENTER") end
     end)
     rowFrames.procMover:SetScript("OnDragStop", function()
+        WarlockHudPlace.Stop()
         rowFrames.procAnchor:StopMovingOrSizing()
         local centerX, centerY = rowFrames.procAnchor:GetCenter()
         if centerX and centerY then
-            local grid = EditModeManagerFrame and EditModeManagerFrame.Grid
+            -- (WarlockHudPlace already put it on the grid while dragging)
+            local grid = not WarlockHudPlace and EditModeManagerFrame and EditModeManagerFrame.Grid
             if grid and grid:IsShown() and type(grid.gridSpacing) == "number"
                 and grid.gridSpacing > 0 then
                 local gridX, gridY = grid:GetCenter()
@@ -2451,6 +2457,7 @@ local function BuildProcAnchor(saved, procOrder)
         end
     end)
     rowFrames.procMover:Hide()
+    if WarlockHudPlace then WarlockHudPlace.Register("procs", rowFrames.procMover, rowFrames.procAnchor) end
 end
 
 local function BuildBuffAnchor(saved, buffOrder)
@@ -2492,14 +2499,16 @@ local function BuildBuffAnchor(saved, buffOrder)
     buffLabel:SetText(missingBar.built and "Grimoire Missing Buffs"
         or "Grimoire Buffs")
     rowFrames.buffMover:SetScript("OnDragStart", function()
-        if not InCombatLockdown() then rowFrames.buffAnchor:StartMoving() end
+        if not InCombatLockdown() then WarlockHudPlace.Begin(rowFrames.buffAnchor, "LEFT") end
     end)
     rowFrames.buffMover:SetScript("OnDragStop", function()
+        WarlockHudPlace.Stop()
         rowFrames.buffAnchor:StopMovingOrSizing()
         local leftX = rowFrames.buffAnchor:GetLeft()
         local _, centerY = rowFrames.buffAnchor:GetCenter()
         if leftX and centerY then
-            local grid = EditModeManagerFrame and EditModeManagerFrame.Grid
+            -- (WarlockHudPlace already put it on the grid while dragging)
+            local grid = not WarlockHudPlace and EditModeManagerFrame and EditModeManagerFrame.Grid
             if grid and grid:IsShown() and type(grid.gridSpacing) == "number"
                 and grid.gridSpacing > 0 then
                 local gridX, gridY = grid:GetCenter()
@@ -2517,6 +2526,7 @@ local function BuildBuffAnchor(saved, buffOrder)
         end
     end)
     rowFrames.buffMover:Hide()
+    if WarlockHudPlace then WarlockHudPlace.Register("buffs", rowFrames.buffMover, rowFrames.buffAnchor) end
 end
 
 local function BuildConsumeAnchor(saved, consumeOrder)
@@ -2565,14 +2575,16 @@ local function BuildConsumeAnchor(saved, consumeOrder)
     consumeLabel:SetPoint("BOTTOM", consumeState.mover, "TOP", 0, 5)
     consumeLabel:SetText("Grimoire Consumes")
     consumeState.mover:SetScript("OnDragStart", function()
-        if not InCombatLockdown() then consumeState.anchor:StartMoving() end
+        if not InCombatLockdown() then WarlockHudPlace.Begin(consumeState.anchor, "LEFT") end
     end)
     consumeState.mover:SetScript("OnDragStop", function()
+        WarlockHudPlace.Stop()
         consumeState.anchor:StopMovingOrSizing()
         local leftX = consumeState.anchor:GetLeft()
         local _, centerY = consumeState.anchor:GetCenter()
         if leftX and centerY then
-            local grid = EditModeManagerFrame and EditModeManagerFrame.Grid
+            -- (WarlockHudPlace already put it on the grid while dragging)
+            local grid = not WarlockHudPlace and EditModeManagerFrame and EditModeManagerFrame.Grid
             if grid and grid:IsShown() and type(grid.gridSpacing) == "number"
                 and grid.gridSpacing > 0 then
                 local gridX, gridY = grid:GetCenter()
@@ -2590,6 +2602,7 @@ local function BuildConsumeAnchor(saved, consumeOrder)
         end
     end)
     consumeState.mover:Hide()
+    if WarlockHudPlace then WarlockHudPlace.Register("consumes", consumeState.mover, consumeState.anchor) end
     return consumeWidth
 end
 
@@ -2638,7 +2651,7 @@ local function BuildCooldownAnchor(saved, cooldownOrder)
             return
         end
         if not InCombatLockdown() then
-            rowFrames.cooldownAnchor:StartMoving()
+            WarlockHudPlace.Begin(rowFrames.cooldownAnchor, "CENTER")
         end
     end)
     rowFrames.cooldownMover:SetScript("OnDragStop", function()
@@ -2647,10 +2660,12 @@ local function BuildCooldownAnchor(saved, cooldownOrder)
             if stop then stop(rowFrames.editMover) end
             return
         end
+        WarlockHudPlace.Stop()
         rowFrames.cooldownAnchor:StopMovingOrSizing()
         local centerX, centerY = rowFrames.cooldownAnchor:GetCenter()
         if centerX and centerY then
-            local grid = EditModeManagerFrame and EditModeManagerFrame.Grid
+            -- (WarlockHudPlace already put it on the grid while dragging)
+            local grid = not WarlockHudPlace and EditModeManagerFrame and EditModeManagerFrame.Grid
             if grid and grid:IsShown() and type(grid.gridSpacing) == "number"
                 and grid.gridSpacing > 0 then
                 local gridX, gridY = grid:GetCenter()
@@ -2667,6 +2682,7 @@ local function BuildCooldownAnchor(saved, cooldownOrder)
         end
     end)
     rowFrames.cooldownMover:Hide()
+    if WarlockHudPlace then WarlockHudPlace.Register("cooldowns", rowFrames.cooldownMover, rowFrames.cooldownAnchor) end
     return cooldownWidth
 end
 
@@ -2705,14 +2721,16 @@ local function BuildMainAnchor(saved, mainOrder)
     moverLabel:SetText("Grimoire")
     rowFrames.editMover:SetScript("OnDragStart", function()
         if not InCombatLockdown() then
-            rowFrames.hudAnchor:StartMoving()
+            WarlockHudPlace.Begin(rowFrames.hudAnchor, "CENTER")
         end
     end)
     rowFrames.editMover:SetScript("OnDragStop", function()
+        WarlockHudPlace.Stop()
         rowFrames.hudAnchor:StopMovingOrSizing()
         local centerX, centerY = rowFrames.hudAnchor:GetCenter()
         if centerX and centerY then
-            local grid = EditModeManagerFrame and EditModeManagerFrame.Grid
+            -- (WarlockHudPlace already put it on the grid while dragging)
+            local grid = not WarlockHudPlace and EditModeManagerFrame and EditModeManagerFrame.Grid
             if grid and grid:IsShown() and type(grid.gridSpacing) == "number"
                 and grid.gridSpacing > 0 then
                 local gridX, gridY = grid:GetCenter()
@@ -2729,6 +2747,7 @@ local function BuildMainAnchor(saved, mainOrder)
         end
     end)
     rowFrames.editMover:Hide()
+    if WarlockHudPlace then WarlockHudPlace.Register("main", rowFrames.editMover, rowFrames.hudAnchor) end
     return rowWidth
 end
 
@@ -3887,7 +3906,8 @@ events:SetScript("OnUpdate", function(_, elapsed)
                 LayoutMissingBar()
             end
             if rowFrames.editMover then
-                local inEditMode = EditModeManagerFrame and EditModeManagerFrame:IsShown()
+                local inEditMode = (EditModeManagerFrame and EditModeManagerFrame:IsShown())
+                    or (WarlockHudPlace and WarlockHudPlace.Active())
                 if inEditMode then
                     rowFrames.editMover:Show()
                     rowFrames.cooldownMover:Show()
@@ -3924,6 +3944,7 @@ SLASH_WARLOCKHUD3 = "/whud"
 function WarlockHudSlashHelp()
     local lines = {
         { "", "open or close settings" },
+        { "move", "move the HUD pieces on a grid (Done or Esc to finish)" },
         { "tour", "guided tour of Grimoire" },
         { "review", "open the last fight review" },
         { "summons", "open the summon queue" },
@@ -4107,6 +4128,10 @@ SlashCmdList.WARLOCKHUD = function(message)
     end
     if message == "announceassignments" and WarlockHudAnnounceAssignments then
         WarlockHudAnnounceAssignments()
+        return
+    end
+    if (message == "move" or message == "unlock") and WarlockHudPlace then
+        WarlockHudPlace.Toggle()
         return
     end
     if message == "tour" and WarlockHudTour then

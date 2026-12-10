@@ -102,6 +102,9 @@ local ITEMS = {
     { text = "Group assignments", run = function()
         if WarlockHudOpenAssignments then WarlockHudOpenAssignments() end
     end },
+    { text = "Move HUD pieces", run = function()
+        if WarlockHudPlace then WarlockHudPlace.Toggle() end
+    end },
     { text = "Settings", run = function()
         if WarlockHudSettingsWindow then WarlockHudSettingsWindow.Open() end
     end },

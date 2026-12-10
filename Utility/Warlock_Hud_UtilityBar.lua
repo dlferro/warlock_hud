@@ -1053,14 +1053,16 @@ local function Build()
     label:SetPoint("BOTTOM", mover, "TOP", 0, 5)
     label:SetText("Grimoire Utility Bar")
     mover:SetScript("OnDragStart", function()
-        if not InCombatLockdown() then anchor:StartMoving() end
+        if not InCombatLockdown() and WarlockHudPlace then WarlockHudPlace.Begin(anchor, "CENTER") end
     end)
     mover:SetScript("OnDragStop", function()
+        if WarlockHudPlace then WarlockHudPlace.Stop() end
         anchor:StopMovingOrSizing()
         SavePosition()
         bar.Refresh()
     end)
     mover:Hide()
+    if WarlockHudPlace then WarlockHudPlace.Register("utilitybar", mover, anchor) end
     local editCheck = 0
     anchor:SetScript("OnUpdate", function(_, elapsed)
         editCheck = editCheck + elapsed
@@ -1068,7 +1070,8 @@ local function Build()
         editCheck = 0
         if pendingRefresh and not InCombatLockdown() then bar.Refresh() end
         if InCombatLockdown() then return end
-        local editing = EditModeManagerFrame and EditModeManagerFrame:IsShown()
+        local editing = (EditModeManagerFrame and EditModeManagerFrame:IsShown())
+            or (WarlockHudPlace and WarlockHudPlace.Active())
         mover:SetShown(editing and currentMode == "row" or false)
     end)
     bar.Refresh()

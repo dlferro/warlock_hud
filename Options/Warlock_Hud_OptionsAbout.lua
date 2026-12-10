@@ -22,13 +22,20 @@ function WarlockHudOptionsAbout.Build(context)
     Button(about, "Getting started", 24, -145, 128, function()
         if WarlockHudOpenGettingStarted then WarlockHudOpenGettingStarted() end
     end)
-    Button(about, "Open Edit Mode", 160, -145, 128, function()
-        -- Blizzard's Edit Mode moves the HUD rows and the Soul Shards icon.
-        if InCombatLockdown() or not EditModeManagerFrame or not ShowUIPanel then
-            print("|cffffc44dGrimoire:|r Open Edit Mode (Game Menu > Edit Mode) out of combat to move HUD rows.")
-            return
+    Button(about, "Move HUD pieces", 160, -145, 128, function()
+        -- Grimoire's move mode (Warlock Kit style): a grid, snapping and a
+        -- Done bar. Its bar also opens Blizzard's Edit Mode.
+        if WarlockHudPlace then
+            -- Settings out of the way, so the whole HUD shows.
+            if SettingsPanel and SettingsPanel:IsShown() and HideUIPanel then
+                HideUIPanel(SettingsPanel)
+            end
+            local window = _G.WarlockHudSettingsFrame
+            if window and window:IsShown() then window:Hide() end
+            WarlockHudPlace.SetActive(true)
+        elseif not InCombatLockdown() and EditModeManagerFrame and ShowUIPanel then
+            ShowUIPanel(EditModeManagerFrame)
         end
-        ShowUIPanel(EditModeManagerFrame)
     end)
     local demoButton = Button(about, "Test all HUD bars", 296, -145, 128,
         context.ShowIconDemo)
@@ -60,7 +67,7 @@ function WarlockHudOptionsAbout.Build(context)
         return line
     end
     HelpLine("Settings: /grim (/grim help lists commands)", -220)
-    HelpLine("Move rows and shards in Edit Mode.", -242)
+    HelpLine("Move HUD pieces: /grim move (or Edit Mode).", -242)
     HelpLine("Bug reports: include the game version", -264)
     HelpLine("and steps to reproduce.", -285)
     Text(about, "GitHub", 315, -314, "GameFontNormal")

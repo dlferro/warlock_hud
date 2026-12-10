@@ -476,8 +476,7 @@ local function MakeArrow(owner)
         arrow:SetTexCoord(0.625, 0.984375, 0.7421875, 0.828125)
     end
     -- Violet, like the menu chevrons in every Grimoire window.
-    local violet = WarlockHudTheme and WarlockHudTheme.chevron or { 0.80, 0.60, 1 }
-    arrow:SetVertexColor(violet[1], violet[2], violet[3], 1)
+    WarlockHudWindowChrome.Violet(arrow)
     holder.arrow = arrow
     function holder.Point(side)
         arrow:ClearAllPoints()

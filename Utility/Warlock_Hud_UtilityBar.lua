@@ -957,12 +957,11 @@ local function Build()
         GameTooltip:Show()
     end)
 
+    -- The demon pick is kept per talent tree (Warlock_Hud.lua).
     MakePopup(buttons.demon, DemonEntries, function(choice)
-        local p = Profile()
-        if p and choice.pick then p.missingBarDemon = choice.pick end
+        if choice.pick and WarlockHudSetDemonPick then WarlockHudSetDemonPick(choice.pick) end
     end, function()
-        local p = Profile()
-        return p and p.missingBarDemon
+        return WarlockHudDemonPick and WarlockHudDemonPick()
     end)
     MakePopup(buttons.buffs, BuffEntries, function(choice)
         local p = Profile()
@@ -1082,6 +1081,9 @@ for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "PLAYE
     "BAG_UPDATE_DELAYED", "SPELLS_CHANGED", "UNIT_PET", "GROUP_ROSTER_UPDATE",
     "SPELL_UPDATE_COOLDOWN", "BAG_UPDATE_COOLDOWN", "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_TALENT_UPDATE" }) do
     events:RegisterEvent(event)
+end
+for _, event in ipairs({ "TRAIT_CONFIG_UPDATED", "CHARACTER_POINTS_CHANGED" }) do
+    pcall(events.RegisterEvent, events, event)
 end
 events:SetScript("OnEvent", function(_, event)
     if not anchor then

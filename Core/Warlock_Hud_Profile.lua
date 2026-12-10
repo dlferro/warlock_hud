@@ -553,7 +553,8 @@ function WarlockHudProfile.CreateNormalizer(keys)
         if type(p.missingBarDemonPicks) ~= "table" then p.missingBarDemonPicks = {} end
         for key, value in pairs(p.missingBarDemonPicks) do
             if type(value) ~= "string" or not (key == "fireSacrifice" or key == "fireFollow"
-                or key == "shadowSacrifice" or key == "shadowFollow") then
+                or key == "shadowSacrifice" or key == "shadowFollow"
+                or key == "affliction" or key == "demonology" or key == "destruction") then
                 p.missingBarDemonPicks[key] = nil
             end
         end

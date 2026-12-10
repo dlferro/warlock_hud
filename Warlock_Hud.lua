@@ -1328,6 +1328,41 @@ function missingBar.DemonPickKey(forSacrifice)
     return (FireBuild() and "fire" or "shadow") .. (forSacrifice and "Sacrifice" or "Follow")
 end
 
+-- Without Demonic Sacrifice the demon is kept per talent tree (the one
+-- with the most points), so a pick made as Demonology never follows you
+-- into Affliction. With no pick yet, each tree has its usual demon.
+local TREE_KEYS = { "affliction", "demonology", "destruction" }
+local TREE_DEMONS = {
+    affliction = { "Felhunter", "Voidwalker", "Imp" },
+    demonology = { "Felguard", "Sayaad", "Voidwalker", "Felhunter", "Imp" },
+    destruction = { "Imp", "Sayaad", "Felhunter", "Voidwalker" },
+}
+local function TreeKey()
+    local best, top = 1, -1
+    for tab = 1, 3 do
+        local points = TalentPoints(tab) or 0
+        if points > top then best, top = tab, points end
+    end
+    return TREE_KEYS[best]
+end
+function WarlockHudDemonPick()
+    local picks = profile and profile.missingBarDemonPicks
+    return type(picks) == "table" and picks[TreeKey()] or nil
+end
+function WarlockHudSetDemonPick(name)
+    if not profile or type(name) ~= "string" then return end
+    if type(profile.missingBarDemonPicks) ~= "table" then profile.missingBarDemonPicks = {} end
+    profile.missingBarDemonPicks[TreeKey()] = name
+end
+local function TreeDemon(known)
+    local have = {}
+    for _, name in ipairs(known) do have[name] = true end
+    for _, name in ipairs(TREE_DEMONS[TreeKey()] or {}) do
+        if name == "Sayaad" then name = WarlockHudSayaadPick(profile) end
+        if have[name] then return name end
+    end
+end
+
 local function ChosenDemon(forSacrifice, sacrificeBuild)
     local known = KnownDemons()
     local pick
@@ -1336,7 +1371,7 @@ local function ChosenDemon(forSacrifice, sacrificeBuild)
         pick = type(picks) == "table" and picks[missingBar.DemonPickKey(forSacrifice)]
             or SpecDemon(forSacrifice)
     else
-        pick = profile and profile.missingBarDemon
+        pick = WarlockHudDemonPick() or TreeDemon(known)
     end
     -- An older pick of the other Sayaad means the chosen one now.
     if pick == "Succubus" or pick == "Incubus" then pick = WarlockHudSayaadPick(profile) end
@@ -3831,6 +3866,11 @@ events:RegisterEvent("PLAYER_LOGIN")
 events:RegisterEvent("ACTIVE_TALENT_GROUP_CHANGED")
 events:RegisterEvent("SPELLS_CHANGED")
 events:RegisterEvent("PLAYER_TALENT_UPDATE")
+-- Forever changes talents through C_Traits; these may not exist on every
+-- client, so register them without erroring.
+for _, name in ipairs({ "TRAIT_CONFIG_UPDATED", "CHARACTER_POINTS_CHANGED", "PLAYER_SPECIALIZATION_CHANGED" }) do
+    pcall(events.RegisterEvent, events, name)
+end
 events:RegisterEvent("PLAYER_REGEN_ENABLED")
 events:RegisterEvent("PLAYER_REGEN_DISABLED")
 events:RegisterEvent("PLAYER_TARGET_CHANGED")
@@ -3865,8 +3905,17 @@ events:SetScript("OnEvent", function(_, event)
         end
         return
     end
-    if event == "SPELLS_CHANGED" or event == "PLAYER_TALENT_UPDATE" then
+    if event == "SPELLS_CHANGED" or event == "PLAYER_TALENT_UPDATE"
+        or event == "TRAIT_CONFIG_UPDATED" or event == "CHARACTER_POINTS_CHANGED"
+        or event == "PLAYER_SPECIALIZATION_CHANGED" then
+        -- A talent change: read the tree again now, not from the cache.
+        if event ~= "SPELLS_CHANGED" then traitCache.at = -1 end
         if not Rebuild() then pendingKnownRebuild = true end
+        -- The demon and spec reminders follow the new talents.
+        if not InCombatLockdown() then
+            UpdateGroupBuffs()
+            if missingBar.Layout then missingBar.Layout() end
+        end
         return
     end
     if event == "PLAYER_REGEN_ENABLED" then missingBar.inCombat = false end

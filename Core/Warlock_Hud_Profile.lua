@@ -351,6 +351,9 @@ function WarlockHudProfile.CreateNormalizer(keys)
         p.expiryPulse = p.expiryPulse ~= false
         p.expirySound = p.expirySound == true
         p.orbFixits = p.orbFixits ~= false
+        -- Reminder quiet times and Unending Breath, as in Warlock Kit.
+        p.orbFixitsMuteResting = p.orbFixitsMuteResting == true
+        p.orbFixitBreath = p.orbFixitBreath ~= false
         p.orbShowCount = p.orbShowCount ~= false
         -- Target DoTs icons are wide and short to save room: mainSize is the
         -- width and mainHeight the height (never taller than wide).
@@ -527,6 +530,16 @@ function WarlockHudProfile.CreateNormalizer(keys)
                 if p.missingBarScope[key] == nil then p.missingBarScope[key] = "group" end
             end
             p.missingBarScopeDefaultsV1 = true
+        end
+        -- Once: like Warlock Kit, your own stones and weapon coating remind
+        -- you everywhere, solo too. Only the seeded defaults change; a
+        -- scope picked later stays.
+        if not p.missingBarScopeDefaultsV2 then
+            local seeded = { wizardoil = "raid", weaponoil = "raid", healthstone = "group", soulstone = "group" }
+            for key, scope in pairs(seeded) do
+                if p.missingBarScope[key] == scope then p.missingBarScope[key] = nil end
+            end
+            p.missingBarScopeDefaultsV2 = true
         end
         for key, scope in pairs(p.missingBarScope) do
             if scope ~= "group" and scope ~= "raid" then p.missingBarScope[key] = nil end

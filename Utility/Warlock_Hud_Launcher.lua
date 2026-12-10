@@ -29,6 +29,8 @@ local FIXIT_KEYS = { "armor", "demon", "healthstone", "soulstone", "soullink" }
 local FIXIT_TITLES = { armor = "Armor missing", demon = "Demon missing",
     healthstone = "No Healthstone", soulstone = "No Soulstone", soullink = "Soul Link off",
     summon = "Summon waiting" }
+-- Unending Breath while swimming (like Warlock Kit's breath reminder).
+FIXIT_TITLES.breath = "Swimming without Unending Breath"
 local orb, menu, fixits
 local fixitButtons = {}
 local pending = false
@@ -419,6 +421,30 @@ local function ShimmerRunes(now)
     end
 end
 
+-- Quiet times, as Warlock Kit does it: nothing pops out while you are
+-- dead, mounted, on a flight or in a vehicle, when you could not fix it
+-- anyway, and (opt in) while resting in an inn or a city. A summon
+-- request still shows: someone is waiting on you.
+local function Quiet(p)
+    if UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") then return true end
+    if IsMounted and IsMounted() then return true end
+    if UnitOnTaxi and UnitOnTaxi("player") then return true end
+    if UnitInVehicle and UnitInVehicle("player") then return true end
+    if p and p.orbFixitsMuteResting and IsResting and IsResting() then return true end
+    return false
+end
+
+-- Swimming with no Unending Breath on you (out of combat reads only).
+local function BreathMissing(p)
+    if not p or p.orbFixitBreath == false then return false end
+    if not (IsSwimming and IsSwimming()) then return false end
+    if not (C_UnitAuras and C_UnitAuras.GetAuraDataBySpellName) then return false end
+    if C_Secrets and C_Secrets.ShouldAurasBeSecret and C_Secrets.ShouldAurasBeSecret() then return false end
+    local ok, aura = pcall(C_UnitAuras.GetAuraDataBySpellName, "player", "Unending Breath", "HELPFUL")
+    if not ok or (issecretvalue and issecretvalue(aura)) then return false end
+    return aura == nil
+end
+
 local function UpdateFixits()
     if not orb or not fixits then return end
     if InCombatLockdown() then
@@ -430,7 +456,8 @@ local function UpdateFixits()
     local on = p and p.orbFixits ~= false and orb:IsShown()
     local header = WarlockHudUtilityBar and WarlockHudUtilityBar.Header and WarlockHudUtilityBar.Header()
     local shown, extra = {}, {}
-    if on then
+    local quiet = on and Quiet(p)
+    if on and not quiet then
         local states = api.MissingStates and api.MissingStates() or {}
         for _, key in ipairs(FIXIT_KEYS) do
             local action = states[key] and api.MissingBarAction(key)
@@ -447,9 +474,18 @@ local function UpdateFixits()
         for _, key in ipairs(api.MissingList and api.MissingList() or {}) do
             local action = consume[key] and api.MissingBarAction(key)
             if action then
-                extra[#extra + 1] = { key = key, action = action }
+                -- The weapon stone (or oil) is a warlock fix, as in Warlock
+                -- Kit: it sits with them, before food and elixirs.
+                local list = WEAPON[key] and shown or extra
+                list[#list + 1] = { key = key, action = action }
                 if WEAPON[key] then weaponDone = true end
             end
+        end
+        local breath = BreathMissing(p) and api.HighestKnownSpell({ "Unending Breath" })
+        if breath then
+            shown[#shown + 1] = { key = "breath", action = { type = "macro",
+                macrotext = "/cast [@player] " .. breath, spell = breath,
+                label = "Cast Unending Breath on yourself" } }
         end
         -- About to run out: in the same spots as missing ones, with a gold
         -- ring that drains, when you can renew it (spell known or item in
@@ -465,11 +501,12 @@ local function UpdateFixits()
             local action = not (WEAPON[key] and weaponDone) and api.MissingBarAction(key)
             if action then
                 local entry = { key = key, action = action, expiresAt = WarlockHudExpiring.EndTime(key) }
-                if key == "armor" then shown[#shown + 1] = entry else extra[#extra + 1] = entry end
+                if key == "armor" or WEAPON[key] then shown[#shown + 1] = entry else extra[#extra + 1] = entry end
                 if WEAPON[key] then weaponDone = true end
             end
         end
-
+    end
+    if on then
         local queue = WarlockHudGetSummonQueue and WarlockHudGetSummonQueue() or {}
         local ritual = #queue > 0 and p.summonQueueEnabled ~= false
             and api.HighestKnownSpell({ "Ritual of Summoning" })
@@ -964,6 +1001,26 @@ function WarlockHudSummonWaitingChanged()
         WarlockHudUtilityBar.UpdateSummonGlow()
     end
     UpdateFixits()
+end
+
+-- Mounting, dying, flights, swimming and resting have no one event on
+-- every client, so a light check (out of combat, twice a second) redoes
+-- the row when one of them changes.
+do
+    local last, wait = nil, 0
+    local watch = CreateFrame("Frame")
+    watch:SetScript("OnUpdate", function(_, elapsed)
+        wait = wait + elapsed
+        if wait < 0.5 then return end
+        wait = 0
+        if not orb or InCombatLockdown() then return end
+        local p = Profile()
+        local now = tostring(Quiet(p)) .. tostring(BreathMissing(p))
+        if now ~= last then
+            last = now
+            UpdateFixits()
+        end
+    end)
 end
 
 local events = CreateFrame("Frame")

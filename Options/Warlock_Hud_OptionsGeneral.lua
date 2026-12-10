@@ -154,8 +154,15 @@ function WarlockHudOptionsGeneral.BuildOrb(context, b)
             rebuild = false, onChange = function() Launcher() end })
     orb:Row({ type = "toggle", text = "Fix-it pop-outs", key = "orbFixits", default = true, rebuild = false,
             onChange = function() Launcher() end,
-            tooltip = "A row of buttons under the orb and its ring; one click fixes each: missing armor, demon, Healthstone, Soulstone or Soul Link, Ritual of Summoning while someone waits, and missing consumes you carry (pick them on Buffs & Consumes). Buffs about to run out show in the same row with a gold ring that drains (Expiring soon, below). Other players' buffs are left out. Pop-outs change out of combat only." },
+            tooltip = "A row of buttons under the orb and its ring; one click fixes each: missing armor, demon, Healthstone, Soulstone, Soul Link or weapon stone, Unending Breath while you swim, Ritual of Summoning while someone waits, and missing consumes you carry (pick them on Buffs & Consumes). Buffs about to run out show in the same row with a gold ring that drains (Expiring soon, below). Other players' buffs are left out. Quiet while you're dead, mounted or on a flight. Pop-outs change out of combat only." },
         { type = "spacer" })
+    local fixitsOn = b:Under(function() return WarlockHudOptionsModes.OrbFixits() end)
+    fixitsOn:Row({ type = "toggle", text = "Mute in inns and cities", key = "orbFixitsMuteResting", default = false,
+            rebuild = false, onChange = function() Launcher() end,
+            tooltip = "No pop-outs while you're resting (in an inn or a city, where you gain rested XP). They come back as you leave. A summon request still shows." },
+        { type = "toggle", text = "Unending Breath while swimming", key = "orbFixitBreath", default = true,
+            rebuild = false, onChange = function() Launcher() end,
+            tooltip = "While you swim without Unending Breath, a pop-out casts it on you." })
 
     -- Expiring soon shows in the fix-it row, so it needs both.
     local soon = b:Under(function() return WarlockHudOptionsModes.OrbFixits() end)

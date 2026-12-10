@@ -1314,6 +1314,14 @@ do
             onChange = function() MarkChanged(); RefreshBar() end,
             hidden = function() return RowStyle() end,
             tooltip = "On (default): the ring stays around the orb. Off: left-click the orb to open and close it, and more options appear at the bottom of this page." })
+    -- A row (style Row, or the orb off): where it sits.
+    local rowOnly = b:Under(function() return BarOn() and RowStyle() end)
+    rowOnly:Buttons({ { text = "Reset row position", width = 150,
+        tooltip = "Puts the row back where the shard orb sits (or would). Move it with Move everything or /grim move.",
+        onClick = function()
+            Profile().utilityBarX, Profile().utilityBarY = nil, nil
+            RefreshBar()
+        end } })
     bar:Section("Buttons", "Drag the grips to reorder. The checkmark shows or hides a button. Hover a button for what it does.")
     local canvas, gridY = bar:Canvas(185)
     local resetOrder = function()
@@ -1330,6 +1338,10 @@ do
     -- Only for a ring that opens on click.
     local ring = b:Under(function() return BarOn() and ClickRing() end)
     ring:Section("Ring that opens on click")
+    ring:Row({ type = "toggle", text = "Animate the ring", key = "orbRingAnimate", default = true, rebuild = false,
+            onChange = function() MarkChanged(false); RefreshBar() end,
+            tooltip = "The ring grows out of the orb as it opens and shrinks back as it closes (out of combat; in combat it opens and closes at once)." },
+        { type = "spacer" })
     ring:Row({ type = "slider", text = "Auto-close the ring after (s)", key = "orbAutoClose", default = 0,
             min = 0, max = 30, step = 1, rebuild = false,
             tooltip = "0 (default): the ring stays open until you close it. Otherwise, out of combat, the ring closes this many seconds after the pointer leaves the orb, the ring and its lists." },

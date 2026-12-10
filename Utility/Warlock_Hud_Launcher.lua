@@ -755,6 +755,12 @@ local function Create()
         if not ring or not self:GetAttribute("ringon") then return end
         local fix = self:GetFrameRef("fixits")
         if ring:IsShown() then
+            -- Out of combat the ring shrinks and fades as it closes
+            -- (WhudAnimateClose hides it at the end); in combat it just goes.
+            if self:GetAttribute("animring") and not PlayerInCombat() then
+                self:CallMethod("WhudAnimateClose")
+                return
+            end
             ring:Hide()
             for index = 1, 3 do
                 local popup = self:GetFrameRef("popup" .. index)
@@ -888,8 +894,85 @@ local function Create()
     end)
 end
 
--- Out of combat: close the ring and show the pop-outs again.
-function launcher.CloseRing()
+-- Ring animation (as Warlock Kit's kit opens and closes): out of combat
+-- the ring grows in from the orb and fades in as it opens, and shrinks and
+-- fades as it closes. In combat it opens and closes at once, since the
+-- secure click can't wait for an animation. Utility Bar page: Animate the
+-- ring.
+local ringIn, ringOut
+local function Animated()
+    local p = Profile()
+    return p ~= nil and p.orbRingAnimate ~= false
+end
+
+local function ScaleAnim(group, from, to, duration)
+    local scale = group:CreateAnimation("Scale")
+    if scale.SetScaleFrom then
+        scale:SetScaleFrom(from, from)
+        scale:SetScaleTo(to, to)
+    elseif scale.SetFromScale then
+        scale:SetFromScale(from, from)
+        scale:SetToScale(to, to)
+    else
+        scale:SetScale(to / from, to / from)
+    end
+    scale:SetOrigin("CENTER", 0, 0)
+    scale:SetDuration(duration)
+    scale:SetSmoothing("OUT")
+end
+
+local function AlphaAnim(group, from, to, duration)
+    local alpha = group:CreateAnimation("Alpha")
+    alpha:SetFromAlpha(from)
+    alpha:SetToAlpha(to)
+    alpha:SetDuration(duration)
+    alpha:SetSmoothing("OUT")
+end
+
+local CloseRingNow
+local function SetupRingAnimation(ring)
+    if ringIn or not ring or not ring.CreateAnimationGroup then return end
+    ringIn = ring:CreateAnimationGroup()
+    ScaleAnim(ringIn, 0.6, 1, 0.18)
+    AlphaAnim(ringIn, 0, 1, 0.18)
+    ringOut = ring:CreateAnimationGroup()
+    ScaleAnim(ringOut, 1, 0.6, 0.14)
+    AlphaAnim(ringOut, 1, 0, 0.14)
+    ringOut:SetScript("OnFinished", function()
+        ring:SetAlpha(1)
+        if InCombatLockdown() then return end -- (combat came first: it stays open)
+        CloseRingNow()
+    end)
+    ring:HookScript("OnShow", function()
+        if ringOut:IsPlaying() then ringOut:Stop() end
+        ring:SetAlpha(1)
+        if InCombatLockdown() or not Animated() or not RingOn() or RingFixed() then return end
+        ringIn:Stop()
+        ringIn:Play()
+    end)
+    -- The orb's secure click calls this out of combat to close the ring.
+    orb.WhudAnimateClose = function() launcher.CloseRing() end
+end
+
+-- Out of combat: close the ring and show the pop-outs again (animated,
+-- unless instant or Animate the ring is off).
+function launcher.CloseRing(instant)
+    if InCombatLockdown() then return end
+    local ring = WarlockHudUtilityBar and WarlockHudUtilityBar.Anchor and WarlockHudUtilityBar.Anchor()
+    if not instant and ringOut and ring and ring:IsShown() and Animated() and RingOn() and not RingFixed() then
+        if not ringOut:IsPlaying() then
+            if ringIn:IsPlaying() then ringIn:Stop() end
+            for _, popup in ipairs(WarlockHudUtilityBar.Popups and WarlockHudUtilityBar.Popups() or {}) do
+                popup:Hide()
+            end
+            ringOut:Play()
+        end
+        return
+    end
+    CloseRingNow()
+end
+
+CloseRingNow = function()
     if InCombatLockdown() then return end
     local ring = WarlockHudUtilityBar and WarlockHudUtilityBar.Anchor and WarlockHudUtilityBar.Anchor()
     if ring and RingOn() and not RingFixed() then
@@ -955,6 +1038,7 @@ function launcher.RingChanged()
     if ring then
         orb:SetFrameRef("ring", ring)
         HookEsc(ring)
+        SetupRingAnimation(ring)
     end
     if header then
         header:SetFrameRef("fixits", fixits)
@@ -964,6 +1048,7 @@ function launcher.RingChanged()
     end
     -- With the ring kept open the orb's left-click has nothing to toggle.
     orb:SetAttribute("ringon", RingOn() and not RingFixed() and orb:IsShown() or nil)
+    orb:SetAttribute("animring", Animated() or nil)
     SyncEsc()
     UpdateFixits()
 end

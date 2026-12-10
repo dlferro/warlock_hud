@@ -147,6 +147,9 @@ function WarlockHudOptionsGeneral.BuildOrb(context, b)
             tooltip = "Off: the Utility Bar shows as a row and the HUD keeps its own shard icon." },
         { type = "toggle", text = "Lock position", key = "launcherLocked", default = false, rebuild = false,
             tooltip = "Stops dragging from moving the orb.", hidden = OrbOff })
+    -- With the orb off, say what stands in for it (the settings below that
+    -- only fit the orb hide).
+    b:Under(OrbOff):Note("The orb is off: the tools show as a row (Utility Bar, below), the HUD keeps its own shard icon, and missing or running-out buffs show in the missing buffs bar. Move them with Move everything or /grim move.")
     local orb = b:Under(OrbOn)
     orb:Row({ type = "slider", text = "Orb size", key = "orbSize", default = 42, min = 28, max = 72, step = 2,
             rebuild = false, onChange = function() Launcher() end },

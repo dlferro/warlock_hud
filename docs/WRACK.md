@@ -37,19 +37,80 @@ in. **Test Wrack** (or `/grimticks`) runs a live 6 second sample on the cast
 bar with a pushback hit 3.5 seconds in, so you can watch the marks move and the
 count lose a tick.
 
-## How to play it
+## How to use it
 
-- Keep channelling while bright bonus ticks are still to the left of the
-  bar's edge.
-- A yellow **!** at the end is a coin flip. A stub past the end means a quick
-  recast of Wrack saves those ticks.
-- Spend gaps on other casts: a Shadow Bolt, a DoT refresh, Life Tap. When the
-  gap turns gold, it is the spot for the instant Nightfall Shadow Bolt.
-- Pushback moves Wrack's end in. The marks shift with the shorter bar, and
-  ticks the channel no longer reaches drop off. The orange count tells you
-  what it cost.
-- Wrack only adds bonus ticks for your DoTs that are on that mob, so get them
-  up before you start channelling.
+The marks answer one question over and over: **is the next second better spent
+channelling Wrack, or on something else?** Wrack doubles how fast your three
+DoTs tick, and each of those DoTs also makes Wrack itself hit harder (Soul
+Siphon, 12% per DoT in the Wrack build). So Wrack is worth the most when all
+three DoTs are up and bonus ticks are coming. Shadow Bolt, a DoT refresh or a
+Life Tap are worth more when nothing is coming.
+
+### 1. Before you start Wrack
+
+- Get Bane of Agony, Corruption and Siphon Life on the mob first. With one
+  DoT up, Wrack has little to speed up; with all three it has the most.
+- Start Wrack on the mob that has your DoTs. Bonus ticks only happen on the
+  channel's target, and Grimoire only draws them for that mob.
+- Check the count the moment Wrack starts: `+7` means 7 bonus ticks are due
+  in this channel. A low number (0 to 2) means a DoT is missing or about to
+  run out: you are usually better off refreshing it first.
+- Don't start Wrack on a mob that will die in the next few seconds, or while
+  you'll have to move: the bonus ticks you see won't happen.
+
+### 2. While you channel
+
+- **Bright marks still ahead (left of the edge): keep channelling.** Each one
+  is free damage that only happens while Wrack is running.
+- **A violet gap band ahead:** no bonus tick lands for at least a global
+  cooldown. That's a window you can spend on one other GCD (Shadow Bolt,
+  a DoT that's running out, Life Tap, your curse) and then start Wrack again
+  before the tick that closes the gap. The number in the band is how long you
+  have. If you don't need anything else, keep channelling: Wrack's own ticks
+  still hit.
+- **The gap turns gold with the Nightfall icon:** you have an instant Shadow
+  Bolt. Fire it inside that gap and recast Wrack right after. It costs you
+  no bonus ticks.
+- **Wrack's gold last tick:** once the edge has passed it, Wrack itself has
+  nothing left to give. Only bonus marks still ahead keep it worth holding.
+
+### 3. Near the end
+
+- **A dark stub past the end** means bonus ticks are due in the second after
+  Wrack ends. Recast Wrack as soon as it ends (or a moment before) and you keep
+  them. If you do something else instead, they're gone.
+- **A yellow `!` mark** lands within 0.1 sec of the end. It's a coin flip. If
+  it's the only thing left, recasting Wrack right away turns it into a sure
+  tick in the new channel.
+- **No marks left and no stub:** the channel has nothing more to give.
+  Refresh DoTs, use procs or tap, then start the next Wrack.
+
+### 4. Pushback and the count
+
+- Getting hit moves Wrack's end in. Marks that fall off the end are lost, and
+  the count shows them in orange (`5/7 -2`).
+- If you're taking a lot of hits, short channels lose less: recast after the
+  last bonus tick you can still reach instead of hoping to finish.
+- At the end of a channel, `landed/due` equal means you got every bonus tick
+  that channel offered.
+
+### A Wrack cycle, step by step
+
+1. Agony, Corruption and Siphon Life up on the target (curse too).
+2. Start Wrack. The count shows how many bonus ticks are coming.
+3. Channel through bright marks. In a gap, take one GCD if something needs it
+   (gold gap: the Nightfall Shadow Bolt), then Wrack again.
+4. As the end nears, look for the stub or a `!`: recast at once to keep them.
+5. When a DoT is about to run out, refresh it in a gap or between channels,
+   not by cutting off bright marks.
+6. Mana low: Life Tap at the end of a channel or in a gap, not mid-marks.
+
+Guides for Forever describe cutting a Wrack short as cheap, and say a recast
+keeps the DoTs' remaining ticks. The marks show what a cut costs on top of
+that: the bonus ticks you skip. See for example the
+[Warcraft Tavern](https://www.warcrafttavern.com/forever/guides/affliction-warlock/)
+and [ConquestCapped](https://conquestcapped.com/guides/wow-forever/wow-forever-affliction-warlock-guide/)
+Affliction guides.
 
 ## How Grimoire knows the timing
 

@@ -26,6 +26,23 @@ local LEGEND = {
 }
 WarlockHudOptionsCastBar.Legend = LEGEND
 
+-- How to play with the marks: { title, text }, in the order you meet them.
+local HOWTO = {
+    { "Before Wrack: all three DoTs up",
+      "Get Bane of Agony, Corruption and Siphon Life on the mob first: Wrack doubles their tick speed and hits harder for each one. The count shows +N bonus ticks at the start; 0 to 2 means a DoT is missing or running out, so refresh it first." },
+    { "Bright marks ahead: keep channelling",
+      "Every bright mark left of the bar's edge is a free hit that only happens while Wrack runs. Don't cut the channel while they are coming." },
+    { "Violet gap: one GCD of free time",
+      "No bonus tick for the seconds shown. Spend one global cooldown there (Shadow Bolt, a DoT running out, Life Tap, your curse), then Wrack again before the tick that closes the gap. Nothing to do? Keep channelling." },
+    { "Gold gap: the Nightfall Shadow Bolt",
+      "You have an instant Shadow Bolt. Cast it inside the gold gap and recast Wrack right after: it costs no bonus ticks." },
+    { "Stub or ! at the end: recast at once",
+      "A dark stub holds bonus ticks due just after Wrack ends, and a yellow ! is a tick right at the end (a coin flip). Start the next Wrack the moment this one ends to keep them." },
+    { "Nothing left: do the rest",
+      "No marks ahead, no stub: the channel has nothing more to give. Refresh DoTs, use procs or Life Tap, then start the next Wrack. An orange -N on the count is what pushback cost you." },
+}
+WarlockHudOptionsCastBar.HowTo = HOWTO
+
 function WarlockHudOptionsCastBar.Build(context)
     local Panel, Profile, MarkChanged = context.Panel, context.Profile, context.MarkChanged
     local UI = WarlockHudUI
@@ -173,7 +190,7 @@ function WarlockHudOptionsCastBar.Build(context)
                      title = "Last tick colour", onChange = Restyle } })
 
     b:Section("Wrack guide", "While you channel Wrack, your Corruption, Siphon Life and Bane of Agony on that mob tick again halfway between their usual ticks. The guide shows those bonus ticks on the cast bar.")
-    b:Note("While you channel Wrack, your Corruption, Siphon Life and Bane of Agony on that mob tick again halfway between their usual ticks. The guide marks those bonus ticks on the cast bar, timed from your own casts of each DoT (the mob's auras are hidden in a fight), so a resisted DoT still shows marks. The preview above shows every mark.", 1)
+    b:Note("While you channel Wrack, your Corruption, Siphon Life and Bane of Agony on that mob tick twice as fast: one extra tick halfway between their usual ones. The guide marks those bonus ticks on the cast bar, so you can see when to keep channelling and when to spend a global cooldown on something else. They are timed from your own casts of each DoT (the mob's auras are hidden in a fight), so a resisted DoT still shows marks. The preview above shows every mark.", 2)
     b:Row(
         { type = "toggle", text = "Wrack bonus ticks", key = "wrackBonus", default = true, onChange = Saved,
           tooltip = LEGEND[2][3] .. " " .. LEGEND[4][3] .. " " .. LEGEND[5][3] },
@@ -292,6 +309,28 @@ function WarlockHudOptionsCastBar.Build(context)
         text:SetHeight(ROW - 18)
         text:SetText(entry[3])
         UI.IndexSetting(panel, legend, entry[2], entry[3], "Wrack guide")
+    end
+    b:EndCard()
+    -- How to play with the marks: the short version of docs/WRACK.md.
+    b:Card("How to use it", "What to do with what the marks show. docs/WRACK.md has the long version, with a full Wrack cycle.")
+    local STEP = 62
+    local steps = b:Custom(#HOWTO * STEP)
+    for index, entry in ipairs(HOWTO) do
+        local y = -(index - 1) * STEP - 8
+        local number = steps:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        number:SetPoint("TOPLEFT", steps, "TOPLEFT", 22, y - 4)
+        number:SetText(tostring(index))
+        local title = steps:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        title:SetPoint("TOPLEFT", steps, "TOPLEFT", 84, y)
+        title:SetText(entry[1])
+        local text = steps:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        text:SetPoint("TOPLEFT", steps, "TOPLEFT", 84, y - 14)
+        text:SetPoint("RIGHT", steps, "RIGHT", -10, 0)
+        text:SetJustifyH("LEFT")
+        text:SetJustifyV("TOP")
+        text:SetHeight(STEP - 18)
+        text:SetText(entry[2])
+        UI.IndexSetting(panel, steps, entry[1], entry[2], "Wrack guide")
     end
     b:EndCard()
     b:Buttons({ { text = "Test Wrack", width = 120,

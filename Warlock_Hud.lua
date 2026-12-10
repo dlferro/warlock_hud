@@ -1386,7 +1386,7 @@ end
 -- into Affliction. With no pick yet, each tree has its usual demon.
 local TREE_KEYS = { "affliction", "demonology", "destruction" }
 local TREE_DEMONS = {
-    affliction = { "Felhunter", "Voidwalker", "Imp" },
+    affliction = { "Imp", "Felhunter", "Voidwalker" },
     demonology = { "Felguard", "Sayaad", "Voidwalker", "Felhunter", "Imp" },
     destruction = { "Imp", "Sayaad", "Felhunter", "Voidwalker" },
 }
@@ -1432,6 +1432,35 @@ local function ChosenDemon(forSacrifice, sacrificeBuild)
         if name == pick then return name end
     end
     return known[1]
+end
+
+-- /grim debug demon: how the demon reminder picks its demon.
+function missingBar.DemonDebug()
+    local function Say(text) print("|cff9482c9Grimoire demon:|r " .. text) end
+    traitCache.at = -1
+    local traits = TraitPoints()
+    Say("trait config " .. tostring(TraitConfig()) .. ", trait points "
+        .. (traits and table.concat(traits, "/") or "none"))
+    Say("tab API points " .. TreePoints(1) .. "/" .. TreePoints(2) .. "/" .. TreePoints(3)
+        .. ", signatures " .. SignatureCount(1) .. "/" .. SignatureCount(2) .. "/" .. SignatureCount(3))
+    Say("used points " .. tostring(TalentPoints(1)) .. "/" .. tostring(TalentPoints(2)) .. "/"
+        .. tostring(TalentPoints(3)) .. " (Affliction/Demonology/Destruction) -> tree " .. TreeKey()
+        .. ", fire build " .. tostring(FireBuild()))
+    local sacrifice = KnownSpellID(18788) == true
+    Say("Demonic Sacrifice known " .. tostring(sacrifice) .. ", stage " .. tostring(groupBuffIcons.demonStage)
+        .. ", pet " .. tostring(missingBar.PetDemonName and missingBar.PetDemonName() or "?"))
+    Say("known demons " .. table.concat(KnownDemons(), ", ") .. ", Sayaad pick "
+        .. tostring(WarlockHudSayaadPick(profile)))
+    local picks = {}
+    for key, value in pairs(profile and profile.missingBarDemonPicks or {}) do
+        picks[#picks + 1] = key .. "=" .. tostring(value)
+    end
+    Say("saved picks " .. (#picks > 0 and table.concat(picks, ", ") or "none")
+        .. ", old single pick " .. tostring(profile and profile.missingBarDemon))
+    Say("chosen: to keep out " .. tostring(ChosenDemon(false, sacrifice))
+        .. (sacrifice and (", to sacrifice " .. tostring(ChosenDemon(true, true))) or ""))
+    local action = WarlockHudAPI and WarlockHudAPI.MissingBarAction and WarlockHudAPI.MissingBarAction("demon")
+    Say("button: " .. tostring(action and action.label))
 end
 
 -- Items the combined bar takes over from the main and utility rows.
@@ -4443,6 +4472,10 @@ SlashCmdList.WARLOCKHUD = function(message)
     end
     if message == "oil" then
         missingBar.OilDebug()
+        return
+    end
+    if message == "demon" then
+        missingBar.DemonDebug()
         return
     end
     if message == "procgate" and WarlockHudProcGate then

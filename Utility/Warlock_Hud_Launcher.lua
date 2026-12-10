@@ -22,6 +22,7 @@ WarlockHudLauncher = {}
 
 local launcher = WarlockHudLauncher
 local GOLD = { 1, 0.82, 0.2 }
+local SUMMON_RIM = { 0.3, 1, 0.4 }
 local FEL = { 0.58, 0.51, 0.79 }
 local DEFAULT_X, DEFAULT_Y = -330, -170
 local MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
@@ -252,8 +253,10 @@ local function MakeFixit(key)
     back:SetPoint("TOPLEFT", button, "TOPLEFT", -2, 2)
     back:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 2, -2)
     back:SetTexture(MASK)
-    back:SetVertexColor(key == "summon" and 0.3 or 1, key == "summon" and 1 or 0.3,
-        key == "summon" and 0.4 or 0.25, 1)
+    -- A summon request is green; a missing buff is violet, Warlock Kit's
+    -- reminder colour.
+    local rim = key == "summon" and SUMMON_RIM or WarlockHudReminderGlow.color
+    back:SetVertexColor(rim[1], rim[2], rim[3], 1)
     -- The coloured edge glows (additive) and brightens as the rune band's
     -- sweep passes (ShimmerRunes).
     back:SetBlendMode("ADD")
@@ -268,7 +271,12 @@ local function MakeFixit(key)
     button.ring:SetDrawBling(false)
     button.ring:SetDrawEdge(false)
     if button.ring.SetSwipeTexture then button.ring:SetSwipeTexture(MASK) end
-    button.ring:SetSwipeColor(GOLD[1], GOLD[2], GOLD[3], 1)
+    local violet = WarlockHudReminderGlow.color
+    button.ring:SetSwipeColor(violet[1], violet[2], violet[3], 1)
+    -- The breathing violet reminder glow round it (not for a summon).
+    if key ~= "summon" then
+        button.reminderGlow = WarlockHudReminderGlow.Add(button, button, true, FixitSize())
+    end
     if button.ring.SetHideCountdownNumbers then button.ring:SetHideCountdownNumbers(true) end
     button.icon = button:CreateTexture(nil, "ARTWORK")
     button.icon:SetAllPoints(button)
@@ -562,13 +570,17 @@ local function UpdateFixits()
             button.ring:SetCooldown(entry.expiresAt - window, window)
             button.ring:Show()
         else
-            button.back:SetVertexColor(entry.key == "summon" and 0.3 or 1,
-                entry.key == "summon" and 1 or 0.3, entry.key == "summon" and 0.4 or 0.25, 1)
+            local rim = entry.key == "summon" and SUMMON_RIM or WarlockHudReminderGlow.color
+            button.back:SetVertexColor(rim[1], rim[2], rim[3], 1)
             button.ring:Clear()
             button.ring:Hide()
             button.icon:SetDesaturated(false)
         end
         button:SetSize(size, size)
+        if button.reminderGlow then
+            WarlockHudReminderGlow.Resize(button.reminderGlow, size)
+            button.reminderGlow:Show()
+        end
         button:ClearAllPoints()
         button:SetPoint("TOPLEFT", fixits, "TOP", -rowW / 2 + (index - 1) * (size + gap), -18)
         button:Show()

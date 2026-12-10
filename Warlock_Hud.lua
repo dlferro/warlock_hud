@@ -487,7 +487,59 @@ local function MakeNativeButtonBorder(button, iconSize)
     end
 end
 
+-- Reminder glow, the Warlock Kit way in Grimoire's own art: a soft violet
+-- glow round an icon that slowly breathes, for a buff that is missing or
+-- about to run out. One clock breathes every glow together. Used by the
+-- HUD rows, the missing buffs bar and the shard orb's pop-outs.
+WarlockHudReminderGlow = { color = { 0.75, 0.45, 1 }, mul = 1.6 }
+local reminderGlows = setmetatable({}, { __mode = "k" })
+local reminderClock = CreateFrame("Frame")
+reminderClock:SetScript("OnUpdate", function()
+    local t = GetTime() % 1.4 / 0.7
+    local k = t <= 1 and t or (2 - t)
+    k = 0.5 - 0.5 * math.cos(k * math.pi)
+    local alpha = 0.35 + 0.65 * k
+    for glow in pairs(reminderGlows) do
+        if glow:IsShown() then glow:SetAlpha(alpha) end
+    end
+end)
+
+-- A glow texture on frame, centred on region (or frame), for an icon of
+-- width x height. round: the circle art (orb pop-outs), else rounded square.
+function WarlockHudReminderGlow.Add(frame, region, round, width, height)
+    local glow = frame:CreateTexture(nil, "OVERLAY", nil, 7)
+    glow:SetTexture("Interface\\AddOns\\Warlock_Hud\\Textures\\"
+        .. (round and "GlowRing" or "GlowSquare"))
+    glow:SetBlendMode("ADD")
+    local c = WarlockHudReminderGlow.color
+    glow:SetVertexColor(c[1], c[2], c[3], 1)
+    glow:SetPoint("CENTER", region or frame, "CENTER")
+    WarlockHudReminderGlow.Resize(glow, width, height)
+    glow:Hide()
+    reminderGlows[glow] = true
+    return glow
+end
+
+function WarlockHudReminderGlow.Resize(glow, width, height)
+    local mul = WarlockHudReminderGlow.mul
+    width = width or 24
+    glow:SetSize(width * mul, (height or width) * mul)
+end
+
 local function MakeReminderGlow(anchor, x, border, iconSize, red, iconHeight)
+    if red then
+        -- Reminders (a missing buff or stone): the violet breathing glow.
+        local glow = CreateFrame("Frame", nil, anchor)
+        glow:SetSize(iconSize, iconHeight or iconSize)
+        glow:SetPoint("CENTER", anchor, "CENTER", x, 0)
+        glow:SetFrameStrata(hudRoot:GetFrameStrata())
+        glow:SetFrameLevel(hudRoot:GetFrameLevel() + 1)
+        glow.texture = WarlockHudReminderGlow.Add(glow, glow, false,
+            iconSize, iconHeight or iconSize)
+        glow.texture:Show()
+        glow:Hide()
+        return glow
+    end
     local glow = CreateFrame("Frame", nil, anchor)
     -- The border texture has transparent padding. Give it room outside the
     -- icon so the yellow pulse remains visible after row-three icons move.
@@ -583,7 +635,8 @@ end
 -- Combined-bar icons get no glow; separate rows keep their pulse.
 local function MakeBarGlow(anchor, x, border, iconSize, red)
     if missingBar.built then return MakeQuietGlow(anchor) end
-    return MakeReminderGlow(anchor, x, border, iconSize, red)
+    -- Every missing-buff glow is a reminder: violet, as in Warlock Kit.
+    return MakeReminderGlow(anchor, x, border, iconSize, true)
 end
 missingBar.MakeBarGlow = MakeBarGlow
 
@@ -859,8 +912,8 @@ local function UpdateStones()
             end
             entry.glow:SetShown(flash and true or false)
             entry.icon:SetDesaturated(not (owned or applied or flash))
-            entry.icon:SetVertexColor(1, flash and 0.3 or 1,
-                flash and 0.3 or 1, 1)
+            -- (no red tint: the violet glow marks it)
+            entry.icon:SetVertexColor(1, 1, 1, 1)
             if not flash then entry.icon:SetAlpha(1) end
         else
             entry.icon:SetDesaturated(not owned)
@@ -1772,6 +1825,14 @@ local function LayoutMissingBar()
         if holder.renewFrame then
             if renewTexture then holder.renewFrame.icon:SetTexture(renewTexture) end
             holder.renewFrame:SetShown(renewTexture ~= nil and missing and true or false)
+        end
+        -- Missing or about to run out: the violet reminder glow round it.
+        if missing and not holder.reminderGlow then
+            holder.reminderGlow = WarlockHudReminderGlow.Add(holder, holder, false, size, size)
+        end
+        if holder.reminderGlow then
+            WarlockHudReminderGlow.Resize(holder.reminderGlow, size, size)
+            holder.reminderGlow:SetShown(missing and true or false)
         end
         if missing then
             if not holder.barLabel then
@@ -3317,7 +3378,6 @@ local function Build()
         icon:SetPoint("CENTER", demonAnchor, "CENTER", demonX, 0)
         icon:SetTexture(C_Spell.GetSpellTexture(5500))
         icon:SetTexCoord(WarlockHudIconCoords(demonSize, demonHeight))
-        icon:SetVertexColor(1, 0.3, 0.3, 1)
         local border = MakeBorder(demonAnchor, demonX, demonSize, demonHeight)
         local glow = MakeReminderGlow(demonAnchor, demonX, border,
             demonSize, true, demonHeight)

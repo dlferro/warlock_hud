@@ -1887,6 +1887,51 @@ local function ReadWeaponCoating()
     return status, remainingMs, oil
 end
 
+-- /grim debug oil: every step that decides whether the weapon coating
+-- shows as missing.
+function missingBar.OilDebug()
+    local function Say(text) print("|cff9482c9Grimoire oil:|r " .. text) end
+    local function Has(list, key)
+        for _, value in ipairs(list or {}) do if value == key then return true end end
+        return false
+    end
+    Say("in combat " .. tostring(InCombatLockdown()))
+    if C_Item and C_Item.GetWeaponEnchantInfo then
+        for _, slot in ipairs({ 0, 1, 2 }) do
+            local ok, enchants = pcall(C_Item.GetWeaponEnchantInfo, slot)
+            if not ok then
+                Say("slot " .. slot .. ": error " .. tostring(enchants))
+            elseif type(enchants) ~= "table" then
+                Say("slot " .. slot .. ": " .. type(enchants))
+            else
+                Say("slot " .. slot .. ": " .. #enchants .. " enchant(s)")
+                for _, e in ipairs(enchants) do
+                    if type(e) == "table" then
+                        Say(string.format("  has %s type %s id %s icon %s",
+                            tostring(e.hasEnchant), tostring(e.enchantType),
+                            tostring(e.enchantID), tostring(e.enchantIconID)))
+                    end
+                end
+            end
+        end
+    else
+        Say("no C_Item.GetWeaponEnchantInfo")
+    end
+    local coating = ReadWeaponCoating()
+    Say("coating read: " .. tostring(coating))
+    for _, key in ipairs({ "wizardoil", "weaponoil" }) do
+        local glow = consumeState.glows and consumeState.glows[key]
+        Say(string.format("%s: enabled %s, reminder %s, in bar %s, glow %s, status %s, scope %s, state %s, listed %s, action %s",
+            key, tostring(profile.enabled[key]), tostring(profile.consumeReminders[key]),
+            tostring(Has(missingBar.consumes, key)), tostring(glow ~= nil),
+            tostring(glow and glow.lastStatus), tostring((profile.missingBarScope or {})[key]),
+            tostring(missingBar.states and missingBar.states[key]),
+            tostring(Has(missingBar.visible, key)),
+            tostring(MissingBarAction(key) and MissingBarAction(key).label)))
+    end
+    Say("in group " .. tostring(IsInGroup and IsInGroup()) .. ", in raid " .. tostring(IsInRaid and IsInRaid()))
+end
+
 local function UpdateConsumableGlows()
     if not profile then return end
     for _, effect in ipairs(consumeState.effects) do
@@ -4170,6 +4215,10 @@ SlashCmdList.WARLOCKHUD = function(message)
     end
     if message == "stone" then
         WarlockHudStoneDebug()
+        return
+    end
+    if message == "oil" then
+        missingBar.OilDebug()
         return
     end
     if message == "procgate" and WarlockHudProcGate then

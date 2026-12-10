@@ -1,25 +1,33 @@
--- Multi-Target DoTs, Bars style: under each enemy's name, health and threat,
--- one bar per DoT of yours on it, draining as it runs, with its icon, name
--- and time left. The rows stay the same rows (fixed unit tokens, clickable
--- through the secure layer), only taller.
+-- Multi-Target DoTs, Bars style: no window. Every enemy with one of your
+-- DoTs on it gets a block on screen, as Warlock Kit's DoT bars do: a plate
+-- with its name, health and Elite / Rare / Boss, and under it a bar for each
+-- of your DoTs on it, draining as it runs (icon, name, time left, the DoT's
+-- colour). Blocks stack down from where you put them (move mode, /grim move,
+-- or Edit Mode) and close up as DoTs and mobs drop off, in a fight too.
 --
--- Auras stay native: each row's AuraContainer gets one group per DoT slot,
--- and the game fills each group's bar, name, icon and countdown itself
--- (SetDurationBar / SetDurationText). Lua never reads the aura or its time.
--- The groups stack top down, so the DoTs that are on sit together at the top
--- of the row's bar area. Bane of Agony has its own group, with marks where
--- its three damage stages change; Doom and Havoc share the other bane group.
+-- How, without reading a single aura: each block is one of the game's
+-- AuraContainers pointed at a nameplate (nameplate1-16), with a group per
+-- DoT (your auras only) whose slots the game fills, drains and counts down
+-- itself. Two spacer groups match any of your DoTs: one at the head for the
+-- plate, one at the foot for the gap to the next mob. So a block has height
+-- only while one of your DoTs is on that mob, the game sizes it, and each
+-- block hangs from the foot of the one before it: nothing is moved by Lua.
+-- The plate sits in a frame that clips to its block, so it goes with the
+-- mob's last DoT. Enemy nameplates must be on; a mob shows once its
+-- nameplate does.
 --
--- "Soonest to run out first" puts every DoT in one group that the game sorts
--- by when they end. It can't say which slot holds which DoT then, so those
--- bars share one colour (the icon and name still say which is which).
+-- Clicks: each block carries a secure button sized to it (it shrinks to
+-- nothing with the block). Click targets, right-click focuses, Shift / Ctrl
+-- click cast your spread DoTs on that mob, as the window's rows did.
 --
--- Slots are sized when the window is built, so a width or bar-height change
--- rebuilds the window (out of combat), like the other structural settings.
+-- Bane of Agony has its own bar, with marks where its three damage stages
+-- change; Doom and Havoc share the other bane bar. "Soonest to run out
+-- first" puts every DoT in one group the game sorts by time left, so those
+-- bars share one colour. Bars are sized when built, so a change to them
+-- rebuilds the stack out of combat.
 WarlockHudMultiTargetBars = {}
 local B = WarlockHudMultiTargetBars
 
-local HEAD = 42  -- the name, threat and health part of a row
 local GAP = 3    -- between bars
 local LAYOUT = "DisableUntrustedLayoutScriptsTemplate"
 local WHITE = "Interface\\Buttons\\WHITE8X8"
@@ -72,20 +80,6 @@ local function Groups(p, positions, active, spells, slotKeys)
         return a.key == "agony" -- Agony before the other banes
     end)
     return list
-end
-
--- Row height for the style (43 for icons, as before).
-function B.RowHeight(p, dotSlots)
-    if not B.On(p) then return 43 end
-    local count = (dotSlots or 0) + 1 -- the banes can be two groups
-    return HEAD + count * (B.BarHeight(p) + GAP) + 2
-end
-
--- What the built window depends on; a change rebuilds it.
-function B.Signature(p)
-    if not B.On(p) then return "icons" end
-    return table.concat({ "bars", B.BarHeight(p), Soonest(p) and "soonest" or "order",
-        math.floor(tonumber(p.multiDotWidth) or 0) }, ":")
 end
 
 local function SlotFrame(kind, parent)
@@ -183,66 +177,458 @@ local function Dress(slot, group, width, height, color)
     end
 end
 
--- Move a row's name, threat, portrait and health into the head of a taller
--- row. Out of combat, while the window is built.
-local function Head(row)
-    row.portrait:ClearAllPoints()
-    row.portrait:SetPoint("TOPLEFT", row.display, "TOPLEFT", 8, -7)
-    row.healthBar:ClearAllPoints()
-    row.healthBar:SetPoint("TOPLEFT", row.display, "TOPLEFT", 44, -30)
-    row.healthBar:SetPoint("TOPRIGHT", row.display, "TOPRIGHT", 0, -30)
-    row.healthText:ClearAllPoints()
-    row.healthText:SetPoint("TOPRIGHT", row.display, "TOPRIGHT", -2, -15)
-    row.target:ClearAllPoints()
-    row.target:SetPoint("TOPLEFT", row.display, "TOPLEFT", 0, 0)
-    row.target:SetPoint("BOTTOMLEFT", row.display, "BOTTOMLEFT", 0, 0)
+
+---------------------------------------------------------------------------
+-- The stack
+---------------------------------------------------------------------------
+local PLATE_H = 22  -- a mob's plate over its bars
+local MOB_GAP = 8   -- to the next mob
+local SIDE = 4      -- room left and right of the plate for the target edge
+local MOBS = 16     -- nameplate1-16
+
+local holder, mover, poll
+local blocks, byUnit = {}, {}
+local builtSig, driverOn, pending, warned = nil, false, false, false
+
+local function Profile()
+    return WarlockHudAPI and WarlockHudAPI.GetProfile and WarlockHudAPI.GetProfile() or nil
+end
+local function Plain(value)
+    return value ~= nil and not (issecretvalue and issecretvalue(value))
+end
+local function Enabled(p)
+    return p and B.On(p) and p.multiDotEnabled ~= false
+        and WarlockHudAPI.IsAddonEnabled and WarlockHudAPI.IsAddonEnabled()
 end
 
--- Set up a row in the Bars style. Returns true when its bars are built;
--- false leaves the row for the icon slots (an old client without groups).
-function B.Setup(row, p, positions, active, spells, slotKeys)
-    Head(row)
-    if row.source == "ghost" then return true end
-    local container = row.auras
-    if type(container.AddAuraGroup) ~= "function"
-        or type(container.SetFlowLayoutAxis) ~= "function" then return false end
-    local groups = Groups(p, positions, active, spells, slotKeys)
-    if #groups == 0 then return true end
-    local height = B.BarHeight(p)
-    local width = math.max(80, row.display:GetWidth() - 46)
-    local count = #groups
-    container:ClearAllPoints()
-    container:SetPoint("TOPLEFT", row.display, "TOPLEFT", 44, -HEAD)
-    container:SetSize(width, count * (height + GAP))
-    container:SetFlowLayoutAnchorPoint("TOPLEFT")
-    container:SetFlowLayoutGrowthDirection(1, -1)
-    container:SetFlowLayoutAxis(1)
-    if container.EnableMouse then container:EnableMouse(false) end
-    local layout = { elementWidth = width, elementHeight = height, elementSpacing = 0,
-        lineSpacing = 0, groupSpacing = GAP }
-    if Soonest(p) then
-        local ids, stacks = {}, false
-        for _, group in ipairs(groups) do
-            for id in pairs(group.ids) do ids[id] = true end
-            if group.stacks then stacks = true end
-        end
-        local merged = { key = "dots", stacks = stacks }
-        layout.elementSpacing = GAP
-        container:AddAuraGroup("dots", "HARMFUL|PLAYER", {
-            maxFrameCount = #groups, sortMethod = 5, sortDirection = 0,
-            candidateFilters = { isFromPlayerOrPlayerPet = true, includeSpellIDs = ids },
-            layout = layout,
-            initializeFrame = function(slot) Dress(slot, merged, width, height, SORTED_COLOR) end,
-        })
-    else
-        for _, group in ipairs(groups) do
-            container:AddAuraGroup(group.key, "HARMFUL|PLAYER", {
-                maxFrameCount = 1, sortMethod = 5, sortDirection = 0,
-                candidateFilters = { isFromPlayerOrPlayerPet = true, includeSpellIDs = group.ids },
-                layout = layout,
-                initializeFrame = function(slot) Dress(slot, group, width, height, group.color) end,
-            })
+function B.Width(p)
+    return math.max(140, math.min(400, tonumber(p and p.dotBarsWidth) or 220))
+end
+
+-- Positions in your Target DoTs order, and the slots that are tracked.
+local function Positions(p)
+    local order, seen = {}, {}
+    if type(p.mainOrder) == "table" then
+        for _, key in ipairs(p.mainOrder) do
+            if not seen[key] then order[#order + 1], seen[key] = key, true end
         end
     end
+    for _, key in ipairs(WarlockHudEffects.MainKeys) do
+        if not seen[key] then order[#order + 1] = key end
+    end
+    local positions = {}
+    for index, key in ipairs(order) do positions[key] = index end
+    return positions
+end
+local function Active()
+    local set = {}
+    local ok, keys = pcall(WarlockHudAPI.GetMultiTargetEffectOrder)
+    if ok and type(keys) == "table" then
+        for _, key in ipairs(keys) do set[key] = true end
+    end
+    return set
+end
+local function CurrentGroups(p)
+    return Groups(p, Positions(p), Active(), WarlockHudEffects.Spells, WarlockHudEffects.MainKeys)
+end
+
+-- What the built stack depends on; a change rebuilds it.
+local function Signature(p, groups)
+    local keys = {}
+    for _, group in ipairs(groups) do keys[#keys + 1] = group.key end
+    return table.concat({ B.Width(p), B.BarHeight(p), Soonest(p) and "soonest" or "order",
+        p.multiDotClickable ~= false and "click" or "view", table.concat(keys, ",") }, ":")
+end
+
+---------------------------------------------------------------------------
+-- Clicks
+---------------------------------------------------------------------------
+local function ClickSpells(p)
+    local spec = WarlockHudSpecAuras and WarlockHudSpecAuras.ActiveSpec
+        and WarlockHudSpecAuras.ActiveSpec(p)
+    local first = WarlockHudAPI.HighestKnownSpell({ "Corruption" })
+    local second = WarlockHudAPI.HighestKnownSpell(spec == "destruction" and { "Immolate" }
+        or { "Bane of Agony", "Curse of Agony" })
+    return first, second
+end
+
+local function UpdateClickSpells()
+    if InCombatLockdown() then return end
+    local p = Profile()
+    if not p then return end
+    local casts = p.multiDotClickCasts ~= false
+    local first, second = ClickSpells(p)
+    for _, block in ipairs(blocks) do
+        local button = block.button
+        if button then
+            button:SetAttribute("shift-type1", casts and first and "spell" or nil)
+            button:SetAttribute("shift-spell1", casts and first or nil)
+            button:SetAttribute("ctrl-type1", casts and second and "spell" or nil)
+            button:SetAttribute("ctrl-spell1", casts and second or nil)
+            button.spellHints = casts and { first, second } or nil
+        end
+    end
+end
+
+local function ClickTooltip(button)
+    if not GameTooltip then return end
+    GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
+    GameTooltip:SetText("Click: target   Right-click: focus")
+    local hints = button.spellHints
+    if hints and hints[1] then GameTooltip:AddLine("Shift-click: " .. hints[1], 0.4, 1, 0.4) end
+    if hints and hints[2] then GameTooltip:AddLine("Ctrl-click: " .. hints[2], 0.4, 1, 0.4) end
+    GameTooltip:Show()
+end
+
+---------------------------------------------------------------------------
+-- Plates: name, health, class tag, target edge. Values the game hides are
+-- passed straight to the font string and status bar, never read back.
+---------------------------------------------------------------------------
+local TAGS = { elite = "Elite", rareelite = "Rare Elite", rare = "Rare", worldboss = "Boss" }
+
+local function UpdateTarget(block)
+    local ok, isTarget = pcall(UnitIsUnit, block.unit, "target")
+    if not ok then return end
+    if Plain(isTarget) then
+        block.edge:SetAlpha(isTarget and 1 or 0)
+    elseif block.edge.SetAlphaFromBoolean then
+        pcall(block.edge.SetAlphaFromBoolean, block.edge, isTarget, 1, 0)
+    end
+end
+
+local function UpdateHealth(block)
+    local okMax, maximum = pcall(UnitHealthMax, block.unit)
+    local okNow, current = pcall(UnitHealth, block.unit)
+    if okMax and okNow and maximum ~= nil and current ~= nil then
+        if not pcall(block.health.SetMinMaxValues, block.health, 0, maximum)
+            or not pcall(block.health.SetValue, block.health, current) then
+            block.health:SetMinMaxValues(0, 1)
+            block.health:SetValue(0)
+        end
+    end
+end
+
+local function UpdatePlate(block)
+    local ok, name = pcall(UnitName, block.unit)
+    if not ok or not pcall(block.name.SetText, block.name, name) then block.name:SetText("") end
+    local okTag, class = pcall(UnitClassification, block.unit)
+    block.tag:SetText(okTag and Plain(class) and TAGS[class] or "")
+    UpdateHealth(block)
+    UpdateTarget(block)
+end
+
+local function MakePlate(parent, width)
+    local plate = CreateFrame("Frame", nil, parent)
+    plate:SetSize(width, PLATE_H)
+    plate:EnableMouse(false)
+    local edge = plate:CreateTexture(nil, "BACKGROUND", nil, -8)
+    edge:SetPoint("TOPLEFT", plate, "TOPLEFT", -2, 2)
+    edge:SetPoint("BOTTOMRIGHT", plate, "BOTTOMRIGHT", 2, -2)
+    edge:SetColorTexture(1, 0.82, 0.25, 1)
+    edge:SetAlpha(0)
+    local back = plate:CreateTexture(nil, "BACKGROUND", nil, -7)
+    back:SetAllPoints(plate)
+    back:SetColorTexture(0.05, 0.04, 0.07, 0.9)
+    local health = CreateFrame("StatusBar", nil, plate)
+    health:SetPoint("BOTTOMLEFT", plate, "BOTTOMLEFT", 1, 1)
+    health:SetPoint("BOTTOMRIGHT", plate, "BOTTOMRIGHT", -1, 1)
+    health:SetHeight(5)
+    health:SetStatusBarTexture(WHITE)
+    health:SetStatusBarColor(0.72, 0.16, 0.2, 1)
+    health:SetMinMaxValues(0, 1)
+    health:SetValue(0)
+    local track = health:CreateTexture(nil, "BACKGROUND")
+    track:SetAllPoints(health)
+    track:SetColorTexture(0.02, 0.02, 0.03, 1)
+    local name = plate:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    Font(name, 10)
+    name:SetPoint("TOPLEFT", plate, "TOPLEFT", 4, -2)
+    name:SetPoint("TOPRIGHT", plate, "TOPRIGHT", -60, -2)
+    name:SetJustifyH("LEFT")
+    if name.SetWordWrap then name:SetWordWrap(false) end
+    local tag = plate:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    Font(tag, 9)
+    tag:SetPoint("TOPRIGHT", plate, "TOPRIGHT", -4, -3)
+    tag:SetTextColor(1, 0.82, 0.3)
+    return plate, edge, health, name, tag
+end
+
+---------------------------------------------------------------------------
+-- Building
+---------------------------------------------------------------------------
+local function Spacer(slot)
+    if slot.EnableMouse then pcall(slot.EnableMouse, slot, false) end
+    pcall(slot.SetAlpha, slot, 0)
+end
+
+local function Retire()
+    for _, block in ipairs(blocks) do
+        pcall(block.c.SetUnit, block.c, "none")
+        block.c:Hide()
+        block.clip:Hide()
+        if block.button then
+            block.button:SetAttribute("unit", nil)
+            block.button:Hide()
+        end
+    end
+    blocks, byUnit = {}, {}
+    builtSig = nil
+end
+
+local function Build(p, groups)
+    Retire()
+    if #groups == 0 then builtSig = Signature(p, groups) return end
+    local width, height = B.Width(p), B.BarHeight(p)
+    local all = {}
+    for _, group in ipairs(groups) do
+        for id in pairs(group.ids) do all[id] = true end
+    end
+    local clickable = p.multiDotClickable ~= false
+    local soonest = Soonest(p)
+    local previous
+    for i = 1, MOBS do
+        local unit = "nameplate" .. i
+        local c = CreateFrame("AuraContainer", nil, holder, "CustomAuraContainerTemplate")
+        assert(type(c.AddAuraGroup) == "function", "this client has no aura groups")
+        c:EnableMouse(false)
+        c:SetUnit("none")
+        c:ClearAllPoints()
+        if previous then
+            c:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, 0)
+        else
+            c:SetPoint("TOPLEFT", holder, "TOPLEFT", SIDE, 0)
+        end
+        c:SetFlowLayoutAnchorPoint("TOPLEFT")
+        c:SetFlowLayoutGrowthDirection(1, -1)
+        c:SetFlowLayoutAxis(1)
+        local function Layout(index, elementHeight, spacing)
+            return { layoutIndex = index, elementWidth = width, elementHeight = elementHeight,
+                elementSpacing = spacing or 0, lineSpacing = 0, groupSpacing = GAP }
+        end
+        c:AddAuraGroup("head", "HARMFUL|PLAYER", {
+            maxFrameCount = 1, sortMethod = 5, sortDirection = 0,
+            candidateFilters = { isFromPlayerOrPlayerPet = true, includeSpellIDs = all },
+            layout = Layout(1, PLATE_H), initializeFrame = Spacer,
+        })
+        if soonest then
+            local stacks = false
+            for _, group in ipairs(groups) do if group.stacks then stacks = true end end
+            local merged = { key = "dots", stacks = stacks }
+            c:AddAuraGroup("dots", "HARMFUL|PLAYER", {
+                maxFrameCount = #groups, sortMethod = 5, sortDirection = 0,
+                candidateFilters = { isFromPlayerOrPlayerPet = true, includeSpellIDs = all },
+                layout = Layout(2, height, GAP),
+                initializeFrame = function(slot) Dress(slot, merged, width, height, SORTED_COLOR) end,
+            })
+        else
+            for index, group in ipairs(groups) do
+                c:AddAuraGroup(group.key, "HARMFUL|PLAYER", {
+                    maxFrameCount = 1, sortMethod = 5, sortDirection = 0,
+                    candidateFilters = { isFromPlayerOrPlayerPet = true, includeSpellIDs = group.ids },
+                    layout = Layout(1 + index, height),
+                    initializeFrame = function(slot) Dress(slot, group, width, height, group.color) end,
+                })
+            end
+        end
+        c:AddAuraGroup("foot", "HARMFUL|PLAYER", {
+            maxFrameCount = 1, sortMethod = 5, sortDirection = 0,
+            candidateFilters = { isFromPlayerOrPlayerPet = true, includeSpellIDs = all },
+            layout = Layout(99, math.max(1, MOB_GAP - GAP)), initializeFrame = Spacer,
+        })
+        -- The plate, clipped to the block so it goes with the last DoT.
+        local clip = CreateFrame("Frame", nil, holder)
+        clip:EnableMouse(false)
+        clip:SetClipsChildren(true)
+        clip:SetPoint("TOPLEFT", c, "TOPLEFT", -SIDE, SIDE)
+        clip:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", SIDE, 0)
+        clip:SetFrameLevel(c:GetFrameLevel() + 1)
+        local plate, edge, health, name, tag = MakePlate(clip, width)
+        plate:SetPoint("TOPLEFT", clip, "TOPLEFT", SIDE, -SIDE)
+        local block = { unit = unit, c = c, clip = clip, plate = plate, edge = edge,
+            health = health, name = name, tag = tag }
+        if clickable then
+            local button = CreateFrame("Button", nil, holder, "SecureActionButtonTemplate")
+            button:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
+            button:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", 0, 0)
+            button:SetFrameLevel(clip:GetFrameLevel() + 5)
+            button:RegisterForClicks("AnyUp", "AnyDown")
+            button:SetAttribute("unit", unit)
+            button:SetAttribute("type1", "target")
+            button:SetAttribute("type2", "focus")
+            button:SetScript("OnEnter", ClickTooltip)
+            button:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+            local glow = button:CreateTexture(nil, "HIGHLIGHT")
+            glow:SetAllPoints(button)
+            glow:SetColorTexture(1, 1, 1, 0.06)
+            block.button = button
+        end
+        c:SetUnit(unit)
+        if c.UpdateAllAuras then pcall(c.UpdateAllAuras, c) end
+        blocks[#blocks + 1] = block
+        byUnit[unit] = block
+        UpdatePlate(block)
+        previous = c
+    end
+    UpdateClickSpells()
+    builtSig = Signature(p, groups)
+end
+
+---------------------------------------------------------------------------
+-- The holder, its handle and showing
+---------------------------------------------------------------------------
+local function Place()
+    local p = Profile()
+    holder:ClearAllPoints()
+    if p and type(p.dotBarsX) == "number" and type(p.dotBarsY) == "number" then
+        holder:SetPoint("CENTER", UIParent, "BOTTOMLEFT",
+            p.dotBarsX * UIParent:GetWidth(), p.dotBarsY * UIParent:GetHeight())
+    else
+        holder:SetPoint("CENTER", UIParent, "BOTTOMLEFT",
+            UIParent:GetWidth() / 2 + 320, UIParent:GetHeight() / 2 + 40)
+    end
+end
+
+local function SavePosition()
+    local x, y = holder:GetCenter()
+    local p = Profile()
+    if not (p and Plain(x) and Plain(y)) then return end
+    p.dotBarsX, p.dotBarsY = x / UIParent:GetWidth(), y / UIParent:GetHeight()
+end
+
+local function MakeHolder()
+    holder = CreateFrame("Frame", "WarlockHudDotBars", UIParent)
+    holder:SetFrameStrata("MEDIUM")
+    holder:SetMovable(true)
+    holder:SetClampedToScreen(true)
+    holder:SetSize(220, 80)
+    Place()
+    mover = CreateFrame("Button", nil, UIParent)
+    mover:SetAllPoints(holder)
+    mover:SetFrameStrata("DIALOG")
+    mover:EnableMouse(true)
+    mover:RegisterForDrag("LeftButton")
+    local shade = mover:CreateTexture(nil, "BACKGROUND")
+    shade:SetAllPoints(mover)
+    shade:SetColorTexture(0, 0.65, 0.85, 0.25)
+    local label = mover:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    label:SetPoint("BOTTOM", mover, "TOP", 0, 5)
+    label:SetText("Grimoire DoT Bars")
+    local hint = mover:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    hint:SetPoint("TOPLEFT", mover, "TOPLEFT", 6, -6)
+    hint:SetPoint("TOPRIGHT", mover, "TOPRIGHT", -6, -6)
+    hint:SetJustifyH("LEFT")
+    hint:SetText("Each dotted enemy's bars stack down from the top of this box.")
+    mover:SetScript("OnDragStart", function()
+        if not InCombatLockdown() and WarlockHudPlace then WarlockHudPlace.Begin(holder, "CENTER") end
+    end)
+    mover:SetScript("OnDragStop", function()
+        if WarlockHudPlace then WarlockHudPlace.Stop() end
+        holder:StopMovingOrSizing()
+        SavePosition()
+    end)
+    mover:Hide()
+    if WarlockHudPlace then WarlockHudPlace.Register("multitarget", mover, holder) end
+    -- The handle shows in move mode and Edit Mode, out of combat.
+    poll = CreateFrame("Frame")
+    local wait = 0
+    poll:SetScript("OnUpdate", function(_, elapsed)
+        wait = wait + elapsed
+        if wait < 0.25 then return end
+        wait = 0
+        if InCombatLockdown() then
+            if mover:IsShown() then mover:Hide() end
+            return
+        end
+        local editing = WarlockHudPlace and WarlockHudPlace.Editing()
+        mover:SetShown(editing and Enabled(Profile()) and true or false)
+        if pending then B.Refresh() end
+    end)
+end
+
+local function ApplyShown(p)
+    local want = Enabled(p) and true or false
+    local wantDriver = want and p.multiDotHideOutOfCombat == true
+    if wantDriver ~= driverOn and RegisterStateDriver then
+        if wantDriver then
+            driverOn = pcall(RegisterStateDriver, holder, "visibility", "[combat]show;hide")
+        else
+            pcall(UnregisterStateDriver, holder, "visibility")
+            driverOn = false
+        end
+    end
+    if not driverOn then holder:SetShown(want) end
+end
+
+function B.Refresh()
+    if InCombatLockdown() then pending = true return false end
+    local p = Profile()
+    if not p then return false end
+    if not holder then MakeHolder() end
+    pending = false
+    if not Enabled(p) then
+        if #blocks > 0 then Retire() end
+        ApplyShown(p)
+        return true
+    end
+    if C_AddOns and not C_AddOns.IsAddOnLoaded("Blizzard_AuraContainer") then
+        local ok, loaded = pcall(C_AddOns.LoadAddOn, "Blizzard_AuraContainer")
+        if not ok or not loaded then pending = true return false end
+    end
+    local groups = CurrentGroups(p)
+    local width, height = B.Width(p), B.BarHeight(p)
+    holder:SetSize(width + SIDE * 2, PLATE_H + 3 * (height + GAP) + MOB_GAP)
+    if builtSig ~= Signature(p, groups) then
+        local ok, err = pcall(Build, p, groups)
+        if not ok then
+            Retire()
+            builtSig = Signature(p, groups)
+            if not warned then
+                warned = true
+                print("|cff9482c9Grimoire:|r DoT bars could not be built: " .. tostring(err))
+            end
+        end
+    end
+    UpdateClickSpells()
+    for _, block in ipairs(blocks) do UpdatePlate(block) end
+    ApplyShown(p)
     return true
 end
+
+function B.ResetPosition()
+    local p = Profile()
+    if p then p.dotBarsX, p.dotBarsY = nil, nil end
+    if holder and not InCombatLockdown() then Place() end
+end
+
+---------------------------------------------------------------------------
+-- Events
+---------------------------------------------------------------------------
+local events = CreateFrame("Frame")
+events:RegisterEvent("PLAYER_ENTERING_WORLD")
+events:RegisterEvent("PLAYER_REGEN_ENABLED")
+events:RegisterEvent("PLAYER_TARGET_CHANGED")
+events:RegisterEvent("NAME_PLATE_UNIT_ADDED")
+events:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
+events:RegisterEvent("UNIT_HEALTH")
+events:RegisterEvent("UNIT_MAXHEALTH")
+events:RegisterEvent("UNIT_NAME_UPDATE")
+events:RegisterEvent("UNIT_CLASSIFICATION_CHANGED")
+events:RegisterEvent("SPELLS_CHANGED")
+events:SetScript("OnEvent", function(_, event, unit)
+    if event == "PLAYER_ENTERING_WORLD" or event == "PLAYER_REGEN_ENABLED"
+        or event == "SPELLS_CHANGED" then
+        if event ~= "SPELLS_CHANGED" or not InCombatLockdown() then B.Refresh() end
+        return
+    end
+    if event == "PLAYER_TARGET_CHANGED" then
+        for _, block in ipairs(blocks) do UpdateTarget(block) end
+        return
+    end
+    local block = Plain(unit) and byUnit[unit]
+    if not block then return end
+    if event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH" then
+        UpdateHealth(block)
+    else
+        UpdatePlate(block)
+    end
+end)

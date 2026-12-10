@@ -9,6 +9,7 @@ function WarlockHudOptionsMultiTarget.Build(context)
 
     local function Refresh()
         if WarlockHudMultiTarget then WarlockHudMultiTarget.Refresh() end
+        if WarlockHudMultiTargetBars then WarlockHudMultiTargetBars.Refresh() end
     end
     local function Appearance()
         if WarlockHudMultiTarget then WarlockHudMultiTarget.UpdateAppearance() end
@@ -26,59 +27,78 @@ function WarlockHudOptionsMultiTarget.Build(context)
             onChange = onChange }
     end
 
-    b:Note("Track up to 16 engaged enemies from available nameplates and group targets.")
+    local function Bars() return Profile().multiDotStyle ~= "icons" end
+    local function Window() return not Bars() end
 
-    b:Section("Window")
-    b:Row({ type = "toggle", text = "Enable window", key = "multiDotEnabled", disabled = NotInCombat,
-            tooltip = "Enable or disable the window outside combat. Saved immediately.", onChange = Refresh },
+    b:Note("Your DoTs on up to 16 enemies. Bars: each dotted enemy's name, health and a draining bar per DoT, stacked on screen with no window. Icons: the window with a row per engaged enemy.")
+
+    b:Section("Multi-Target DoTs")
+    b:Row({ type = "toggle", text = "Show Multi-Target DoTs", key = "multiDotEnabled", disabled = NotInCombat,
+            tooltip = "Turn the DoT bars (or the window) on or off. Saved immediately.", onChange = Refresh },
         { type = "toggle", text = "Hide outside combat", key = "multiDotHideOutOfCombat",
           disabled = NotInCombat, onChange = Refresh, hidden = function() return not WindowOn() end,
-          tooltip = "Show the window only during combat while it is enabled. Saved immediately." })
+          tooltip = "Show it only during combat. Saved immediately." })
 
-    -- The rest applies only while the window is on.
+    -- The rest applies only while it is on.
     local on = b:Under(WindowOn)
-    on:Section("Clicking rows")
-    on:Row({ type = "toggle", text = "Clickable rows", key = "multiDotClickable", default = true,
+    on:Row({ type = "dropdown", text = "Style", disabled = NotInCombat, onChange = Refresh,
+            values = { { key = "bars", label = "Bars (no window)" }, { key = "icons", label = "Icons (window)" } },
+            get = function() return Profile().multiDotStyle == "icons" and "icons" or "bars" end,
+            set = function(value) Profile().multiDotStyle = value end,
+            tooltip = "Bars: Warlock Kit style. Every enemy with your DoTs on it gets a plate and a draining bar per DoT; the stack closes up as DoTs and enemies drop off. Move it in move mode (/grim move) or Edit Mode. Icons: the Multi-Target window, a row per engaged enemy with DoT icons, threat and predicted damage." },
+        { type = "spacer" })
+
+    on:Section("Clicking")
+    on:Row({ type = "toggle", text = "Clickable", key = "multiDotClickable", default = true,
             disabled = NotInCombat, onChange = Refresh,
-            tooltip = "Click a row to target that enemy, right-click to focus it. Your focus gets a row at the top. In this mode the window lists enemies with a visible nameplate (unengaged ones dimmed), because the game only lets clickable rows follow simple rules in combat." },
+            tooltip = "Click an enemy's bars (or row) to target it, right-click to focus it. In the window, your focus gets a row at the top and enemies with a visible nameplate are listed (unengaged ones dimmed)." },
         { type = "toggle", text = "DoT click-casts", key = "multiDotClickCasts", default = true,
           disabled = NotInCombat, hidden = function() return Profile().multiDotClickable == false end,
           onChange = Refresh,
           tooltip = "Shift-click casts Corruption and Ctrl-click casts your spec's second spread DoT (Immolate for Destruction, Bane of Agony otherwise) on that enemy, without changing your target." })
 
-    on:Section("Combat information")
-    on:Row({ type = "toggle", text = "Threat indicator", key = "multiDotThreatIndicator", default = true,
+    local bars = b:Under(function() return WindowOn() and Bars() end)
+    bars:Section("Bars")
+    bars:Row({ type = "slider", text = "Width", key = "dotBarsWidth", default = 220, min = 140, max = 400,
+            disabled = NotInCombat, onChange = Refresh,
+            tooltip = "Width of each enemy's plate and bars. Rebuilds the bars out of combat." },
+        { type = "slider", text = "Bar height", key = "multiDotBarHeight", default = 14, min = 10, max = 24,
+          disabled = NotInCombat, onChange = Refresh,
+          tooltip = "Height of each DoT bar. Rebuilds the bars out of combat." })
+    bars:Row({ type = "dropdown", text = "Bar order", disabled = NotInCombat, onChange = Refresh,
+            values = { { key = "order", label = "Target DoTs order" }, { key = "soonest", label = "Soonest to run out first" } },
+            get = function() return Profile().multiDotBarSort == "soonest" and "soonest" or "order" end,
+            set = function(value) Profile().multiDotBarSort = value end,
+            tooltip = "Target DoTs order: the order of your Target DoTs row, each DoT in its own colour. Soonest to run out first: the game sorts the bars by time left, so they share one colour." },
+        { type = "spacer" })
+    bars:Buttons({
+        { text = "Move everything", width = 140, tooltip = "Move mode: drag the DoT Bars box (and the rest of the HUD). Also /grim move.",
+          onClick = function() if WarlockHudPlace then WarlockHudPlace.SetActive(true) end end },
+        { text = "Reset position", width = 130, onClick = function()
+            if InCombatLockdown() then return end
+            WarlockHudMultiTargetBars.ResetPosition()
+        end },
+    })
+    bars:Note("Enemy nameplates must be on: an enemy shows once its nameplate does and your DoT is on it. Timers are the game's own.")
+
+    local window = b:Under(function() return WindowOn() and Window() end)
+    window:Section("Combat information")
+    window:Row({ type = "toggle", text = "Threat indicator", key = "multiDotThreatIndicator", default = true,
             disabled = NotInCombat, onChange = Refresh,
             tooltip = "Personal threat: LOW / MED / HIGH. A grey dash means unavailable." },
         { type = "toggle", text = "Predicted DoT damage", key = "multiDotDamageEnabled", default = true,
           onChange = Refresh, tooltip = "Approximate remaining DoT damage on each row. Damage is estimated." })
-    local function Bars() return Profile().multiDotStyle ~= "icons" end
-    on:Section("DoT display")
-    on:Row({ type = "dropdown", text = "Style", disabled = NotInCombat, onChange = Refresh,
-            values = { { key = "bars", label = "Bars" }, { key = "icons", label = "Icons" } },
-            get = function() return Profile().multiDotStyle == "icons" and "icons" or "bars" end,
-            set = function(value) Profile().multiDotStyle = value end,
-            tooltip = "Bars: a draining bar for each of your DoTs under the enemy, with its name and time left. Icons: a small icon per DoT beside the name, as before. Rows stay clickable either way; changing it rebuilds the window out of combat." },
-        { type = "toggle", text = "DoT icons", key = "multiDotShowIcons", default = true, onChange = Refresh,
-          hidden = Bars,
-          tooltip = "Hide or show the native DoT icons in each row. Visual changes wait until safe." })
-    on:Row({ type = "slider", text = "Bar height", key = "multiDotBarHeight", default = 14, min = 10, max = 24,
-            disabled = NotInCombat, onChange = Refresh, hidden = function() return not Bars() end,
-            tooltip = "Height of each DoT bar. Rebuilds the window out of combat." },
-        { type = "dropdown", text = "Bar order", disabled = NotInCombat, onChange = Refresh,
-          hidden = function() return not Bars() end,
-          values = { { key = "order", label = "Target DoTs order" }, { key = "soonest", label = "Soonest to run out first" } },
-          get = function() return Profile().multiDotBarSort == "soonest" and "soonest" or "order" end,
-          set = function(value) Profile().multiDotBarSort = value end,
-          tooltip = "Target DoTs order: the order of your Target DoTs row, each DoT in its own colour. Soonest to run out first: the game sorts the bars by time left, so they share one colour." })
+    window:Row({ type = "toggle", text = "DoT icons", key = "multiDotShowIcons", default = true, onChange = Refresh,
+            tooltip = "Hide or show the native DoT icons in each row. Visual changes wait until safe." },
+        { type = "spacer" })
 
-    on:Section("Appearance")
-    on:Row(Percent("Window scale", "multiDotWindowScale", 50, Refresh),
+    window:Section("Appearance")
+    window:Row(Percent("Window scale", "multiDotWindowScale", 50, Refresh),
         { type = "font", text = "Font", key = "multiTargetFontFace", global = true,
             tooltip = "Global follows the font on the General page." })
-    on:Row({ type = "slider", text = "Label size", key = "fontMultiTargetSize", default = 10, min = 8, max = 18 },
+    window:Row({ type = "slider", text = "Label size", key = "fontMultiTargetSize", default = 10, min = 8, max = 18 },
         { type = "slider", text = "Countdown size", key = "fontMultiTargetTimerSize", default = 10, min = 8, max = 24 })
-    on:Buttons({
+    window:Buttons({
         { text = "Reset position", width = 130, onClick = function()
             if InCombatLockdown() then return end
             Profile().multiDotX, Profile().multiDotY = nil, nil
@@ -92,9 +112,9 @@ function WarlockHudOptionsMultiTarget.Build(context)
             Refresh()
         end },
     })
-    on:Note("Move or resize the window outside combat. Timers are the game's own; rows can linger briefly after an enemy dies. Damage colours: Corruption amber, Bane violet, Siphon teal, Immolate red.")
+    window:Note("Move or resize the window outside combat. Timers are the game's own; rows can linger briefly after an enemy dies. Damage colours: Corruption amber, Bane violet, Siphon teal, Immolate red.")
 
-    local adv = WarlockHudOptionsAdvanced(multiDotPanel, b, nil, WindowOn)
+    local adv = WarlockHudOptionsAdvanced(multiDotPanel, b, nil, function() return WindowOn() and Window() end)
     adv:Row(Percent("Background opacity", "multiDotBackgroundAlpha", 0, Appearance),
         Percent("Border opacity", "multiDotBorderAlpha", 0, Appearance))
 end

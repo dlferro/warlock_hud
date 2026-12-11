@@ -95,6 +95,8 @@ function WarlockHudOptionsMultiTarget.Build(context)
             tooltip = "Target DoTs order: the order of your Target DoTs row, each DoT in its own colour. Soonest to run out first: the game sorts the bars by time left, so they share one colour." },
         { type = "spacer" })
     bars:Buttons({
+        { text = "Test", width = 90, tooltip = "Show pretend enemies with names, health and draining DoT bars, so you can see the layout and place it with no mobs around. Click again to stop; combat stops it too. Also /grimbars test. They also show in move mode.",
+          onClick = function() WarlockHudMultiTargetBars.ToggleTesting() end },
         { text = "Move everything", width = 140, tooltip = "Move mode: drag the DoT Bars box (and the rest of the HUD). Also /grim move.",
           onClick = function() if WarlockHudPlace then WarlockHudPlace.SetActive(true) end end },
         { text = "Reset position", width = 130, onClick = function()

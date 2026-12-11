@@ -622,6 +622,7 @@ local function MakeHolder()
         wait = wait + elapsed
         if wait < 0.25 then return end
         wait = 0
+        if B.UpdatePreview then B.UpdatePreview() end
         if InCombatLockdown() then
             if mover:IsShown() then mover:Hide() end
             return
@@ -678,6 +679,7 @@ function B.Refresh()
     UpdateClickSpells()
     for _, block in ipairs(blocks) do UpdatePlate(block) end
     ApplyShown(p)
+    if B.UpdatePreview then B.UpdatePreview() end
     return true
 end
 
@@ -687,12 +689,236 @@ function B.ResetPosition()
     if holder and not InCombatLockdown() then Place() end
 end
 
+
+---------------------------------------------------------------------------
+-- Test mode: pretend enemies with names, health and draining DoT bars, laid
+-- out like the real stack, so the bars can be seen and placed with no mobs.
+-- Plain frames (no game auras, nothing clickable); shows while testing and
+-- in move mode, never in combat.
+---------------------------------------------------------------------------
+local FAKE_MOBS = {
+    { name = "Ravenous Ghoul", health = 0.86, tag = "", target = true, phase = 0.15 },
+    { name = "Cultist Adept", health = 0.52, tag = "Elite", phase = 0.55 },
+    { name = "Bone Archer", health = 0.21, tag = "", phase = 0.8 },
+}
+local FAKE_TIME = { corruption = 18, agony = 24, bane = 60, curse = 120, drain = 15,
+    immolate = 15, siphonlife = 30, demonicbrand = 15 }
+local FAKE_FALLBACK = {
+    { key = "corruption", name = "Corruption", icon = "Interface\\Icons\\Spell_Shadow_AbominationExplosion" },
+    { key = "agony", name = "Bane of Agony", icon = "Interface\\Icons\\Spell_Shadow_CurseOfSargeras", agony = true },
+    { key = "immolate", name = "Immolate", icon = "Interface\\Icons\\Spell_Fire_Immolation" },
+}
+local preview, previewSig
+B.testing = false
+
+local function SpellLook(group)
+    for id in pairs(group.ids or {}) do
+        local icon, name
+        if C_Spell and C_Spell.GetSpellTexture then
+            local ok, value = pcall(C_Spell.GetSpellTexture, id)
+            if ok then icon = value end
+        end
+        if C_Spell and C_Spell.GetSpellName then
+            local ok, value = pcall(C_Spell.GetSpellName, id)
+            if ok then name = value end
+        elseif GetSpellInfo then
+            name = GetSpellInfo(id)
+        end
+        if icon or name then return icon, name end
+    end
+end
+
+local function FakeGroups(p)
+    local list = {}
+    for _, group in ipairs(CurrentGroups(p)) do
+        local icon, name = SpellLook(group)
+        list[#list + 1] = { key = group.key, color = group.color, agony = group.agony,
+            icon = icon or "Interface\\Icons\\INV_Misc_QuestionMark", name = name or group.key }
+    end
+    if #list == 0 then
+        for _, fake in ipairs(FAKE_FALLBACK) do
+            list[#list + 1] = { key = fake.key, color = COLORS[fake.key], agony = fake.agony,
+                icon = fake.icon, name = fake.name }
+        end
+    end
+    return list
+end
+
+local function FakeBar(parent, group, width, height, color)
+    local row = CreateFrame("Frame", nil, parent)
+    row:SetSize(width, height)
+    local icon = row:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(height, height)
+    icon:SetPoint("LEFT", row, "LEFT", 0, 0)
+    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    icon:SetTexture(group.icon)
+    local bar = CreateFrame("StatusBar", nil, row)
+    bar:SetPoint("TOPLEFT", row, "TOPLEFT", height + 2, 0)
+    bar:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 0)
+    bar:SetStatusBarTexture(WHITE)
+    bar:SetMinMaxValues(0, 1)
+    local fill = bar:GetStatusBarTexture()
+    fill:SetColorTexture(1, 1, 1, 1)
+    local r, g, b = color[1], color[2], color[3]
+    local shaded = CreateColor and pcall(fill.SetGradient, fill, "HORIZONTAL",
+        CreateColor(r * 0.5, g * 0.5, b * 0.5, 1), CreateColor(r, g, b, 1))
+    if not shaded then fill:SetVertexColor(r, g, b, 1) end
+    local back = bar:CreateTexture(nil, "BACKGROUND", nil, -7)
+    back:SetAllPoints(bar)
+    back:SetColorTexture(0.03, 0.025, 0.04, 0.9)
+    local edge = bar:CreateTexture(nil, "BACKGROUND", nil, -8)
+    edge:SetPoint("TOPLEFT", bar, "TOPLEFT", -1, 1)
+    edge:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 1, -1)
+    edge:SetColorTexture(r * 0.35, g * 0.35, b * 0.35, 1)
+    local spark = bar:CreateTexture(nil, "OVERLAY")
+    spark:SetTexture(SPARK)
+    spark:SetBlendMode("ADD")
+    spark:SetSize(8, height * 1.8)
+    spark:SetPoint("CENTER", fill, "RIGHT", 0, 0)
+    if group.agony then
+        local barWidth = width - height - 2
+        for i = 1, 2 do
+            local mark = bar:CreateTexture(nil, "OVERLAY", nil, 2)
+            mark:SetColorTexture(0, 0, 0, 0.8)
+            mark:SetWidth(1)
+            local x = math.floor(barWidth * i / 3 + 0.5)
+            mark:SetPoint("TOP", bar, "TOPLEFT", x, 0)
+            mark:SetPoint("BOTTOM", bar, "BOTTOMLEFT", x, 0)
+        end
+    end
+    local top = CreateFrame("Frame", nil, row)
+    top:SetAllPoints(row)
+    top:SetFrameLevel(bar:GetFrameLevel() + 2)
+    local size = math.max(8, math.min(12, height - 3))
+    local name = top:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    Font(name, size)
+    name:SetTextColor(0.96, 0.94, 1)
+    name:SetJustifyH("LEFT")
+    if name.SetWordWrap then name:SetWordWrap(false) end
+    name:SetPoint("LEFT", bar, "LEFT", 4, 0)
+    name:SetPoint("RIGHT", bar, "RIGHT", -40, 0)
+    name:SetHeight(height)
+    name:SetText(group.name)
+    local time = top:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    Font(time, size + 1)
+    time:SetTextColor(1, 0.95, 0.82)
+    time:SetJustifyH("RIGHT")
+    time:SetPoint("RIGHT", bar, "RIGHT", -3, 0)
+    time:SetSize(38, height)
+    row.bar, row.time, row.spark = bar, time, spark
+    return row
+end
+
+local function BuildPreview(p)
+    if preview then preview:Hide() preview:SetParent(nil) end
+    local width, height = B.Width(p), B.BarHeight(p)
+    local soonest = Soonest(p)
+    local groups = FakeGroups(p)
+    preview = CreateFrame("Frame", nil, UIParent)
+    preview:SetFrameStrata("MEDIUM")
+    preview:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
+    preview:SetSize(width + SIDE * 2, 1)
+    preview:EnableMouse(false)
+    local mobs, y = {}, 0
+    for m, fake in ipairs(FAKE_MOBS) do
+        local block = CreateFrame("Frame", nil, preview)
+        block:SetPoint("TOPLEFT", preview, "TOPLEFT", SIDE, -y)
+        block:SetSize(width, PLATE_H)
+        local plate, edge, health, name, tag = MakePlate(block, width)
+        plate:SetPoint("TOPLEFT", block, "TOPLEFT", 0, 0)
+        name:SetText(fake.name)
+        tag:SetText(fake.tag)
+        health:SetValue(fake.health)
+        edge:SetAlpha(fake.target and 1 or 0)
+        local rows = {}
+        for index, group in ipairs(groups) do
+            local row = FakeBar(block, group, width, height, soonest and SORTED_COLOR or group.color)
+            local length = FAKE_TIME[group.key] or 18
+            -- spread the timers so bars sit at different points
+            row.length = length
+            row.offset = length * ((fake.phase + index * 0.29) % 1)
+            rows[#rows + 1] = row
+        end
+        mobs[m] = { rows = rows, top = y }
+        y = y + PLATE_H + #rows * (height + GAP) + MOB_GAP
+    end
+    preview:SetHeight(math.max(1, y))
+    local start = GetTime()
+    local function Place(mob, list)
+        for i, row in ipairs(list) do
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", preview, "TOPLEFT", SIDE, -(mob.top + PLATE_H + GAP + (i - 1) * (height + GAP)))
+        end
+    end
+    local sorted = {}
+    local wait = 0
+    preview:SetScript("OnUpdate", function(_, elapsed)
+        wait = wait + elapsed
+        if wait < 0.05 then return end
+        wait = 0
+        local now = GetTime() - start
+        for _, mob in ipairs(mobs) do
+            for _, row in ipairs(mob.rows) do
+                local left = row.length - ((now + row.offset) % row.length)
+                row.left = left
+                row.bar:SetValue(left / row.length)
+                row.time:SetText(left >= 10 and string.format("%d", left) or string.format("%.1f", left))
+            end
+            if soonest then
+                for i, row in ipairs(mob.rows) do sorted[i] = row end
+                for i = #mob.rows + 1, #sorted do sorted[i] = nil end
+                table.sort(sorted, function(a, b) return a.left < b.left end)
+                Place(mob, sorted)
+            end
+        end
+    end)
+    for _, mob in ipairs(mobs) do Place(mob, mob.rows) end
+    local keys = {}
+    for _, group in ipairs(groups) do keys[#keys + 1] = group.key end
+    previewSig = table.concat({ width, height, soonest and "s" or "o", table.concat(keys, ",") }, ":")
+end
+
+-- Show or hide the pretend enemies (called often: cheap when nothing changed).
+local function UpdatePreview()
+    local p = Profile()
+    local editing = WarlockHudPlace and WarlockHudPlace.Editing() and Enabled(p)
+    local want = holder and p and B.On(p) and (B.testing or editing) and not InCombatLockdown()
+    if not want then
+        if preview then preview:Hide() end
+        return
+    end
+    local groups = FakeGroups(p)
+    local keys = {}
+    for _, group in ipairs(groups) do keys[#keys + 1] = group.key end
+    local sig = table.concat({ B.Width(p), B.BarHeight(p), Soonest(p) and "s" or "o", table.concat(keys, ",") }, ":")
+    if not preview or sig ~= previewSig then BuildPreview(p) end
+    preview:Show()
+end
+
+function B.SetTesting(on)
+    if on and InCombatLockdown() then
+        print("|cff9482c9Grimoire:|r DoT Bars test mode can't start in combat.")
+        return
+    end
+    B.testing = on and true or false
+    if not holder then B.Refresh() end
+    local p = Profile()
+    if B.testing and p and not B.On(p) then
+        print("|cff9482c9Grimoire:|r DoT Bars test mode needs the Bars style (DoT Bars settings, Style).")
+    end
+    UpdatePreview()
+end
+
+B.UpdatePreview = UpdatePreview
+function B.ToggleTesting() B.SetTesting(not B.testing) end
+
 ---------------------------------------------------------------------------
 -- Events
 ---------------------------------------------------------------------------
 local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_ENTERING_WORLD")
 events:RegisterEvent("PLAYER_REGEN_ENABLED")
+events:RegisterEvent("PLAYER_REGEN_DISABLED")
 events:RegisterEvent("PLAYER_TARGET_CHANGED")
 events:RegisterEvent("NAME_PLATE_UNIT_ADDED")
 events:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
@@ -702,6 +928,11 @@ events:RegisterEvent("UNIT_NAME_UPDATE")
 events:RegisterEvent("UNIT_CLASSIFICATION_CHANGED")
 events:RegisterEvent("SPELLS_CHANGED")
 events:SetScript("OnEvent", function(_, event, unit)
+    if event == "PLAYER_REGEN_DISABLED" then
+        if B.testing then B.testing = false end
+        UpdatePreview()
+        return
+    end
     if event == "PLAYER_ENTERING_WORLD" or event == "PLAYER_REGEN_ENABLED"
         or event == "SPELLS_CHANGED" then
         if event ~= "SPELLS_CHANGED" or not InCombatLockdown() then B.Refresh() end
@@ -748,4 +979,12 @@ function B.Debug()
 end
 
 SLASH_WARLOCKHUDDOTBARS1 = "/grimbars"
-SlashCmdList.WARLOCKHUDDOTBARS = function() B.Debug() end
+SlashCmdList.WARLOCKHUDDOTBARS = function(message)
+    message = strtrim and strtrim(message or ""):lower() or ""
+    if message == "test" then
+        B.ToggleTesting()
+        print("|cff9482c9Grimoire:|r DoT Bars test mode " .. (B.testing and "on" or "off") .. ".")
+        return
+    end
+    B.Debug()
+end

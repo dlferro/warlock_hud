@@ -476,19 +476,15 @@ local function UpdateFixits()
         -- Consumes, in the bar's order, only when one is in your bags.
         local consume = {}
         for _, key in ipairs(api.ConsumeKeys or {}) do consume[key] = true end
-        -- With nothing on the weapon, the stone and the oil both show so
-        -- you can pick either; applying one clears both. A coating that is
-        -- running out still gets one renew button (below).
-        local WEAPON = { wizardoil = true, weaponoil = true }
-        local weaponDone = false
+        -- The weapon stone and Wizard Oil are tracked apart: each pops out
+        -- when it isn't on. The stone is a warlock fix, as in Warlock Kit,
+        -- and sits with them; the oil goes with the consumes.
+        local WARLOCK = { wizardoil = true }
         for _, key in ipairs(api.MissingList and api.MissingList() or {}) do
             local action = consume[key] and api.MissingBarAction(key)
             if action then
-                -- The weapon stone (or oil) is a warlock fix, as in Warlock
-                -- Kit: it sits with them, before food and elixirs.
-                local list = WEAPON[key] and shown or extra
+                local list = WARLOCK[key] and shown or extra
                 list[#list + 1] = { key = key, action = action }
-                if WEAPON[key] then weaponDone = true end
             end
         end
         local breath = BreathMissing(p) and api.HighestKnownSpell({ "Unending Breath" })
@@ -508,11 +504,10 @@ local function UpdateFixits()
         end
         table.sort(soonKeys, function(a, b) return soon[a] < soon[b] end)
         for _, key in ipairs(soonKeys) do
-            local action = not (WEAPON[key] and weaponDone) and api.MissingBarAction(key)
+            local action = api.MissingBarAction(key)
             if action then
                 local entry = { key = key, action = action, expiresAt = WarlockHudExpiring.EndTime(key) }
-                if key == "armor" or WEAPON[key] then shown[#shown + 1] = entry else extra[#extra + 1] = entry end
-                if WEAPON[key] then weaponDone = true end
+                if key == "armor" or WARLOCK[key] then shown[#shown + 1] = entry else extra[#extra + 1] = entry end
             end
         end
     end

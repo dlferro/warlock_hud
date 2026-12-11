@@ -2218,14 +2218,15 @@ local function UpdateConsumableGlows()
     end
     local oilGlow = consumeState.glows.wizardoil
     local weaponOilGlow = consumeState.glows.weaponoil
-    local coating, remainingMs
+    local coating, remainingMs, oilOn
     if oilGlow or weaponOilGlow then
-        coating, remainingMs = ReadWeaponCoating()
+        coating, remainingMs, oilOn = ReadWeaponCoating()
     end
     if weaponOilGlow then
+        -- Wizard Oil is tracked on its own: only an oil counts, a
+        -- Firestone or Spellstone does not.
         local oilStatus
-        -- Any coating fills the main hand, so a stone counts too.
-        if coating ~= nil then oilStatus = coating ~= false end
+        if coating ~= nil then oilStatus = coating == "oil" or oilOn == true end
         SetMissingGlow(weaponOilGlow, oilStatus, profile.colorActiveConsumes)
         if not profile.consumeReminders.weaponoil then
             weaponOilGlow:Hide()
@@ -2233,9 +2234,10 @@ local function UpdateConsumableGlows()
         end
     end
     if oilGlow then
-        -- Any coating fills the main hand, so Wizard Oil counts too.
+        -- The stone is tracked on its own: only a Firestone or Spellstone
+        -- counts, Wizard Oil does not.
         local coatingStatus
-        if coating ~= nil then coatingStatus = coating ~= false end
+        if coating ~= nil then coatingStatus = coating == "firestone" or coating == "spellstone" end
         SetMissingGlow(oilGlow, coatingStatus, profile.colorActiveConsumes)
         if coating ~= nil and consumeState.oilIcon then
             consumeState.coating = coating

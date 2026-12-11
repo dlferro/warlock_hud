@@ -31,6 +31,42 @@ function WarlockHudOptionsRows.BuildBuffs(context)
             ResetRowValues("buffSize", "missingBarOrder", {}, DefaultProfile())
             MarkChanged()
         end)
+
+    -- Demon plan: what the Demon reminder asks for, per talent tree.
+    b:Section("Demon plan", "What the Demon reminder asks of you, set for each talent tree. Changes apply out of combat.")
+    local PLANS = {
+        { key = "either", label = "Either (default)" },
+        { key = "sacrifice", label = "Sacrifice" },
+        { key = "keep", label = "Keep a demon out" },
+        { key = "off", label = "Off" },
+    }
+    local PLAN_TIP = "Either: a Demonic Sacrifice buff or any demon out is fine; it reminds you only when you have neither.\n"
+        .. "Sacrifice: reminds you to summon the demon you sacrifice (the Imp for Shadow, the Succubus or Incubus for Fire) and to sacrifice it, until the buff is up. Then it stays quiet, since summoning would end the buff.\n"
+        .. "Keep a demon out: reminds you whenever your demon for this tree isn't out (Shift-click a demon in the Utility Bar's demon list to choose it). Sacrifice buffs don't count.\n"
+        .. "Off: no demon reminder."
+    local function Refresh()
+        if api.LayoutMissingBar then api.LayoutMissingBar() end
+        if WarlockHudFixitsChanged then WarlockHudFixitsChanged() end
+    end
+    local function Plan(tree, label)
+        return { type = "dropdown", text = label, values = PLANS, tooltip = PLAN_TIP, rebuild = false,
+            get = function()
+                local plans = Profile().demonPlans
+                return type(plans) == "table" and plans[tree] or "either"
+            end,
+            set = function(value)
+                local p = Profile()
+                if type(p.demonPlans) ~= "table" then p.demonPlans = {} end
+                p.demonPlans[tree] = value ~= "either" and value or nil
+                -- (Saved here; the builder marks the change.)
+                Refresh()
+            end }
+    end
+    b:Row(Plan("affliction", "Affliction"), Plan("demonology", "Demonology"))
+    b:Row(Plan("destruction", "Destruction"),
+        { type = "toggle", text = "Sacrifice plan only in party or raid", key = "demonPlanGroupOnly", default = false,
+            rebuild = false, onChange = function() MarkChanged(false); Refresh() end,
+            tooltip = "On: while you're solo, a tree set to Sacrifice counts as Either, so any demon out (a Voidwalker to tank, say) is fine. In a party or raid the Sacrifice plan applies." })
     return buffLayout
 end
 

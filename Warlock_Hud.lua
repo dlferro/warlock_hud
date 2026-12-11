@@ -1443,6 +1443,26 @@ function missingBar.KeepsDemonAfterSacrifice()
     return HighestKnownSpell({ "Soul Link" }) ~= nil and TreeKey() == "demonology"
 end
 
+-- Demon plan, per talent tree (Buffs & Consumes > Demon plan):
+--   "sacrifice"  summon the demon you sacrifice and sacrifice it until the
+--                buff is up, then quiet (another demon out still reminds)
+--   "keep"       keep your demon for this tree out; remind when it isn't
+--   "either"     a sacrifice buff or any demon out is fine (the default)
+--   "off"        no demon reminder
+-- With "Sacrifice plan only in party or raid", Sacrifice counts as Either
+-- while you're solo. Without Demonic Sacrifice learned, Sacrifice counts
+-- as Either too.
+function missingBar.DemonPlan(sacrificeKnown)
+    local plans = profile and profile.demonPlans
+    local plan = type(plans) == "table" and plans[TreeKey()] or "either"
+    if plan == "sacrifice" then
+        if not sacrificeKnown then return "either" end
+        if profile.demonPlanGroupOnly and not (IsInGroup and IsInGroup()) then return "either" end
+    end
+    return plan
+end
+missingBar.TreeKey = function() return TreeKey() end
+
 -- Whether an item's "Show in" setting (Always, Party+, Raid) lets it show
 -- now. It wins over the spec checks: a demon set to Party+ never reminds
 -- you solo, whatever your talents would ask for.
@@ -1477,6 +1497,9 @@ function missingBar.DemonDebug()
     end
     Say("saved picks " .. (#picks > 0 and table.concat(picks, ", ") or "none")
         .. ", old single pick " .. tostring(profile and profile.missingBarDemon))
+    Say("demon plan " .. tostring(missingBar.DemonPlan(sacrifice)) .. " (saved for this tree "
+        .. tostring(type(profile and profile.demonPlans) == "table" and profile.demonPlans[TreeKey()])
+        .. ", party/raid only " .. tostring(profile and profile.demonPlanGroupOnly) .. ")")
     Say("chosen: to keep out " .. tostring(ChosenDemon(false, sacrifice))
         .. (sacrifice and (", to sacrifice " .. tostring(ChosenDemon(true, true))) or ""))
     local action = WarlockHudAPI and WarlockHudAPI.MissingBarAction and WarlockHudAPI.MissingBarAction("demon")
@@ -1677,11 +1700,13 @@ local function MissingBarAction(key)
             return { type = "spell", spell = "Demonic Sacrifice",
                 label = "Cast Demonic Sacrifice" }
         end
-        -- With a sacrifice build and no Demonic Pact, the only demon worth
-        -- summoning is the one to sacrifice.
-        local forSacrifice = stage == "summon_sacrifice" or (stage == nil
-            and KnownSpellID(18788) == true and not missingBar.KeepsDemonAfterSacrifice())
-        local name = ChosenDemon(forSacrifice, KnownSpellID(18788) == true)
+        -- The Sacrifice plan summons the demon you sacrifice (the follow-up
+        -- demon only with Demonic Pact); the other plans your demon for
+        -- this talent tree.
+        local plan = groupBuffIcons.demonPlan or missingBar.DemonPlan(KnownSpellID(18788) == true)
+        local forSacrifice = stage == "summon_sacrifice" or (stage == nil and plan == "sacrifice"
+            and not missingBar.KeepsDemonAfterSacrifice())
+        local name = ChosenDemon(forSacrifice, plan == "sacrifice")
         return name and { type = "spell", spell = "Summon " .. name,
             label = "Summon " .. name .. (forSacrifice and " to sacrifice" or "")
                 .. " (hover to pick another)" }
@@ -2348,25 +2373,34 @@ local function UpdateDemonology()
         -- Without the talent: no demon and no sacrifice buff -> summon.
         local sacrificeKnown = KnownSpellID(18788) == true
         local sacrificeUp = not allSacrificesInactive and sacrifice
+        local plan = missingBar.DemonPlan(sacrificeKnown)
         local stage
-        if sacrificeKnown then
-            if allSacrificesInactive and pet == false then stage = "summon_sacrifice"
-            elseif allSacrificesInactive and pet == true then
-                -- Only the demon you sacrifice is a reminder to sacrifice.
-                -- Any other demon out is out on purpose (a Voidwalker to
-                -- tank, say): no reminder. Unreadable: no reminder either.
-                local current = PetDemonName()
-                local wanted = ChosenDemon(true, true)
-                if wanted == "Incubus" then wanted = "Succubus" end
-                if current and wanted and current == wanted then
-                    stage = "sacrifice"
-                end
+        local function Same(a, b)
+            if a == "Incubus" then a = "Succubus" end
+            if b == "Incubus" then b = "Succubus" end
+            return a ~= nil and a == b
+        end
+        if plan == "sacrifice" then
+            -- Summon the demon you sacrifice and sacrifice it until the buff
+            -- is up. Demonic Pact keeps the buff through a summon, so then
+            -- the follow-up demon is reminded too.
+            if allSacrificesInactive then
+                local current = pet == true and PetDemonName()
+                if pet == false then stage = "summon_sacrifice"
+                elseif current and Same(current, ChosenDemon(true, true)) then stage = "sacrifice"
+                elseif current then stage = "summon_sacrifice" end
             elseif sacrificeUp and pet == false and missingBar.KeepsDemonAfterSacrifice() then
                 stage = "summon"
             end
-        elseif allSacrificesInactive and pet == false then
-            stage = "summon"
+        elseif plan == "keep" then
+            -- Your demon for this tree out, whatever else is up.
+            local current = pet == true and PetDemonName()
+            if pet == false then stage = "summon"
+            elseif current and not Same(current, ChosenDemon(false, false)) then stage = "summon" end
+        elseif plan == "either" then
+            if allSacrificesInactive and pet == false then stage = "summon" end
         end
+        groupBuffIcons.demonPlan = plan
         groupBuffIcons.demonStage = stage
         groupBuffIcons.demonMissing = stage ~= nil
     end

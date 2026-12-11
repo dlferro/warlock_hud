@@ -551,6 +551,15 @@ function WarlockHudProfile.CreateNormalizer(keys)
         for key, scope in pairs(p.missingBarScope) do
             if scope ~= "group" and scope ~= "raid" then p.missingBarScope[key] = nil end
         end
+        -- Demon plan per talent tree (Warlock_Hud.lua missingBar.DemonPlan).
+        if type(p.demonPlans) ~= "table" then p.demonPlans = {} end
+        for key, value in pairs(p.demonPlans) do
+            if not (key == "affliction" or key == "demonology" or key == "destruction")
+                or not (value == "sacrifice" or value == "keep" or value == "either" or value == "off") then
+                p.demonPlans[key] = nil
+            end
+        end
+        p.demonPlanGroupOnly = p.demonPlanGroupOnly == true
         -- Last demon picked from the combined bar's demon popup.
         if type(p.missingBarDemon) ~= "string" then p.missingBarDemon = nil end
         -- Sacrifice and follow-up picks per build: fireSacrifice, fireFollow,

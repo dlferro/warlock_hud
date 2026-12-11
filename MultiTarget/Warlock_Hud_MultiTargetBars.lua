@@ -190,7 +190,7 @@ local holder, mover, poll
 local blocks, byUnit = {}, {}
 local builtSig, driverOn, pending, warned = nil, false, false, false
 local Repoint, repointWarned, nameplateWarned
-local lastError, lastGroups -- for /grimbars
+local lastError, lastGroups, clickWarning -- for /grimbars
 
 local function Profile()
     return WarlockHudAPI and WarlockHudAPI.GetProfile and WarlockHudAPI.GetProfile() or nil
@@ -544,10 +544,26 @@ local function Build(p, groups)
         plate:SetPoint("TOPLEFT", clip, "TOPLEFT", SIDE, -SIDE)
         local block = { unit = unit, c = c, clip = clip, plate = plate, edge = edge,
             health = health, name = name, tag = tag }
+        -- The click button hangs off the game-sized container, so it needs
+        -- the same no-layout-scripts template as the clip, or the game
+        -- refuses the anchor (and that used to stop the whole stack being
+        -- built). If it still refuses, the mob shows without clicks.
+        local button
         if clickable then
-            local button = CreateFrame("Button", nil, holder, "SecureActionButtonTemplate")
-            button:SetPoint("TOPLEFT", c, "TOPLEFT", -indent, 0)
-            button:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", 0, 0)
+            local made, b = pcall(CreateFrame, "Button", nil, holder,
+                "SecureActionButtonTemplate," .. LAYOUT)
+            if not made or not b then b = CreateFrame("Button", nil, holder, "SecureActionButtonTemplate") end
+            local anchored = pcall(b.SetPoint, b, "TOPLEFT", c, "TOPLEFT", -indent, 0)
+                and pcall(b.SetPoint, b, "BOTTOMRIGHT", c, "BOTTOMRIGHT", 0, 0)
+            if anchored then
+                button = b
+            else
+                pcall(b.ClearAllPoints, b)
+                b:Hide()
+                clickWarning = clickWarning or "clicking a mob's bars is off: the game won't let its button follow the bars"
+            end
+        end
+        if button then
             button:SetFrameLevel(clip:GetFrameLevel() + 5)
             button:RegisterForClicks("AnyUp", "AnyDown")
             button:SetAttribute("unit", unit)
@@ -1033,6 +1049,7 @@ function B.Debug()
         .. " bar groups=" .. tostring(lastGroups) .. " DoTs on Target row=" .. (#active > 0 and table.concat(active, ",") or "none")
         .. " in combat=" .. tostring(InCombatLockdown() and true or false))
     if lastError then print("  build error: " .. lastError) end
+    if clickWarning then print("  note: " .. clickWarning) end
     print("|cff9482c9Grimoire DoT Bars:|r style=" .. tostring(p and p.multiDotStyle or "bars")
         .. " on=" .. tostring(Enabled(p) and true or false)
         .. " built=" .. #blocks .. " holder=" .. tostring(holder and holder:IsShown()))

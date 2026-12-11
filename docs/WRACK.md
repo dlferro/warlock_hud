@@ -23,11 +23,11 @@ the edge is still to come.
 
 | Mark | Looks like | Meaning |
 | --- | --- | --- |
-| Wrack's own ticks | Faint white lines | Wrack's 6 ticks over its 6 seconds. With *Gold last tick* on, the last tick before the end is wider and gold. Once you are past it, stopping or recasting loses nothing from Wrack itself. |
-| Bonus ticks | A line in the DoT's colour | One line per bonus tick: violet for Corruption, green for Siphon Life, yellow-green for Bane of Agony. Bright while still due, dim once it has landed. |
+| Wrack's own ticks | Faint white lines | Wrack's 6 ticks over its 6 seconds; ticks already passed drop off. With *Gold last tick* on, the last tick before the end is wider and gold. Once you are past it, stopping or recasting loses nothing from Wrack itself. |
+| Bonus ticks | A line in the DoT's colour | One line per bonus tick: violet for Corruption, green for Siphon Life, yellow-green for Bane of Agony. Each one disappears once it has landed, so every line you see is still to come. |
 | Bane of Agony stage | A small 1, 2 or 3 over a yellow-green line | Bane of Agony hits harder as it runs. The number is the stage of that bonus tick, so a 3 is worth the most. |
 | Close call | A yellow line with **!** | A bonus tick within 0.1 seconds of Wrack's end, before or after. The server's timing decides whether it lands, so don't count on it. |
-| Past the end | A dark stub past the bar's end | Bonus ticks due in the second after Wrack ends. They are lost unless you are channelling Wrack again by then. |
+| +N at the end | An amber `+N` in a dark tag at the bar's end edge | N bonus ticks are due in the second after Wrack ends. They are lost unless you are channelling Wrack again by then. |
 | Shaded gap | A shaded band with a number (violet unless you pick another colour) | No bonus tick lands here for at least one global cooldown (the 1.5 sec lockout after a spell). You can stop channelling, cast one other spell, and restart Wrack without losing a bonus tick. The number is how many seconds the window has left, and the band fades towards the tick that closes it. Wrack's own first global cooldown never counts as a gap. |
 | Gold gap | The next gap turns gold, with the Nightfall icon above it | Shadow Bolt is instant (Nightfall / Shadow Trance). That gold gap is where to cast the free Shadow Bolt. |
 
@@ -82,13 +82,13 @@ Life Tap are worth more when nothing is coming.
 
 ### 3. Near the end
 
-- **A dark stub past the end** means bonus ticks are due in the second after
-  Wrack ends. Recast Wrack as soon as it ends (or a moment before) and you keep
+- **An amber `+N` at the end edge** means N bonus ticks are due in the
+  second after Wrack ends. Recast Wrack as soon as it ends (or a moment before) and you keep
   them. If you do something else instead, they're gone.
 - **A yellow `!` mark** lands within 0.1 sec of the end. It's a coin flip. If
   it's the only thing left, recasting Wrack right away turns it into a sure
   tick in the new channel.
-- **No marks left and no stub:** the channel has nothing more to give.
+- **No marks left and no `+N`:** the channel has nothing more to give.
   Refresh DoTs, use procs or tap, then start the next Wrack.
 
 ### 4. Pushback and the count
@@ -107,7 +107,7 @@ Life Tap are worth more when nothing is coming.
 3. Channel through bright marks. In a shaded gap, cast one other spell if
    something needs it (gold gap: the Nightfall Shadow Bolt), then restart
    Wrack before the gap's number runs out.
-4. As the end nears, look for the stub or a `!`: recast at once to keep them.
+4. As the end nears, look for a `+N` or a `!`: recast at once to keep them.
 5. When a DoT is about to run out, refresh it in a gap or between channels,
    not by cutting off bright marks.
 6. Mana low: Life Tap at the end of a channel or in a gap, not mid-marks.

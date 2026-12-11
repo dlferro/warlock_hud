@@ -294,13 +294,15 @@ local function Overlay(bar)
     local level = Num(bar:GetFrameLevel())
     if level then frame:SetFrameLevel(level + 10) end
     frame.lines, frame.bands, frame.texts, frame.used = {}, {}, {}, {}
-    frame.stub = frame:CreateTexture(nil, "ARTWORK")
+    frame.stub = frame:CreateTexture(nil, "ARTWORK", nil, 3)
     frame.stub:SetColorTexture(0.08, 0.06, 0.1, 0.85)
     frame.nfBorder = frame:CreateTexture(nil, "OVERLAY", nil, 1)
     frame.nfBorder:SetColorTexture(1, 0.82, 0.25, 1)
     frame.nfIcon = frame:CreateTexture(nil, "OVERLAY", nil, 2)
     frame.nfIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     frame.count = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    frame.countBg = frame:CreateTexture(nil, "ARTWORK")
+    frame.countBg:SetColorTexture(0, 0, 0, 0.65)
     frame:Hide()
     overlays[bar] = frame
     return frame
@@ -341,6 +343,7 @@ local function Clear(frame)
     frame.nfBorder:Hide()
     frame.nfIcon:Hide()
     frame.count:Hide()
+    frame.countBg:Hide()
 end
 
 -- Width and height, or the last readable ones (some bars' sizes are secret
@@ -446,8 +449,13 @@ local function Draw(frame, bar, state, now)
             lr, lg, lb = Color(p.cbLastTickColor, WarlockHudCastBar.DefaultLastTickColor)
         end
         for i = 1, last or 0 do
-            local x = X(state.start + i * state.interval)
-            if i == last and gold then
+            local t = state.start + i * state.interval
+            local x = X(t)
+            -- Only ticks still to come: passed ones would hang over the
+            -- empty part of the bar.
+            if t <= now then
+                -- (passed)
+            elseif i == last and gold then
                 Mark(frame, x, h, 3, lr, lg, lb, 1)
             elseif state.wrack then
                 Mark(frame, x, h, 2, tr, tg, tb, 0.45)
@@ -529,38 +537,57 @@ local function Draw(frame, bar, state, now)
         end
     end
 
-    -- Bonus tick marks, close calls and the stub past the end.
+    -- Bonus tick marks and close calls, inside the bar. Ticks due just past
+    -- the end become a "+N" tag at the bar's end edge: drawn past the end
+    -- they would sit over the spell icon.
     if Setting("wrackBonus") then
-        if stubTick and stubTick.t <= finish + PAST_END then
-            local x1, x2 = X(finish), X(finish + PAST_END)
+        local after = 0
+        for _, tick in ipairs(ticks) do
+            if tick.t > finish + CLOSE and tick.t <= finish + PAST_END then after = after + 1 end
+        end
+        if after > 0 then
+            local x = math.max(0, math.min(w, X(finish)))
+            local text = Text(frame)
+            text:SetText("+" .. after)
+            text:SetTextColor(1, 0.75, 0.25, 1)
+            text:ClearAllPoints()
+            if reversed then
+                text:SetPoint("RIGHT", frame, "LEFT", x - 3, 0)
+            else
+                text:SetPoint("LEFT", frame, "LEFT", x + 3, 0)
+            end
+            local okW, sw = pcall(text.GetStringWidth, text)
+            sw = okW and Num(sw) or 14
             frame.stub:ClearAllPoints()
-            frame.stub:SetPoint("TOPLEFT", frame, "TOPLEFT", math.min(x1, x2), -h * 0.25)
-            frame.stub:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", math.max(x1, x2), h * 0.25)
+            if reversed then
+                frame.stub:SetPoint("TOPRIGHT", frame, "TOPLEFT", x, 0)
+            else
+                frame.stub:SetPoint("TOPLEFT", frame, "TOPLEFT", x, 0)
+            end
+            frame.stub:SetSize(sw + 6, h)
             frame.stub:Show()
         end
+        local labels = h >= 14
         for _, tick in ipairs(ticks) do
-            if tick.t <= finish + PAST_END and (tick.t <= finish + CLOSE or tick.t > finish) then
-                local x = X(tick.t)
+            if tick.t > now and tick.t <= finish + CLOSE then
+                local x = math.max(1, math.min(w - 1, X(tick.t)))
                 local closeCall = math.abs(tick.t - finish) <= CLOSE
-                local past = tick.t > finish + CLOSE
-                local landed = tick.t <= now
                 local r, g, b = tick.dot.color[1], tick.dot.color[2], tick.dot.color[3]
                 if closeCall then r, g, b = 1, 0.9, 0.15 end
-                local alpha = landed and 0.35 or 1
-                if past then alpha = 0.6 end
                 -- A dark edge on each side keeps the mark readable on any fill
                 -- (Corruption violet on a violet bar).
-                local edge = Mark(frame, x, h, 4, 0, 0, 0, alpha * 0.6, past and -h * 0.25 or 2, past and h * 0.25 or -2)
+                local edge = Mark(frame, x, h, 4, 0, 0, 0, 0.6, 0, 0)
                 edge:SetDrawLayer("OVERLAY", 0)
-                local mark = Mark(frame, x, h, 2, r, g, b, alpha, past and -h * 0.25 or 2, past and h * 0.25 or -2)
+                local mark = Mark(frame, x, h, 2, r, g, b, 1, 0, 0)
                 mark:SetDrawLayer("OVERLAY", 2)
-                local label = closeCall and "!" or (tick.stage and Setting("wrackAgonyStages") and tostring(tick.stage))
-                if label then
+                local label = closeCall and "!"
+                    or (tick.stage and Setting("wrackAgonyStages") and tostring(tick.stage))
+                if label and labels then
                     local text = Text(frame)
                     text:SetText(label)
-                    text:SetTextColor(r, g, b, landed and 0.5 or 1)
+                    text:SetTextColor(r, g, b, 1)
                     text:ClearAllPoints()
-                    text:SetPoint("BOTTOM", frame, "TOPLEFT", x, 1)
+                    text:SetPoint("TOPLEFT", frame, "TOPLEFT", x + 2, -1)
                 end
             end
         end
@@ -583,6 +610,10 @@ local function Draw(frame, bar, state, now)
             frame.count:SetPoint("LEFT", frame, "RIGHT", 4, 0)
         end
         frame.count:Show()
+        frame.countBg:ClearAllPoints()
+        frame.countBg:SetPoint("TOPLEFT", frame.count, "TOPLEFT", -3, 2)
+        frame.countBg:SetPoint("BOTTOMRIGHT", frame.count, "BOTTOMRIGHT", 3, -2)
+        frame.countBg:Show()
     end
     return true
 end

@@ -8,15 +8,15 @@ WarlockHudOptionsCastBar = {}
 -- { sample kind, title, text }
 local LEGEND = {
     { "tick", "Wrack's own ticks",
-      "Faint white lines: Wrack's 6 ticks. With Gold last tick on, the last tick before the end is wider and gold: stop or recast after it and you lose nothing." },
+      "Faint white lines: Wrack's own ticks still to come. With Gold last tick on, the last tick before the end is wider and gold: stop or recast after it and you lose nothing." },
     { "bonus", "Bonus ticks",
-      "A line in a DoT's colour for each extra tick Wrack makes it deal: violet Corruption, green Siphon Life, yellow-green Bane of Agony. Bright while due, dim once landed." },
+      "A line in a DoT's colour for each extra tick Wrack makes it deal: violet Corruption, green Siphon Life, yellow-green Bane of Agony. Each one disappears once it has landed, so what you see is still to come." },
     { "stage", "Bane of Agony stage",
-      "The small number over a Bane of Agony bonus tick: 1, 2 or 3. Agony hits harder as it runs, so stage 3 ticks are worth the most." },
+      "The small number at the top of the bar, by a Bane of Agony bonus tick: 1, 2 or 3. Agony hits harder as it runs, so stage 3 ticks are worth the most." },
     { "close", "Close call (!)",
       "A yellow line with ! is a bonus tick within 0.1 sec of Wrack's end. The server's timing decides whether it lands; don't count on it." },
-    { "stub", "Past the end",
-      "The dark stub past the bar's end holds bonus ticks due in the second after Wrack ends. They are lost unless you are channelling Wrack again by then." },
+    { "stub", "+N at the end",
+      "An amber +N in a dark tag at the bar's end edge: N bonus ticks are due in the second after Wrack ends. They are lost unless you are channelling Wrack again by then, so recast straight away." },
     { "gap", "Shaded gap",
       "A shaded band (violet unless you pick another colour) where no bonus tick lands for at least one global cooldown, the 1.5 sec lockout after a spell. You can stop channelling, cast one other spell, and restart Wrack without losing a bonus tick. The number is the seconds the window has left. On a bar of a similar colour the band switches to one that stands out." },
     { "nightfall", "Gold gap: Nightfall",
@@ -36,10 +36,10 @@ local HOWTO = {
       "No bonus tick lands in the shaded stretch. You can stop channelling, cast one other spell (Shadow Bolt, a DoT that is running out, Life Tap, your curse), and restart Wrack before the number runs out, without losing a bonus tick. Nothing else to cast? Just keep channelling." },
     { "Gold gap: cast the free Shadow Bolt there",
       "With Nightfall up, the next gap turns gold with the Shadow Bolt icon over it. Stop channelling, cast the instant Shadow Bolt, and restart Wrack straight away: it costs no bonus ticks." },
-    { "Stub or ! at the end: recast at once",
-      "A dark stub holds bonus ticks due just after Wrack ends, and a yellow ! is a tick right at the end (a coin flip). Start the next Wrack the moment this one ends to keep them." },
+    { "+N or ! at the end: recast at once",
+      "An amber +N at the bar's end edge counts bonus ticks due just after Wrack ends, and a yellow ! is a tick right at the end (a coin flip). Start the next Wrack the moment this one ends to keep them." },
     { "Nothing left: do the rest",
-      "No marks ahead, no stub: the channel has nothing more to give. Refresh DoTs, use procs or Life Tap, then start the next Wrack. An orange -N on the count is what pushback cost you." },
+      "No marks ahead, no +N: the channel has nothing more to give. Refresh DoTs, use procs or Life Tap, then start the next Wrack. An orange -N on the count is what pushback cost you." },
 }
 WarlockHudOptionsCastBar.HowTo = HOWTO
 
@@ -263,15 +263,14 @@ function WarlockHudOptionsCastBar.Build(context)
             Line(40, 1, 0.9, 0.15, 1, 2, -2, 2)
             Label(40, "!", 1, 0.9, 0.15)
         elseif kind == "stub" then
-            back:ClearAllPoints()
-            back:SetPoint("TOPLEFT", box, "TOPLEFT")
-            back:SetPoint("BOTTOMRIGHT", box, "BOTTOMLEFT", 30, 0)
             local stub = box:CreateTexture(nil, "ARTWORK")
-            stub:SetColorTexture(0.08, 0.06, 0.1, 0.85)
-            stub:SetPoint("TOPLEFT", box, "TOPLEFT", 30, -4)
-            stub:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", 0, 4)
-            local r, g, bl = DotColor("siphon")
-            Line(44, r, g, bl, 0.6, 2, -4, 4)
+            stub:SetColorTexture(0.08, 0.06, 0.1, 0.8)
+            stub:SetPoint("TOPLEFT", box, "TOPLEFT", 0, 0)
+            stub:SetPoint("BOTTOMRIGHT", box, "BOTTOMLEFT", 22, 0)
+            local fs = box:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            fs:SetPoint("LEFT", box, "LEFT", 3, 0)
+            fs:SetText("+2")
+            fs:SetTextColor(1, 0.75, 0.25)
         elseif kind == "gap" or kind == "nightfall" then
             local band = box:CreateTexture(nil, "ARTWORK")
             band:SetPoint("TOPLEFT", box, "TOPLEFT", 6, 0)

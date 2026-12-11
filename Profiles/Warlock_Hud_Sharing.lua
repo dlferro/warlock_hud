@@ -19,7 +19,7 @@ local sections = {
         buffSize="number", procSize="number", buffsEnabled="boolean",
         consumesEnabled="boolean", combinedMissingBar="boolean",
         missingBarDemon="string", missingBarDemonPicks="stringmap", missingBarScope="stringmap",
-        demonPlans="stringmap", demonPlanGroupOnly="boolean",
+        demonPlans="stringmap",
         utilityBarEnabled="boolean", utilityBarOrder="list", utilityBarSize="number",
         mainHeight="number", manaBarEnabled="boolean", manaBarText="boolean",
         manaBarHeight="number", dotSpec="string", cooldownHeight="number",

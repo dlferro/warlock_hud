@@ -552,14 +552,31 @@ function WarlockHudProfile.CreateNormalizer(keys)
             if scope ~= "group" and scope ~= "raid" then p.missingBarScope[key] = nil end
         end
         -- Demon plan per talent tree (Warlock_Hud.lua missingBar.DemonPlan).
+        -- Keys are tree_group ("affliction_raid"); bars127's one plan per
+        -- tree (and its party-or-raid-only switch) becomes the three.
         if type(p.demonPlans) ~= "table" then p.demonPlans = {} end
+        for _, tree in ipairs({ "affliction", "demonology", "destruction" }) do
+            local old = p.demonPlans[tree]
+            if old ~= nil then
+                p.demonPlans[tree] = nil
+                for _, kind in ipairs({ "solo", "party", "raid" }) do
+                    local key = tree .. "_" .. kind
+                    if p.demonPlans[key] == nil then
+                        p.demonPlans[key] = (kind == "solo" and old == "sacrifice" and p.demonPlanGroupOnly)
+                            and "either" or old
+                    end
+                end
+            end
+        end
+        p.demonPlanGroupOnly = nil
         for key, value in pairs(p.demonPlans) do
-            if not (key == "affliction" or key == "demonology" or key == "destruction")
+            local tree, kind = tostring(key):match("^(%a+)_(%a+)$")
+            if not (tree == "affliction" or tree == "demonology" or tree == "destruction")
+                or not (kind == "solo" or kind == "party" or kind == "raid")
                 or not (value == "sacrifice" or value == "keep" or value == "either" or value == "off") then
                 p.demonPlans[key] = nil
             end
         end
-        p.demonPlanGroupOnly = p.demonPlanGroupOnly == true
         -- Last demon picked from the combined bar's demon popup.
         if type(p.missingBarDemon) ~= "string" then p.missingBarDemon = nil end
         -- Sacrifice and follow-up picks per build: fireSacrifice, fireFollow,

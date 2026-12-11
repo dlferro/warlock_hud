@@ -1449,16 +1449,22 @@ end
 --   "keep"       keep your demon for this tree out; remind when it isn't
 --   "either"     a sacrifice buff or any demon out is fine (the default)
 --   "off"        no demon reminder
--- With "Sacrifice plan only in party or raid", Sacrifice counts as Either
--- while you're solo. Without Demonic Sacrifice learned, Sacrifice counts
--- as Either too.
-function missingBar.DemonPlan(sacrificeKnown)
+-- Each tree has a plan for solo, party and raid (keys "affliction_raid"
+-- and so on); unset means the default below. Without Demonic Sacrifice
+-- learned, Sacrifice counts as Either.
+missingBar.DEMON_PLAN_DEFAULTS = { affliction_raid = "sacrifice" }
+function missingBar.GroupKind()
+    if IsInRaid and IsInRaid() then return "raid" end
+    if IsInGroup and IsInGroup() then return "party" end
+    return "solo"
+end
+function missingBar.DemonPlanFor(key)
     local plans = profile and profile.demonPlans
-    local plan = type(plans) == "table" and plans[TreeKey()] or "either"
-    if plan == "sacrifice" then
-        if not sacrificeKnown then return "either" end
-        if profile.demonPlanGroupOnly and not (IsInGroup and IsInGroup()) then return "either" end
-    end
+    return type(plans) == "table" and plans[key] or missingBar.DEMON_PLAN_DEFAULTS[key] or "either"
+end
+function missingBar.DemonPlan(sacrificeKnown)
+    local plan = missingBar.DemonPlanFor(TreeKey() .. "_" .. missingBar.GroupKind())
+    if plan == "sacrifice" and not sacrificeKnown then return "either" end
     return plan
 end
 missingBar.TreeKey = function() return TreeKey() end
@@ -1497,9 +1503,9 @@ function missingBar.DemonDebug()
     end
     Say("saved picks " .. (#picks > 0 and table.concat(picks, ", ") or "none")
         .. ", old single pick " .. tostring(profile and profile.missingBarDemon))
-    Say("demon plan " .. tostring(missingBar.DemonPlan(sacrifice)) .. " (saved for this tree "
-        .. tostring(type(profile and profile.demonPlans) == "table" and profile.demonPlans[TreeKey()])
-        .. ", party/raid only " .. tostring(profile and profile.demonPlanGroupOnly) .. ")")
+    local planKey = TreeKey() .. "_" .. missingBar.GroupKind()
+    Say("demon plan " .. tostring(missingBar.DemonPlan(sacrifice)) .. " (" .. planKey .. " set to "
+        .. missingBar.DemonPlanFor(planKey) .. ")")
     Say("chosen: to keep out " .. tostring(ChosenDemon(false, sacrifice))
         .. (sacrifice and (", to sacrifice " .. tostring(ChosenDemon(true, true))) or ""))
     local action = WarlockHudAPI and WarlockHudAPI.MissingBarAction and WarlockHudAPI.MissingBarAction("demon")
@@ -4665,6 +4671,7 @@ WarlockHudAPI = {
     GetProfile = function() return profile end,
     -- Shared with the utility bar.
     MissingBarAction = MissingBarAction,
+    DemonPlanFor = function(key) return missingBar.DemonPlanFor(key) end,
     ScopeAllows = function(key) return missingBar.ScopeAllows(key) end,
     MissingStates = function() return missingBar.built and missingBar.states or nil end,
     -- Missing keys in the bar's order, after party/raid limits.

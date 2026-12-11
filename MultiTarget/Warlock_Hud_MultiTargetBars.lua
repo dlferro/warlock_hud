@@ -537,11 +537,13 @@ local function Build(p, groups)
         local clip = SlotFrame("Frame", holder)
         clip:EnableMouse(false)
         clip:SetClipsChildren(true)
-        clip:SetPoint("TOPLEFT", c, "TOPLEFT", -SIDE - indent, SIDE)
+        -- Flush with the block's top: a mob with no DoTs has a block 0 high,
+        -- so its clip is 0 high too and nothing of the plate peeks out.
+        clip:SetPoint("TOPLEFT", c, "TOPLEFT", -SIDE - indent, 0)
         clip:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", SIDE, 0)
         clip:SetFrameLevel(c:GetFrameLevel() + 1)
         local plate, edge, health, name, tag = MakePlate(clip, width)
-        plate:SetPoint("TOPLEFT", clip, "TOPLEFT", SIDE, -SIDE)
+        plate:SetPoint("TOPLEFT", clip, "TOPLEFT", SIDE, 0)
         local block = { unit = unit, c = c, clip = clip, plate = plate, edge = edge,
             health = health, name = name, tag = tag }
         -- The click button hangs off the game-sized container, so it needs

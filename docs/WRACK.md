@@ -28,8 +28,15 @@ the edge is still to come.
 | Bane of Agony stage | A small 1, 2 or 3 over a yellow-green line | Bane of Agony hits harder as it runs. The number is the stage of that bonus tick, so a 3 is worth the most. |
 | Close call | A yellow line with **!** | A bonus tick within 0.1 seconds of Wrack's end, before or after. The server's timing decides whether it lands, so don't count on it. |
 | Past the end | A dark stub past the bar's end | Bonus ticks due in the second after Wrack ends. They are lost unless you are channelling Wrack again by then. |
-| Gaps | A violet band with a number | A stretch of at least one global cooldown (1.5 sec) with no bonus tick. It is time for another spell without losing a bonus tick. The number is the seconds left until the tick that closes the gap, and the band fades towards that tick. Wrack's own first global cooldown never counts as a gap. |
-| Nightfall | Gold gap with the Nightfall icon above it | Shadow Bolt is instant (Nightfall / Shadow Trance). Its icon sits over the next gap, which turns gold: that is where the free Shadow Bolt fits. |
+| Shaded gap | A shaded band with a number (violet unless you pick another colour) | No bonus tick lands here for at least one global cooldown (the 1.5 sec lockout after a spell). You can stop channelling, cast one other spell, and restart Wrack without losing a bonus tick. The number is how many seconds the window has left, and the band fades towards the tick that closes it. Wrack's own first global cooldown never counts as a gap. |
+| Gold gap | The next gap turns gold, with the Nightfall icon above it | Shadow Bolt is instant (Nightfall / Shadow Trance). That gold gap is where to cast the free Shadow Bolt. |
+
+**On a purple cast bar:** the gap colour is a setting (*Gap colour*, Wrack
+guide section). With *Stand out on a similar bar* on (the default), a gap
+whose colour is close to the bar's fill switches by itself to whichever of
+cyan, white, orange or green stands out most, so violet gaps never vanish on a
+violet bar. Bonus tick marks also get a thin dark edge, so a violet
+Corruption mark still shows on a violet fill.
 | Count | `3/7` to the right of the bar, maybe with an orange `-1` | Bonus ticks landed / bonus ticks due by Wrack's end. The orange number is how many pushback has cost this channel. |
 
 The settings page shows all of this in its preview, a still Wrack 2.4 seconds
@@ -62,15 +69,14 @@ Life Tap are worth more when nothing is coming.
 
 - **Bright marks still ahead (left of the edge): keep channelling.** Each one
   is free damage that only happens while Wrack is running.
-- **A violet gap band ahead:** no bonus tick lands for at least a global
-  cooldown. That's a window you can spend on one other GCD (Shadow Bolt,
-  a DoT that's running out, Life Tap, your curse) and then start Wrack again
-  before the tick that closes the gap. The number in the band is how long you
-  have. If you don't need anything else, keep channelling: Wrack's own ticks
-  still hit.
+- **A shaded gap ahead: room for one other spell.** No bonus tick lands in
+  that stretch. You can stop channelling, cast one other spell (Shadow Bolt,
+  a DoT that's running out, Life Tap, your curse), and restart Wrack before
+  the number in the band runs out, without losing a bonus tick. Nothing else
+  to cast? Just keep channelling: Wrack's own ticks still hit.
 - **The gap turns gold with the Nightfall icon:** you have an instant Shadow
-  Bolt. Fire it inside that gap and recast Wrack right after. It costs you
-  no bonus ticks.
+  Bolt. Stop channelling inside the gold gap, cast it, and restart Wrack
+  straight away. It costs you no bonus ticks.
 - **Wrack's gold last tick:** once the edge has passed it, Wrack itself has
   nothing left to give. Only bonus marks still ahead keep it worth holding.
 
@@ -98,8 +104,9 @@ Life Tap are worth more when nothing is coming.
 
 1. Agony, Corruption and Siphon Life up on the target (curse too).
 2. Start Wrack. The count shows how many bonus ticks are coming.
-3. Channel through bright marks. In a gap, take one GCD if something needs it
-   (gold gap: the Nightfall Shadow Bolt), then Wrack again.
+3. Channel through bright marks. In a shaded gap, cast one other spell if
+   something needs it (gold gap: the Nightfall Shadow Bolt), then restart
+   Wrack before the gap's number runs out.
 4. As the end nears, look for the stub or a `!`: recast at once to keep them.
 5. When a DoT is about to run out, refresh it in a gap or between channels,
    not by cutting off bright marks.
@@ -149,6 +156,8 @@ over 6 seconds, and pushback takes time off its end.
 | Gold last tick (and its colour) | `castTicksGold` (`cbLastTickColor`) | on |
 | Wrack bonus ticks | `wrackBonus` | on |
 | Wrack gaps | `wrackGaps` | on |
+| Gap colour | `cbGapColor` | violet (`9e6bff`) |
+| Stand out on a similar bar | `cbGapAuto` | on |
 | Nightfall over next gap | `wrackNightfall` | on |
 | Bonus tick count | `wrackCount` | on |
 | Bane of Agony stages | `wrackAgonyStages` | on |

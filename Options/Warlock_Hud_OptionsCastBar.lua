@@ -17,10 +17,10 @@ local LEGEND = {
       "A yellow line with ! is a bonus tick within 0.1 sec of Wrack's end. The server's timing decides whether it lands; don't count on it." },
     { "stub", "Past the end",
       "The dark stub past the bar's end holds bonus ticks due in the second after Wrack ends. They are lost unless you are channelling Wrack again by then." },
-    { "gap", "Gaps",
-      "A violet band over each stretch of a global cooldown or more with no bonus tick, with the seconds left in it. Fading towards the tick that closes it. Time for another cast without losing a bonus tick." },
-    { "nightfall", "Nightfall",
-      "While Shadow Bolt is instant (Nightfall / Shadow Trance), its icon sits over the next gap and that gap turns gold: cast it there." },
+    { "gap", "Shaded gap",
+      "A shaded band (violet unless you pick another colour) where no bonus tick lands for at least one global cooldown, the 1.5 sec lockout after a spell. You can stop channelling, cast one other spell, and restart Wrack without losing a bonus tick. The number is the seconds the window has left. On a bar of a similar colour the band switches to one that stands out." },
+    { "nightfall", "Gold gap: Nightfall",
+      "While Shadow Bolt is instant (Nightfall / Shadow Trance), its icon sits over the next shaded gap and that gap turns gold: that is where to cast the free Shadow Bolt." },
     { "count", "Count",
       "Right of the bar: bonus ticks landed / due by the end. In orange with a minus, how many pushback has cost you." },
 }
@@ -32,10 +32,10 @@ local HOWTO = {
       "Get Bane of Agony, Corruption and Siphon Life on the mob first: Wrack doubles their tick speed and hits harder for each one. The count shows +N bonus ticks at the start; 0 to 2 means a DoT is missing or running out, so refresh it first." },
     { "Bright marks ahead: keep channelling",
       "Every bright mark left of the bar's edge is a free hit that only happens while Wrack runs. Don't cut the channel while they are coming." },
-    { "Violet gap: one GCD of free time",
-      "No bonus tick for the seconds shown. Spend one global cooldown there (Shadow Bolt, a DoT running out, Life Tap, your curse), then Wrack again before the tick that closes the gap. Nothing to do? Keep channelling." },
-    { "Gold gap: the Nightfall Shadow Bolt",
-      "You have an instant Shadow Bolt. Cast it inside the gold gap and recast Wrack right after: it costs no bonus ticks." },
+    { "Shaded gap: room for one other spell",
+      "No bonus tick lands in the shaded stretch. You can stop channelling, cast one other spell (Shadow Bolt, a DoT that is running out, Life Tap, your curse), and restart Wrack before the number runs out, without losing a bonus tick. Nothing else to cast? Just keep channelling." },
+    { "Gold gap: cast the free Shadow Bolt there",
+      "With Nightfall up, the next gap turns gold with the Shadow Bolt icon over it. Stop channelling, cast the instant Shadow Bolt, and restart Wrack straight away: it costs no bonus ticks." },
     { "Stub or ! at the end: recast at once",
       "A dark stub holds bonus ticks due just after Wrack ends, and a yellow ! is a tick right at the end (a coin flip). Start the next Wrack the moment this one ends to keep them." },
     { "Nothing left: do the rest",
@@ -202,13 +202,20 @@ function WarlockHudOptionsCastBar.Build(context)
         { type = "toggle", text = "Bonus tick count", key = "wrackCount", default = true, onChange = Saved,
           tooltip = LEGEND[8][3] })
     b:Row(
+        { type = "color", text = "Gap colour", key = "cbGapColor", fallback = "9e6bff", onChange = Restyle,
+          hidden = function() return Profile().wrackGaps == false end,
+          tooltip = "The shaded gap bands. Right-click the square for the default violet." },
+        { type = "toggle", text = "Stand out on a similar bar", key = "cbGapAuto", default = true, onChange = Saved,
+          hidden = function() return Profile().wrackGaps == false end,
+          tooltip = "When the cast bar is filled in a colour close to the gap colour (a violet bar and violet gaps), the gaps switch to a colour that stands out against it: cyan, white, orange or green." })
+    b:Row(
         { type = "toggle", text = "Bane of Agony stages", key = "wrackAgonyStages", default = true, onChange = Saved,
           hidden = function() return Profile().wrackBonus == false end, tooltip = LEGEND[3][3] },
         { type = "spacer" })
 
     -- The legend: a small sample of each mark, its name and what it means.
     b:Card("What the marks mean", "Every mark the Wrack guide draws. docs/WRACK.md in the addon folder has the long version.")
-    local ROW = 52
+    local ROW = 64
     local legend = b:Custom(#LEGEND * ROW)
     local DOTS = WarlockHudCastTicks and WarlockHudCastTicks.Dots or {}
     local function DotColor(key)
@@ -269,7 +276,10 @@ function WarlockHudOptionsCastBar.Build(context)
             local band = box:CreateTexture(nil, "ARTWORK")
             band:SetPoint("TOPLEFT", box, "TOPLEFT", 6, 0)
             band:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -6, 0)
-            if kind == "gap" then band:SetColorTexture(0.62, 0.42, 1, 0.4)
+            if kind == "gap" then
+                local r, g, bl = 0.62, 0.42, 1
+                if WarlockHudCastBar and Profile() then r, g, bl = WarlockHudCastBar.Color(Profile().cbGapColor, "9e6bff") end
+                band:SetColorTexture(r, g, bl, 0.5)
             else band:SetColorTexture(1, 0.82, 0.2, 0.55) end
             local fs = box:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
             fs:SetPoint("CENTER", box, "CENTER")
@@ -313,7 +323,7 @@ function WarlockHudOptionsCastBar.Build(context)
     b:EndCard()
     -- How to play with the marks: the short version of docs/WRACK.md.
     b:Card("How to use it", "What to do with what the marks show. docs/WRACK.md has the long version, with a full Wrack cycle.")
-    local STEP = 62
+    local STEP = 68
     local steps = b:Custom(#HOWTO * STEP)
     for index, entry in ipairs(HOWTO) do
         local y = -(index - 1) * STEP - 8

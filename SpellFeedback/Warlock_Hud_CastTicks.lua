@@ -383,6 +383,7 @@ end
 
 local function Mark(frame, x, h, width, r, g, b, a, top, bottom)
     local line = Line(frame)
+    line:SetDrawLayer("OVERLAY", 1)
     line:SetColorTexture(r, g, b, a)
     line:ClearAllPoints()
     line:SetWidth(width)
@@ -390,6 +391,31 @@ local function Mark(frame, x, h, width, r, g, b, a, top, bottom)
     line:SetPoint("BOTTOM", frame, "BOTTOMLEFT", x, bottom or 0)
     return line
 end
+
+-- The gap band colour: the setting (violet by default), or, when the bar
+-- is filled in a colour close to it, whichever of a few colours stands out
+-- most against the fill (a violet band vanishes on a violet bar).
+local GAP_DEFAULT = "9e6bff"
+local GAP_CHOICES = { { 0.25, 0.85, 1 }, { 1, 1, 1 }, { 1, 0.5, 0.15 }, { 0.3, 1, 0.45 } }
+local function GapColor(bar)
+    local p = Profile()
+    local cb = WarlockHudCastBar
+    local r, g, b = 0.62, 0.42, 1
+    if cb and cb.Color then r, g, b = cb.Color(p and p.cbGapColor, GAP_DEFAULT) end
+    if p and p.cbGapAuto == false then return r, g, b end
+    local ok, fr, fg, fb = pcall(bar.GetStatusBarColor, bar)
+    fr, fg, fb = Num(fr), Num(fg), Num(fb)
+    if not (ok and fr and fg and fb) then return r, g, b end
+    local function Dist(c) return math.sqrt((c[1] - fr) ^ 2 + (c[2] - fg) ^ 2 + (c[3] - fb) ^ 2) end
+    if Dist({ r, g, b }) >= 0.5 then return r, g, b end
+    local best, bestD = nil, -1
+    for _, c in ipairs(GAP_CHOICES) do
+        local d = Dist(c)
+        if d > bestD then best, bestD = c, d end
+    end
+    return best[1], best[2], best[3]
+end
+M.GapColor = GapColor
 
 local function Draw(frame, bar, state, now)
     Clear(frame)
@@ -462,16 +488,17 @@ local function Draw(frame, bar, state, now)
         if close - from >= GCD then gaps[#gaps + 1] = { from, close } end
         local nightfall = Setting("wrackNightfall") and NightfallUp(state)
         local nextGap
+        local gapR, gapG, gapB = GapColor(bar)
         for _, gap in ipairs(gaps) do
             if gap[2] > now then
                 nextGap = nextGap or gap
                 local a, b = math.max(gap[1], now), gap[2]
                 local band = Band(frame)
                 local gold = nightfall and gap == nextGap
-                local r, g, bl = 0.62, 0.42, 1
+                local r, g, bl = gapR, gapG, gapB
                 if gold then r, g, bl = 1, 0.82, 0.2 end
                 -- Full where the gap opens, clear at the tick that closes it.
-                Gradient(band, r, g, bl, gold and 0.55 or 0.4, not reversed)
+                Gradient(band, r, g, bl, gold and 0.55 or 0.5, not reversed)
                 band:ClearAllPoints()
                 local x1, x2 = X(a), X(b)
                 band:SetPoint("TOPLEFT", frame, "TOPLEFT", math.min(x1, x2), 0)
@@ -521,7 +548,12 @@ local function Draw(frame, bar, state, now)
                 if closeCall then r, g, b = 1, 0.9, 0.15 end
                 local alpha = landed and 0.35 or 1
                 if past then alpha = 0.6 end
-                Mark(frame, x, h, 2, r, g, b, alpha, past and -h * 0.25 or 2, past and h * 0.25 or -2)
+                -- A dark edge on each side keeps the mark readable on any fill
+                -- (Corruption violet on a violet bar).
+                local edge = Mark(frame, x, h, 4, 0, 0, 0, alpha * 0.6, past and -h * 0.25 or 2, past and h * 0.25 or -2)
+                edge:SetDrawLayer("OVERLAY", 0)
+                local mark = Mark(frame, x, h, 2, r, g, b, alpha, past and -h * 0.25 or 2, past and h * 0.25 or -2)
+                mark:SetDrawLayer("OVERLAY", 2)
                 local label = closeCall and "!" or (tick.stage and Setting("wrackAgonyStages") and tostring(tick.stage))
                 if label then
                     local text = Text(frame)

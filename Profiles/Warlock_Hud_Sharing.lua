@@ -37,7 +37,7 @@ local sections = {
         cbSpellSize="number", cbSpellX="number", cbSpellY="number", cbSpellColor="string",
         cbTimeText="string", cbTimeSize="number", cbTimeX="number", cbTimeY="number",
         cbTimeColor="string", cbTotalTime="boolean", cbFontFace="string", cbLatency="boolean",
-        cbLatencyColor="string", cbLatencyText="boolean", cbTickColor="string", cbLastTickColor="string",
+        cbLatencyColor="string", cbLatencyText="boolean", cbTickColor="string", cbLastTickColor="string", cbGapColor="string", cbGapAuto="boolean",
         procStyle="string", procOverlayScale="number", procArtColor="stringmap", procArtTimer="boolean",
         restockEnabled="boolean", restockGoldCap="number",
         fontFace="string", multiTargetFontFace="string",

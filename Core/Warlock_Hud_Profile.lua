@@ -336,7 +336,13 @@ function WarlockHudProfile.CreateNormalizer(keys)
         -- "row": the original always-visible row.
         if p.utilityBarStyle ~= "row" then p.utilityBarStyle = "orb" end
         p.orbSize = math.max(28, math.min(72, tonumber(p.orbSize) or 42))
-        p.orbCloseAfterCast = p.orbCloseAfterCast ~= false
+        -- Casting from the ring leaves it open unless you turn this on (it
+        -- used to default on; profiles from then are switched off once).
+        if not p.orbCloseAfterCastOptIn then
+            p.orbCloseAfterCast = false
+            p.orbCloseAfterCastOptIn = true
+        end
+        p.orbCloseAfterCast = p.orbCloseAfterCast == true
         -- The ring stays out all the time (default); off: the orb's click
         -- opens and closes it.
         p.orbRingAlwaysOpen = p.orbRingAlwaysOpen ~= false

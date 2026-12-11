@@ -741,7 +741,7 @@ function bar.Refresh()
     local shown = p and p.utilityBarEnabled ~= false
         and (not api.IsAddonEnabled or api.IsAddonEnabled())
     local alwaysOpen = orbMode and AlwaysOpen()
-    header:SetAttribute("closeaftercast", orbMode and not alwaysOpen and p and p.orbCloseAfterCast ~= false or nil)
+    header:SetAttribute("closeaftercast", orbMode and not alwaysOpen and p and p.orbCloseAfterCast == true or nil)
     local mode = shown and (orbMode and (alwaysOpen and "orbopen" or "orb") or "row") or "off"
     if mode ~= currentMode then
         -- Entering orb mode starts closed; the row is always shown.

@@ -10,7 +10,7 @@ local sections = {
         raidCurseGroupOnly="boolean", ccEnabled="boolean", ccLocked="boolean", ccSound="boolean",
         ccScreenWarning="boolean", ccWarnSeconds="number", ccScale="number",
         multiDotDamageEnabled="boolean", multiDotClickable="boolean", multiDotClickCasts="boolean",
-        multiDotHideOutOfCombat="boolean", multiDotStyle="string", multiDotBarHeight="number", multiDotBarSort="string", dotBarsWidth="number",
+        multiDotHideOutOfCombat="boolean", multiDotStyle="string", multiDotBarHeight="number", multiDotBarSort="string", dotBarsWidth="number", dotBarsClick="stringmap",
         multiDotAlpha="number", multiDotBackgroundAlpha="number",
         multiDotBorderAlpha="number",
         multiDotScale="number", multiDotWidth="number", multiDotHeight="number",

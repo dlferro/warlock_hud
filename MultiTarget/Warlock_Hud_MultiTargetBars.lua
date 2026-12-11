@@ -241,31 +241,111 @@ local function Signature(p, groups)
 end
 
 ---------------------------------------------------------------------------
--- Clicks
+-- Clicks: each mouse button casts a spell on that mob (its nameplate unit),
+-- without changing your target, so DoTs can be kept up on adds. Shift-click
+-- targets and Shift-right-click focuses. Set per button in the settings
+-- (profile.dotBarsClick = { LeftButton = choice, ... }); unset buttons use
+-- the defaults below. A choice is a spell name (its highest known rank is
+-- cast), "target", "focus" or "none".
 ---------------------------------------------------------------------------
-local function ClickSpells(p)
-    local spec = WarlockHudSpecAuras and WarlockHudSpecAuras.ActiveSpec
-        and WarlockHudSpecAuras.ActiveSpec(p)
-    local first = WarlockHudAPI.HighestKnownSpell({ "Corruption" })
-    local second = WarlockHudAPI.HighestKnownSpell(spec == "destruction" and { "Immolate" }
-        or { "Bane of Agony", "Curse of Agony" })
-    return first, second
+local BUTTONS = {
+    { key = "LeftButton", n = 1, label = "Left-click" },
+    { key = "RightButton", n = 2, label = "Right-click" },
+    { key = "MiddleButton", n = 3, label = "Middle-click" },
+}
+B.ClickButtons = BUTTONS
+
+-- The spells offered (lower ranks and old names are tried too).
+local CHOICE_SPELLS = {
+    ["Corruption"] = { "Corruption" },
+    ["Bane of Agony"] = { "Bane of Agony", "Curse of Agony" },
+    ["Bane of Doom"] = { "Bane of Doom", "Curse of Doom" },
+    ["Immolate"] = { "Immolate" },
+    ["Siphon Life"] = { "Siphon Life" },
+    ["Curse of the Elements"] = { "Curse of the Elements" },
+    ["Curse of Weakness"] = { "Curse of Weakness" },
+    ["Curse of Recklessness"] = { "Curse of Recklessness" },
+    ["Curse of Tongues"] = { "Curse of Tongues" },
+    ["Curse of Exhaustion"] = { "Curse of Exhaustion" },
+    ["Searing Pain"] = { "Searing Pain" },
+    ["Shadow Bolt"] = { "Shadow Bolt" },
+    ["Drain Soul"] = { "Drain Soul" },
+    ["Death Coil"] = { "Death Coil" },
+    ["Fear"] = { "Fear" },
+}
+B.ClickChoices = {
+    { key = "default", label = "Default" },
+    { key = "Corruption", label = "Corruption" },
+    { key = "Bane of Agony", label = "Bane of Agony" },
+    { key = "Bane of Doom", label = "Bane of Doom" },
+    { key = "Immolate", label = "Immolate" },
+    { key = "Siphon Life", label = "Siphon Life" },
+    { key = "Curse of the Elements", label = "Curse of the Elements" },
+    { key = "Curse of Weakness", label = "Curse of Weakness" },
+    { key = "Curse of Recklessness", label = "Curse of Recklessness" },
+    { key = "Curse of Tongues", label = "Curse of Tongues" },
+    { key = "Curse of Exhaustion", label = "Curse of Exhaustion" },
+    { key = "Searing Pain", label = "Searing Pain" },
+    { key = "Shadow Bolt", label = "Shadow Bolt" },
+    { key = "Drain Soul", label = "Drain Soul" },
+    { key = "Death Coil", label = "Death Coil" },
+    { key = "Fear", label = "Fear" },
+    { key = "target", label = "Target it" },
+    { key = "focus", label = "Focus it" },
+    { key = "none", label = "Nothing" },
+}
+
+-- Defaults: your two main DoTs on left and right (Corruption, then
+-- Immolate for Destruction or Bane of Agony otherwise), middle targets.
+function B.DefaultClick(p, key)
+    if key == "LeftButton" then return "Corruption" end
+    if key == "RightButton" then
+        local spec = WarlockHudSpecAuras and WarlockHudSpecAuras.ActiveSpec
+            and WarlockHudSpecAuras.ActiveSpec(p)
+        return spec == "destruction" and "Immolate" or "Bane of Agony"
+    end
+    return "target"
+end
+
+function B.ClickChoice(p, key)
+    local set = p and type(p.dotBarsClick) == "table" and p.dotBarsClick[key]
+    if type(set) == "string" and set ~= "default" then return set end
+    return B.DefaultClick(p, key)
+end
+
+-- type, spell (or nil) and a label for a choice.
+local function Resolve(choice)
+    if choice == "target" then return "target", nil, "target" end
+    if choice == "focus" then return "focus", nil, "focus" end
+    local names = CHOICE_SPELLS[choice]
+    if not names then return nil, nil, nil end
+    local spell = WarlockHudAPI.HighestKnownSpell and WarlockHudAPI.HighestKnownSpell(names)
+    if not spell then return nil, nil, nil end
+    return "spell", spell, choice
 end
 
 local function UpdateClickSpells()
     if InCombatLockdown() then return end
     local p = Profile()
     if not p then return end
-    local casts = p.multiDotClickCasts ~= false
-    local first, second = ClickSpells(p)
+    local hints = {}
+    for _, b in ipairs(BUTTONS) do
+        local kind, spell, label = Resolve(B.ClickChoice(p, b.key))
+        hints[#hints + 1] = { b.label, label }
+        for _, block in ipairs(blocks) do
+            local button = block.button
+            if button then
+                button:SetAttribute("type" .. b.n, kind)
+                button:SetAttribute("spell" .. b.n, spell)
+            end
+        end
+    end
     for _, block in ipairs(blocks) do
         local button = block.button
         if button then
-            button:SetAttribute("shift-type1", casts and first and "spell" or nil)
-            button:SetAttribute("shift-spell1", casts and first or nil)
-            button:SetAttribute("ctrl-type1", casts and second and "spell" or nil)
-            button:SetAttribute("ctrl-spell1", casts and second or nil)
-            button.spellHints = casts and { first, second } or nil
+            button:SetAttribute("shift-type1", "target")
+            button:SetAttribute("shift-type2", "focus")
+            button.hints = hints
         end
     end
 end
@@ -273,10 +353,11 @@ end
 local function ClickTooltip(button)
     if not GameTooltip then return end
     GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
-    GameTooltip:SetText("Click: target   Right-click: focus")
-    local hints = button.spellHints
-    if hints and hints[1] then GameTooltip:AddLine("Shift-click: " .. hints[1], 0.4, 1, 0.4) end
-    if hints and hints[2] then GameTooltip:AddLine("Ctrl-click: " .. hints[2], 0.4, 1, 0.4) end
+    GameTooltip:SetText("Grimoire DoT Bars")
+    for _, hint in ipairs(button.hints or {}) do
+        if hint[2] then GameTooltip:AddLine(hint[1] .. ": " .. hint[2], 0.4, 1, 0.4) end
+    end
+    GameTooltip:AddLine("Shift-click: target   Shift-right-click: focus", 0.8, 0.8, 0.8)
     GameTooltip:Show()
 end
 
@@ -329,26 +410,27 @@ local function MakePlate(parent, width)
     local back = plate:CreateTexture(nil, "BACKGROUND", nil, -7)
     back:SetAllPoints(plate)
     back:SetColorTexture(0.05, 0.04, 0.07, 0.9)
+    -- Health fills the plate behind the words, a dark red.
     local health = CreateFrame("StatusBar", nil, plate)
-    health:SetPoint("BOTTOMLEFT", plate, "BOTTOMLEFT", 1, 1)
-    health:SetPoint("BOTTOMRIGHT", plate, "BOTTOMRIGHT", -1, 1)
-    health:SetHeight(5)
+    health:SetAllPoints(plate)
     health:SetStatusBarTexture(WHITE)
-    health:SetStatusBarColor(0.72, 0.16, 0.2, 1)
+    health:SetStatusBarColor(0.55, 0.1, 0.13, 0.8)
     health:SetMinMaxValues(0, 1)
     health:SetValue(0)
-    local track = health:CreateTexture(nil, "BACKGROUND")
-    track:SetAllPoints(health)
-    track:SetColorTexture(0.02, 0.02, 0.03, 1)
-    local name = plate:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    Font(name, 10)
-    name:SetPoint("TOPLEFT", plate, "TOPLEFT", 4, -2)
-    name:SetPoint("TOPRIGHT", plate, "TOPRIGHT", -60, -2)
+    health:EnableMouse(false)
+    local words = CreateFrame("Frame", nil, plate)
+    words:SetAllPoints(plate)
+    words:SetFrameLevel(health:GetFrameLevel() + 2)
+    local name = words:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    Font(name, 11)
+    name:SetTextColor(1, 0.96, 0.9)
+    name:SetPoint("LEFT", plate, "LEFT", 5, 0)
+    name:SetPoint("RIGHT", plate, "RIGHT", -64, 0)
     name:SetJustifyH("LEFT")
     if name.SetWordWrap then name:SetWordWrap(false) end
-    local tag = plate:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    local tag = words:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     Font(tag, 9)
-    tag:SetPoint("TOPRIGHT", plate, "TOPRIGHT", -4, -3)
+    tag:SetPoint("RIGHT", plate, "RIGHT", -5, 0)
     tag:SetTextColor(1, 0.82, 0.3)
     return plate, edge, health, name, tag
 end
@@ -388,7 +470,13 @@ local function Build(p, groups)
     local previous
     for i = 1, MOBS do
         local unit = "nameplate" .. i
-        local c = CreateFrame("AuraContainer", nil, holder, "CustomAuraContainerTemplate")
+        -- The container is sized by the game: it needs the template that
+        -- lets the game lay out a frame addon code can't read back.
+        local made, c = pcall(CreateFrame, "AuraContainer", nil, holder,
+            "CustomAuraContainerTemplate," .. LAYOUT)
+        if not made or not c then
+            c = CreateFrame("AuraContainer", nil, holder, "CustomAuraContainerTemplate")
+        end
         assert(type(c.AddAuraGroup) == "function", "this client has no aura groups")
         c:EnableMouse(false)
         c:SetUnit("none")
@@ -436,7 +524,8 @@ local function Build(p, groups)
             layout = Layout(99, math.max(1, MOB_GAP - GAP)), initializeFrame = Spacer,
         })
         -- The plate, clipped to the block so it goes with the last DoT.
-        local clip = CreateFrame("Frame", nil, holder)
+        -- (the same template: it hangs off a frame the game sizes)
+        local clip = SlotFrame("Frame", holder)
         clip:EnableMouse(false)
         clip:SetClipsChildren(true)
         clip:SetPoint("TOPLEFT", c, "TOPLEFT", -SIDE, SIDE)
@@ -453,8 +542,6 @@ local function Build(p, groups)
             button:SetFrameLevel(clip:GetFrameLevel() + 5)
             button:RegisterForClicks("AnyUp", "AnyDown")
             button:SetAttribute("unit", unit)
-            button:SetAttribute("type1", "target")
-            button:SetAttribute("type2", "focus")
             button:SetScript("OnEnter", ClickTooltip)
             button:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
             local glow = button:CreateTexture(nil, "HIGHLIGHT")
@@ -632,3 +719,33 @@ events:SetScript("OnEvent", function(_, event, unit)
         UpdatePlate(block)
     end
 end)
+
+---------------------------------------------------------------------------
+-- /grimbars: what each block looks like to the game, for bug reports.
+---------------------------------------------------------------------------
+local function Show(value)
+    if value == nil then return "nil" end
+    if not Plain(value) then return "hidden" end
+    if type(value) == "number" then return string.format("%.0f", value) end
+    return tostring(value)
+end
+
+function B.Debug()
+    local p = Profile()
+    print("|cff9482c9Grimoire DoT Bars:|r style=" .. tostring(p and p.multiDotStyle or "bars")
+        .. " on=" .. tostring(Enabled(p) and true or false)
+        .. " built=" .. #blocks .. " holder=" .. tostring(holder and holder:IsShown()))
+    for _, block in ipairs(blocks) do
+        local okE, exists = pcall(UnitExists, block.unit)
+        if okE and exists then
+            local okP, protected = pcall(block.c.IsProtected, block.c)
+            print(string.format("  %s: block %sx%s clip h%s protected=%s button=%s",
+                block.unit, Show(block.c:GetWidth()), Show(block.c:GetHeight()),
+                Show(block.clip:GetHeight()), okP and Show(protected) or "?",
+                block.button and "yes" or "no"))
+        end
+    end
+end
+
+SLASH_WARLOCKHUDDOTBARS1 = "/grimbars"
+SlashCmdList.WARLOCKHUDDOTBARS = function() B.Debug() end

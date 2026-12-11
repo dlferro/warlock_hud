@@ -51,11 +51,34 @@ function WarlockHudOptionsMultiTarget.Build(context)
     on:Section("Clicking")
     on:Row({ type = "toggle", text = "Clickable", key = "multiDotClickable", default = true,
             disabled = NotInCombat, onChange = Refresh,
-            tooltip = "Click an enemy's bars (or row) to target it, right-click to focus it. In the window, your focus gets a row at the top and enemies with a visible nameplate are listed (unengaged ones dimmed)." },
+            tooltip = "Bars: click an enemy's bars to cast on it without changing your target (set each mouse button below); Shift-click targets it, Shift-right-click focuses it. Window: click a row to target, right-click to focus." },
         { type = "toggle", text = "DoT click-casts", key = "multiDotClickCasts", default = true,
-          disabled = NotInCombat, hidden = function() return Profile().multiDotClickable == false end,
+          disabled = NotInCombat,
+          hidden = function() return Profile().multiDotClickable == false or Bars() end,
           onChange = Refresh,
           tooltip = "Shift-click casts Corruption and Ctrl-click casts your spec's second spread DoT (Immolate for Destruction, Bane of Agony otherwise) on that enemy, without changing your target." })
+    -- Bars: what each mouse button casts on the mob.
+    local function ClickDropdown(button)
+        return { type = "dropdown", text = button.label, disabled = NotInCombat, onChange = Refresh,
+            hidden = function() return Profile().multiDotClickable == false or not Bars() end,
+            values = WarlockHudMultiTargetBars.ClickChoices,
+            get = function()
+                local set = type(Profile().dotBarsClick) == "table" and Profile().dotBarsClick[button.key]
+                return set or "default"
+            end,
+            set = function(value)
+                local p = Profile()
+                if type(p.dotBarsClick) ~= "table" then p.dotBarsClick = {} end
+                p.dotBarsClick[button.key] = value ~= "default" and value or nil
+            end,
+            tooltip = "Cast on that enemy without changing your target. Default: "
+                .. (button.key == "LeftButton" and "Corruption"
+                    or button.key == "RightButton" and "Bane of Agony (Immolate for Destruction)"
+                    or "target it") .. "." }
+    end
+    local clicks = WarlockHudMultiTargetBars.ClickButtons
+    on:Row(ClickDropdown(clicks[1]), ClickDropdown(clicks[2]))
+    on:Row(ClickDropdown(clicks[3]), { type = "spacer" })
 
     local bars = b:Under(function() return WindowOn() and Bars() end)
     bars:Section("Bars")

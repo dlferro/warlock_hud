@@ -468,7 +468,9 @@ local function UpdateFixits()
     if on and not quiet then
         local states = api.MissingStates and api.MissingStates() or {}
         for _, key in ipairs(FIXIT_KEYS) do
-            local action = states[key] and api.MissingBarAction(key)
+            -- "Show in" (Always, Party+, Raid) wins over the spec checks.
+            local allowed = not api.ScopeAllows or api.ScopeAllows(key)
+            local action = states[key] and allowed and api.MissingBarAction(key)
             if action then shown[#shown + 1] = { key = key, action = action } end
         end
         -- Consumes, in the bar's order, only when one is in your bags.

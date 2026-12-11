@@ -1443,6 +1443,17 @@ function missingBar.KeepsDemonAfterSacrifice()
     return HighestKnownSpell({ "Soul Link" }) ~= nil and TreeKey() == "demonology"
 end
 
+-- Whether an item's "Show in" setting (Always, Party+, Raid) lets it show
+-- now. It wins over the spec checks: a demon set to Party+ never reminds
+-- you solo, whatever your talents would ask for.
+function missingBar.ScopeAllows(key)
+    local scope = profile and profile.missingBarScope and profile.missingBarScope[key]
+    if scope == nil then return true end
+    local inRaid = IsInRaid and IsInRaid() or false
+    if scope == "raid" then return inRaid end
+    return inRaid or (IsInGroup and IsInGroup()) or false
+end
+
 -- /grim debug demon: how the demon reminder picks its demon.
 function missingBar.DemonDebug()
     local function Say(text) print("|cff9482c9Grimoire demon:|r " .. text) end
@@ -1654,6 +1665,13 @@ local function MissingBarAction(key)
             label = "Soulstone your friendly target, or yourself", itemID = owned }
     end
     if key == "demon" then
+        -- Outside its "Show in" setting the sacrifice plan is off: the
+        -- button just summons your demon for this talent tree.
+        if not missingBar.ScopeAllows("demon") then
+            local name = ChosenDemon(false, false)
+            return name and { type = "spell", spell = "Summon " .. name,
+                label = "Summon " .. name .. " (hover to pick another)" }
+        end
         local stage = groupBuffIcons.demonStage
         if stage == "sacrifice" then
             return { type = "spell", spell = "Demonic Sacrifice",
@@ -4610,6 +4628,7 @@ WarlockHudAPI = {
     GetProfile = function() return profile end,
     -- Shared with the utility bar.
     MissingBarAction = MissingBarAction,
+    ScopeAllows = function(key) return missingBar.ScopeAllows(key) end,
     MissingStates = function() return missingBar.built and missingBar.states or nil end,
     -- Missing keys in the bar's order, after party/raid limits.
     MissingList = function() return missingBar.built and missingBar.visible or nil end,

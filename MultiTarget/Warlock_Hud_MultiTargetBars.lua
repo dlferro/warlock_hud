@@ -1031,10 +1031,13 @@ function B.Debug()
         local okE, exists = pcall(UnitExists, block.unit)
         if okE and exists then
             local okP, protected = pcall(block.c.IsProtected, block.c)
-            print(string.format("  %s: block %sx%s clip h%s protected=%s button=%s",
-                block.unit, Show(block.c:GetWidth()), Show(block.c:GetHeight()),
-                Show(block.clip:GetHeight()), okP and Show(protected) or "?",
-                block.button and "yes" or "no"))
+            local okN, name = pcall(UnitName, block.unit)
+            local okT, top = pcall(block.c.GetTop, block.c)
+            local okU, unitSet = pcall(function() return block.c.GetUnit and block.c:GetUnit() end)
+            print(string.format("  %s (%s): block %sx%s top %s shown=%s unit=%s clip h%s protected=%s",
+                block.unit, okN and Show(name) or "?", Show(block.c:GetWidth()), Show(block.c:GetHeight()),
+                okT and Show(top) or "?", Show(block.c:IsVisible()), okU and Show(unitSet) or "?",
+                Show(block.clip:GetHeight()), okP and Show(protected) or "?"))
         end
     end
 end

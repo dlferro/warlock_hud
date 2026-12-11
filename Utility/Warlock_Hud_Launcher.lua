@@ -1027,6 +1027,45 @@ local function HookEsc(ring)
 end
 
 -- The Utility Bar calls this when it enters or leaves ring mode.
+-- The ring's open or closed state is kept between sessions (/reload,
+-- logout, restart), per character, for a ring that opens on click. It is
+-- noted whenever the ring opens or closes after login (a secure click in
+-- combat too: the note is plain Lua), and put back once at login.
+local ringTracking, ringRestored = false, false
+local function RingStateTable()
+    if type(WarlockHudDB) ~= "table" then return nil end
+    if type(WarlockHudDB.ringOpen) ~= "table" then WarlockHudDB.ringOpen = {} end
+    return WarlockHudDB.ringOpen
+end
+local function CharacterKey()
+    local name, realm = UnitFullName and UnitFullName("player")
+    if not name then name = UnitName("player") end
+    return (name or "?") .. "-" .. (realm or (GetRealmName and GetRealmName()) or "")
+end
+local function NoteRing(open)
+    if not ringTracking or not RingOn() or RingFixed() then return end
+    local states = RingStateTable()
+    if states then states[CharacterKey()] = open and true or false end
+end
+local function RestoreRing(ring)
+    if ringRestored or not ring or InCombatLockdown() then return end
+    if not RingOn() or RingFixed() or not orb:IsShown() then return end
+    ringRestored = true
+    local states = RingStateTable()
+    local open = states and states[CharacterKey()]
+    if open == true and not ring:IsShown() then
+        ring:Show()
+    elseif open == false and ring:IsShown() then
+        ring:Hide()
+    end
+    if not ring.whudStateHooked then
+        ring.whudStateHooked = true
+        ring:HookScript("OnShow", function() NoteRing(true) end)
+        ring:HookScript("OnHide", function() NoteRing(false) end)
+    end
+    ringTracking = true
+end
+
 function launcher.RingChanged()
     if not orb or InCombatLockdown() then
         pending = true
@@ -1050,6 +1089,7 @@ function launcher.RingChanged()
     orb:SetAttribute("ringon", RingOn() and not RingFixed() and orb:IsShown() or nil)
     orb:SetAttribute("animring", Animated() or nil)
     SyncEsc()
+    RestoreRing(ring)
     UpdateFixits()
 end
 

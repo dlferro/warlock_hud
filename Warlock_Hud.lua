@@ -2108,27 +2108,54 @@ end
 -- name ("Brilliant Wizard Oil (30 min)"). Out of combat only; the answer
 -- is kept per ID so it is read once.
 local coatingByTooltip = {}
-local function CoatingFromTooltip(slotIndex, enchantID)
-    if enchantID and coatingByTooltip[enchantID] then return coatingByTooltip[enchantID] end
+local function TooltipCoatings(slotIndex)
     if not C_TooltipInfo or not C_TooltipInfo.GetInventoryItem then return nil end
     local ok, info = pcall(C_TooltipInfo.GetInventoryItem, "player", slotIndex == 1 and 17 or 16)
     if not ok or (issecretvalue and issecretvalue(info)) or type(info) ~= "table"
         or type(info.lines) ~= "table" then return nil end
+    local found = {}
     for _, line in ipairs(info.lines) do
         local text = type(line) == "table" and line.leftText
         if type(text) == "string" and not (issecretvalue and issecretvalue(text)) then
             local kind = (text:find("Wizard Oil", 1, true) or text:find("Mana Oil", 1, true)) and "oil"
                 or text:find("Firestone", 1, true) and "firestone"
                 or text:find("Spellstone", 1, true) and "spellstone" or nil
-            -- Only the timed coating line, not the item's own name.
-            if kind and text:find("%(%d+ ?%a+%)") then
-                if enchantID then coatingByTooltip[enchantID] = kind end
-                return kind
+            -- Only a timed coating line ("(15 min)"), not the item's name.
+            local amount, unit = text:match("%((%d+) ?(%a+)%)")
+            if kind and amount then
+                local minutes = tonumber(amount)
+                if unit:sub(1, 1) == "h" then minutes = minutes * 60
+                elseif unit:sub(1, 1) == "s" then minutes = minutes / 60 end
+                found[#found + 1] = { kind = kind, minutes = minutes }
             end
         end
     end
+    return found
+end
+-- An enchant whose ID we don't know (Forever reports some by their effect
+-- spell): named from the weapon's tooltip, where coatings show by name. With
+-- two coatings on, the one whose time matches this enchant's.
+local function CoatingFromTooltip(slotIndex, enchantID, timeLeft)
+    if enchantID and coatingByTooltip[enchantID] then return coatingByTooltip[enchantID] end
+    local found = TooltipCoatings(slotIndex)
+    if not found or #found == 0 then return nil end
+    if #found == 1 then
+        if enchantID then coatingByTooltip[enchantID] = found[1].kind end
+        return found[1].kind
+    end
+    if type(timeLeft) ~= "number" then return nil end
+    local minutes, best, gap = timeLeft / 60000, nil, nil
+    for _, entry in ipairs(found) do
+        local d = math.abs(entry.minutes - minutes)
+        if not gap or d < gap then best, gap = entry.kind, d end
+    end
+    return gap and gap <= 1.5 and best or nil
 end
 
+-- What is on the weapons: status is "firestone", "spellstone", "oil", false
+-- (nothing) or nil (unreadable); then the stone's time left (ms), whether
+-- an oil is on, and each coating's time left by kind ({ stone =, oil = },
+-- ms). A Firestone or Spellstone and an oil can be on at once.
 local function ReadWeaponCoating()
     -- Weapon coatings are not UNIT_AURA data. Check each returned field below;
     -- the global secret-aura state must not suppress an otherwise readable
@@ -2136,8 +2163,8 @@ local function ReadWeaponCoating()
     if InCombatLockdown() or not C_Item or not C_Item.GetWeaponEnchantInfo then
         return nil
     end
-    local ok, status, remainingMs, oil = pcall(function()
-        local oilFound, stone, stoneRemaining = false, nil, nil
+    local ok, status, remainingMs, oil, times = pcall(function()
+        local oilFound, stone, stoneRemaining, left = false, nil, nil, {}
         local slots = { 0, 1, 2 }
         for _, slot in ipairs(slots) do
             local enchants = C_Item.GetWeaponEnchantInfo(slot)
@@ -2151,54 +2178,42 @@ local function ReadWeaponCoating()
                 if issecretvalue and (issecretvalue(present)
                     or issecretvalue(enchantType) or issecretvalue(id)
                     or issecretvalue(iconID)) then return nil end
-                local firestoneIcon = iconID ~= nil
-                    and iconID == consumeState.firestoneEnchantIconID
-                local spellstoneIcon = iconID ~= nil
-                    and iconID == consumeState.spellstoneEnchantIconID
-                -- A known oil ID wins over a matching icon; an unknown ID is
-                -- named from the weapon's tooltip.
-                if present and type(id) == "number" and consumeState.oilEnchantIDs[id] then
-                    firestoneIcon, spellstoneIcon = false, false
-                elseif present and not (type(id) == "number" and (consumeState.firestoneEnchantIDs[id]
-                    or (consumeState.spellstoneEnchantIDs and consumeState.spellstoneEnchantIDs[id]))) then
-                    local kind = CoatingFromTooltip(slot, type(id) == "number" and id or nil)
-                    if kind == "oil" then
-                        oilFound = true
-                        firestoneIcon, spellstoneIcon = false, false
-                        present = false -- (counted; skip the checks below)
-                    elseif kind == "firestone" then
-                        firestoneIcon, spellstoneIcon = true, false
-                    elseif kind == "spellstone" then
-                        firestoneIcon, spellstoneIcon = false, true
+                local timeLeft = enchant.timeLeft
+                if (issecretvalue and issecretvalue(timeLeft)) or type(timeLeft) ~= "number" then
+                    timeLeft = nil
+                end
+                local kind
+                if present then
+                    local number = type(id) == "number"
+                    if number and consumeState.oilEnchantIDs[id] then kind = "oil"
+                    elseif number and consumeState.firestoneEnchantIDs[id] then kind = "firestone"
+                    elseif number and consumeState.spellstoneEnchantIDs
+                        and consumeState.spellstoneEnchantIDs[id] then kind = "spellstone"
+                    elseif iconID ~= nil and iconID == consumeState.firestoneEnchantIconID then kind = "firestone"
+                    elseif iconID ~= nil and iconID == consumeState.spellstoneEnchantIconID then kind = "spellstone"
+                    else
+                        kind = CoatingFromTooltip(slot, number and id or nil, timeLeft)
+                        if not kind and not number then return nil end
                     end
                 end
-                if present and type(id) ~= "number"
-                    and not firestoneIcon and not spellstoneIcon then
-                    return nil
-                end
-                if present and (consumeState.firestoneEnchantIDs[id]
-                    or firestoneIcon) and not stone then
-                    stone = "firestone"
-                    local timeLeft = enchant.timeLeft
-                    if not (issecretvalue and issecretvalue(timeLeft))
-                        and type(timeLeft) == "number" then
-                        stoneRemaining = timeLeft
-                    end
-                elseif present and consumeState.spellstoneEnchantIDs
-                    and (consumeState.spellstoneEnchantIDs[id]
-                        or spellstoneIcon) and not stone then
-                    stone = "spellstone"
-                elseif present and consumeState.oilEnchantIDs[id] then
+                if kind == "oil" then
                     oilFound = true
+                    if timeLeft then left.oil = math.min(left.oil or timeLeft, timeLeft) end
+                elseif kind and not stone then
+                    stone = kind
+                    if timeLeft then
+                        left.stone = timeLeft
+                        if kind == "firestone" then stoneRemaining = timeLeft end
+                    end
                 end
             end
         end
-        if stone then return stone, stoneRemaining, oilFound end
-        return oilFound and "oil" or false, nil, oilFound
+        if stone then return stone, stoneRemaining, oilFound, left end
+        return oilFound and "oil" or false, nil, oilFound, left
     end)
     if not ok or (issecretvalue and issecretvalue(status)) then return nil end
     if issecretvalue and issecretvalue(remainingMs) then remainingMs = nil end
-    return status, remainingMs, oil
+    return status, remainingMs, oil, times
 end
 
 -- /grim debug oil: every step that decides whether the weapon coating

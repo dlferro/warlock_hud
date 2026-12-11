@@ -66,26 +66,6 @@ end
 
 -- Main-hand coating (oil, Firestone, Spellstone): weapon enchant data, not
 -- an aura. timeLeft is in milliseconds.
-local function WeaponEnd()
-    if not C_Item or not C_Item.GetWeaponEnchantInfo then return nil end
-    local ok, at = pcall(function()
-        local enchants = C_Item.GetWeaponEnchantInfo(0)
-        if Secret(enchants) or type(enchants) ~= "table" then return nil end
-        local soonest
-        for _, enchant in ipairs(enchants) do
-            if type(enchant) == "table" and not Secret(enchant) then
-                local present, left = enchant.hasEnchant, enchant.timeLeft
-                if not Secret(present) and present and not Secret(left)
-                    and type(left) == "number" and left > 0 then
-                    soonest = math.min(soonest or left, left)
-                end
-            end
-        end
-        return soonest and GetTime() + soonest / 1000
-    end)
-    return ok and at or nil
-end
-
 -- Out of combat: note when each tracked buff ends.
 function expiring.Scan()
     if not Readable() then return end
@@ -95,20 +75,17 @@ function expiring.Scan()
     for _, effect in ipairs(effects.Consumables or {}) do
         ends[effect.key] = ByIDs(effect.ids) or ByNames(effect.names)
     end
-    local weapon = WeaponEnd()
-    -- Pin the time to the coating actually on the weapon, so an expiring
-    -- Firestone or Spellstone isn't offered as Wizard Oil (or the other way
-    -- round). A coating we can't name gets no warning rather than the
-    -- wrong one.
+    -- Each coating's own time: a stone and an oil can be on at once, so
+    -- the stone never gets the oil's time (or the other way round). A
+    -- coating we can't name gets no warning rather than the wrong one.
     local api = WarlockHudAPI
-    local coating, _, oilOn = nil, nil, nil
-    if weapon and api and api.ReadWeaponCoating then coating, _, oilOn = api.ReadWeaponCoating() end
-    if coating == "firestone" or coating == "spellstone" then
-        ends.wizardoil = weapon
-    elseif coating == "oil" then
-        ends.weaponoil = weapon
+    if api and api.ReadWeaponCoating then
+        local _, _, _, left = api.ReadWeaponCoating()
+        if type(left) == "table" then
+            if left.stone and left.stone > 0 then ends.wizardoil = GetTime() + left.stone / 1000 end
+            if left.oil and left.oil > 0 then ends.weaponoil = GetTime() + left.oil / 1000 end
+        end
     end
-    if oilOn == true and coating ~= "oil" then ends.weaponoil = weapon end
 end
 
 -- Only what the Buffs & Consumes page tracks: the checks on its icons

@@ -744,9 +744,15 @@ function bar.Refresh()
     header:SetAttribute("closeaftercast", orbMode and not alwaysOpen and p and p.orbCloseAfterCast == true or nil)
     local mode = shown and (orbMode and (alwaysOpen and "orbopen" or "orb") or "row") or "off"
     if mode ~= currentMode then
-        -- Entering orb mode starts closed; the row is always shown.
-        anchor:SetShown(mode == "row" or mode == "orbopen")
+        -- Entering orb mode opens the ring as it was last left (closed if
+        -- it was never opened); the row is always shown. "switching" keeps
+        -- this from counting as the player closing the ring.
+        local reopen = mode == "orb" and WarlockHudLauncher and WarlockHudLauncher.WantRingOpen
+            and WarlockHudLauncher.WantRingOpen()
+        bar.switching = true
+        anchor:SetShown(mode == "row" or mode == "orbopen" or reopen == true)
         for _, popup in ipairs(popups) do popup:Hide() end
+        bar.switching = false
         currentMode = mode
         if mode ~= "orb" then pinned:Hide() end
         if mode == "orbopen" then

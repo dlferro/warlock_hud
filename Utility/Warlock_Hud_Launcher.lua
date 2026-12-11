@@ -1074,21 +1074,46 @@ local function RingStateTable()
     return WarlockHudDB.ringOpen
 end
 local function CharacterKey()
-    local name, realm = UnitFullName and UnitFullName("player")
-    if not name then name = UnitName("player") end
-    return (name or "?") .. "-" .. (realm or (GetRealmName and GetRealmName()) or "")
+    -- UnitFullName can leave the realm out early in login, which gave the
+    -- same character two keys; the realm name is always there.
+    local name = UnitName("player") or "?"
+    return name .. "-" .. (GetRealmName and GetRealmName() or "")
+end
+local function SavedOpen()
+    local states = RingStateTable()
+    if not states then return nil end
+    local key = CharacterKey()
+    local open = states[key]
+    if open == nil then
+        -- Builds bars120-133 could save under "Name-" with no realm.
+        open = states[(UnitName("player") or "?") .. "-"]
+        if open ~= nil then states[key] = open end
+    end
+    return open
 end
 local function NoteRing(open)
     if not ringTracking or not RingOn() or RingFixed() then return end
+    -- Only a real open or close counts: the Utility Bar switching modes,
+    -- or the ring vanishing with its parent (logout, loading screens,
+    -- hidden UI), is not the player closing it.
+    local bar = WarlockHudUtilityBar
+    if bar and bar.switching then return end
+    local ring = bar and bar.Anchor and bar.Anchor()
+    if not open and ring and ring:IsShown() then return end
     local states = RingStateTable()
     if states then states[CharacterKey()] = open and true or false end
+end
+-- The Utility Bar asks this when it enters ring mode, so the ring comes
+-- back the way it was left instead of always starting closed.
+function launcher.WantRingOpen()
+    if not RingOn() or RingFixed() or not orb or not orb:IsShown() then return false end
+    return SavedOpen() == true
 end
 local function RestoreRing(ring)
     if ringRestored or not ring or InCombatLockdown() then return end
     if not RingOn() or RingFixed() or not orb:IsShown() then return end
     ringRestored = true
-    local states = RingStateTable()
-    local open = states and states[CharacterKey()]
+    local open = SavedOpen()
     if open == true and not ring:IsShown() then
         ring:Show()
     elseif open == false and ring:IsShown() then

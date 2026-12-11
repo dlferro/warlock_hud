@@ -2352,14 +2352,13 @@ local function UpdateDemonology()
         if sacrificeKnown then
             if allSacrificesInactive and pet == false then stage = "summon_sacrifice"
             elseif allSacrificesInactive and pet == true then
-                -- The demon out may be the follow-up demon, not the one
-                -- to sacrifice: summon the sacrifice demon first then.
+                -- Only the demon you sacrifice is a reminder to sacrifice.
+                -- Any other demon out is out on purpose (a Voidwalker to
+                -- tank, say): no reminder. Unreadable: no reminder either.
                 local current = PetDemonName()
                 local wanted = ChosenDemon(true, true)
                 if wanted == "Incubus" then wanted = "Succubus" end
-                if current and wanted and current ~= wanted then
-                    stage = "summon_sacrifice"
-                else
+                if current and wanted and current == wanted then
                     stage = "sacrifice"
                 end
             elseif sacrificeUp and pet == false and missingBar.KeepsDemonAfterSacrifice() then

@@ -467,8 +467,11 @@ local ARROW_ROTATION = { UP = 0, LEFT = math.pi / 2, DOWN = math.pi, RIGHT = -ma
 local function MakeArrow(owner)
     local holder = CreateFrame("Frame", nil, owner)
     holder:SetAllPoints(owner)
-    holder:SetFrameLevel(owner:GetFrameLevel() + 4)
-    local arrow = holder:CreateTexture(nil, "OVERLAY", nil, 7)
+    -- Behind the button, so the chevron peeks out from under its icon
+    -- instead of drawing over it.
+    local function Behind() holder:SetFrameLevel(math.max(0, owner:GetFrameLevel() - 1)) end
+    Behind()
+    local arrow = holder:CreateTexture(nil, "BACKGROUND")
     arrow:SetSize(12, 7)
     local ok = arrow.SetAtlas and pcall(arrow.SetAtlas, arrow, "UI-HUD-ActionBar-Flyout")
     if not ok or not arrow:GetAtlas() then
@@ -479,11 +482,12 @@ local function MakeArrow(owner)
     WarlockHudWindowChrome.Violet(arrow)
     holder.arrow = arrow
     function holder.Point(side)
+        Behind()
         arrow:ClearAllPoints()
-        if side == "RIGHT" then arrow:SetPoint("CENTER", owner, "RIGHT", 4, 0)
-        elseif side == "LEFT" then arrow:SetPoint("CENTER", owner, "LEFT", -4, 0)
-        elseif side == "DOWN" then arrow:SetPoint("CENTER", owner, "BOTTOM", 0, -4)
-        else arrow:SetPoint("CENTER", owner, "TOP", 0, 4) end
+        if side == "RIGHT" then arrow:SetPoint("CENTER", owner, "RIGHT", 5, 0)
+        elseif side == "LEFT" then arrow:SetPoint("CENTER", owner, "LEFT", -5, 0)
+        elseif side == "DOWN" then arrow:SetPoint("CENTER", owner, "BOTTOM", 0, -5)
+        else arrow:SetPoint("CENTER", owner, "TOP", 0, 5) end
         arrow:SetRotation(ARROW_ROTATION[side] or 0)
     end
     return holder

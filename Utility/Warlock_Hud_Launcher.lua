@@ -600,6 +600,40 @@ local function UpdateFixits()
 end
 WarlockHudFixitsChanged = UpdateFixits
 
+-- /grim debug missing: why each reminder shows under the orb or not.
+function launcher.Debug()
+    local function Say(text) print("|cff9482c9Grimoire missing:|r " .. text) end
+    local p = Profile()
+    local api = WarlockHudAPI or {}
+    Say("profile " .. tostring(p ~= nil) .. ", orb " .. tostring(orb ~= nil and orb:IsShown())
+        .. ", pop-outs setting " .. tostring(p and p.orbFixits) .. ", combined bar " .. tostring(p and p.combinedMissingBar)
+        .. ", in combat " .. tostring(InCombatLockdown()) .. ", waiting for combat end " .. tostring(pending))
+    Say("quiet " .. tostring(Quiet(p)) .. " (dead " .. tostring(UnitIsDeadOrGhost and UnitIsDeadOrGhost("player"))
+        .. ", mounted " .. tostring(IsMounted and IsMounted()) .. ", flight " .. tostring(UnitOnTaxi and UnitOnTaxi("player"))
+        .. ", vehicle " .. tostring(UnitInVehicle and UnitInVehicle("player")) .. ", resting " .. tostring(IsResting and IsResting())
+        .. ", mute resting " .. tostring(p and p.orbFixitsMuteResting) .. ")")
+    local states = api.MissingStates and api.MissingStates()
+    Say("missing bar built " .. tostring(states ~= nil) .. ", in group " .. tostring(IsInGroup and IsInGroup())
+        .. ", in raid " .. tostring(IsInRaid and IsInRaid()))
+    local missing = {}
+    for key, value in pairs(states or {}) do
+        if value then
+            local action = api.MissingBarAction and api.MissingBarAction(key)
+            missing[#missing + 1] = key .. (api.ScopeAllows and not api.ScopeAllows(key) and " (Show in hides it)" or "")
+                .. (action and "" or " (nothing to click)")
+        end
+    end
+    Say("missing: " .. (#missing > 0 and table.concat(missing, ", ") or "nothing"))
+    local listed = api.MissingList and api.MissingList() or {}
+    Say("listed for the bar: " .. (#listed > 0 and table.concat(listed, ", ") or "nothing"))
+    local shown = {}
+    for key, button in pairs(fixitButtons) do
+        if button:IsShown() then shown[#shown + 1] = key end
+    end
+    Say("pop-outs shown: " .. (#shown > 0 and table.concat(shown, ", ") or "none")
+        .. ", row frame shown " .. tostring(fixits ~= nil and fixits:IsShown()))
+end
+
 -- A key bound or cleared: refresh the key labels on the row.
 local bindingWatch = CreateFrame("Frame")
 bindingWatch:RegisterEvent("UPDATE_BINDINGS")

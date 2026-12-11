@@ -4510,6 +4510,10 @@ SlashCmdList.WARLOCKHUD = function(message)
         missingBar.DemonDebug()
         return
     end
+    if message == "missing" and WarlockHudLauncher and WarlockHudLauncher.Debug then
+        WarlockHudLauncher.Debug()
+        return
+    end
     if message == "procgate" and WarlockHudProcGate then
         WarlockHudProcGate.Debug()
         return

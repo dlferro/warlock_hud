@@ -189,6 +189,7 @@ local MOBS = 16     -- nameplate1-16
 local holder, mover, poll
 local blocks, byUnit = {}, {}
 local builtSig, driverOn, pending, warned = nil, false, false, false
+local Repoint, repointWarned, nameplateWarned
 
 local function Profile()
     return WarlockHudAPI and WarlockHudAPI.GetProfile and WarlockHudAPI.GetProfile() or nil
@@ -921,6 +922,43 @@ B.UpdatePreview = UpdatePreview
 function B.ToggleTesting() B.SetTesting(not B.testing) end
 
 ---------------------------------------------------------------------------
+-- Nameplate tokens move between mobs: nameplate2 can be one mob now and
+-- another a second later. A block's container doesn't notice by itself and
+-- keeps showing nothing (or the old mob) for a token that changed hands, so
+-- only the mob it saw first ever showed. When a token is handed out or taken
+-- back, ask the game to redo that block's auras (allowed in combat, as the
+-- window style does), and out of combat point it at the token afresh too.
+---------------------------------------------------------------------------
+Repoint = function(block)
+    local c = block.c
+    if not InCombatLockdown() then
+        pcall(c.SetUnit, c, "none")
+        pcall(c.SetUnit, c, block.unit)
+    end
+    if c.UpdateAllAuras and not pcall(c.UpdateAllAuras, c) and not repointWarned then
+        repointWarned = true
+        print("|cff9482c9Grimoire:|r DoT Bars could not refresh a mob's DoTs; report this with /grimbars.")
+    end
+end
+
+-- Every block, e.g. after a reload with nameplates already up.
+local function RepointAll()
+    for _, block in ipairs(blocks) do Repoint(block) end
+end
+
+-- Mobs only show while their nameplate does: say so once if enemy
+-- nameplates are off, the usual reason for a single (or no) mob.
+local function CheckNameplates()
+    if nameplateWarned or not (GetCVar and Enabled(Profile())) then return end
+    local ok, value = pcall(GetCVar, "nameplateShowEnemies")
+    if ok and value == "0" then
+        nameplateWarned = true
+        print("|cff9482c9Grimoire:|r DoT Bars shows a mob only while its nameplate is up. "
+            .. "Enemy nameplates are off: press V (or Interface > Names > Enemy Units) to turn them on.")
+    end
+end
+
+---------------------------------------------------------------------------
 -- Events
 ---------------------------------------------------------------------------
 local events = CreateFrame("Frame")
@@ -943,7 +981,10 @@ events:SetScript("OnEvent", function(_, event, unit)
     end
     if event == "PLAYER_ENTERING_WORLD" or event == "PLAYER_REGEN_ENABLED"
         or event == "SPELLS_CHANGED" then
-        if event ~= "SPELLS_CHANGED" or not InCombatLockdown() then B.Refresh() end
+        if event ~= "SPELLS_CHANGED" or not InCombatLockdown() then
+            B.Refresh()
+            if event == "PLAYER_ENTERING_WORLD" then RepointAll() CheckNameplates() end
+        end
         return
     end
     if event == "PLAYER_TARGET_CHANGED" then
@@ -952,6 +993,11 @@ events:SetScript("OnEvent", function(_, event, unit)
     end
     local block = Plain(unit) and byUnit[unit]
     if not block then return end
+    if event == "NAME_PLATE_UNIT_ADDED" or event == "NAME_PLATE_UNIT_REMOVED" then
+        Repoint(block)
+        UpdatePlate(block)
+        return
+    end
     if event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH" then
         UpdateHealth(block)
     else
@@ -974,6 +1020,13 @@ function B.Debug()
     print("|cff9482c9Grimoire DoT Bars:|r style=" .. tostring(p and p.multiDotStyle or "bars")
         .. " on=" .. tostring(Enabled(p) and true or false)
         .. " built=" .. #blocks .. " holder=" .. tostring(holder and holder:IsShown()))
+    local plates = 0
+    for i = 1, MOBS do
+        local okE, exists = pcall(UnitExists, "nameplate" .. i)
+        if okE and Plain(exists) and exists then plates = plates + 1 end
+    end
+    local okC, enemies = pcall(GetCVar, "nameplateShowEnemies")
+    print("  nameplates up=" .. plates .. " enemy nameplates=" .. (okC and tostring(enemies) or "?"))
     for _, block in ipairs(blocks) do
         local okE, exists = pcall(UnitExists, block.unit)
         if okE and exists then

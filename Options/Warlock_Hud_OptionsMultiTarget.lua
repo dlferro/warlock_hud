@@ -93,7 +93,9 @@ function WarlockHudOptionsMultiTarget.Build(context)
             get = function() return Profile().multiDotBarSort == "soonest" and "soonest" or "order" end,
             set = function(value) Profile().multiDotBarSort = value end,
             tooltip = "Target DoTs order: the order of your Target DoTs row, each DoT in its own colour. Soonest to run out first: the game sorts the bars by time left, so they share one colour." },
-        { type = "spacer" })
+        { type = "slider", text = "Bar indent", key = "dotBarsIndent", default = 12, min = 0, max = 40,
+          disabled = NotInCombat, onChange = Refresh,
+          tooltip = "How far each enemy's DoT bars sit in from the left edge of its name strip. Rebuilds the bars out of combat." })
     bars:Buttons({
         { text = "Test", width = 90, tooltip = "Show pretend enemies with names, health and draining DoT bars, so you can see the layout and place it with no mobs around. Click again to stop; combat stops it too. Also /grimbars test. They also show in move mode.",
           onClick = function() WarlockHudMultiTargetBars.ToggleTesting() end },

@@ -205,6 +205,11 @@ function B.Width(p)
     return math.max(140, math.min(400, tonumber(p and p.dotBarsWidth) or 220))
 end
 
+-- How far the DoT bars sit in from the left of the name strip.
+function B.Indent(p)
+    return math.max(0, math.min(40, tonumber(p and p.dotBarsIndent) or 12))
+end
+
 -- Positions in your Target DoTs order, and the slots that are tracked.
 local function Positions(p)
     local order, seen = {}, {}
@@ -236,7 +241,7 @@ end
 local function Signature(p, groups)
     local keys = {}
     for _, group in ipairs(groups) do keys[#keys + 1] = group.key end
-    return table.concat({ B.Width(p), B.BarHeight(p), Soonest(p) and "soonest" or "order",
+    return table.concat({ B.Width(p), B.Indent(p), B.BarHeight(p), Soonest(p) and "soonest" or "order",
         p.multiDotClickable ~= false and "click" or "view", table.concat(keys, ",") }, ":")
 end
 
@@ -461,6 +466,8 @@ local function Build(p, groups)
     Retire()
     if #groups == 0 then builtSig = Signature(p, groups) return end
     local width, height = B.Width(p), B.BarHeight(p)
+    local indent = B.Indent(p)
+    local barWidth = width - indent
     local all = {}
     for _, group in ipairs(groups) do
         for id in pairs(group.ids) do all[id] = true end
@@ -484,13 +491,13 @@ local function Build(p, groups)
         if previous then
             c:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, 0)
         else
-            c:SetPoint("TOPLEFT", holder, "TOPLEFT", SIDE, 0)
+            c:SetPoint("TOPLEFT", holder, "TOPLEFT", SIDE + indent, 0)
         end
         c:SetFlowLayoutAnchorPoint("TOPLEFT")
         c:SetFlowLayoutGrowthDirection(1, -1)
         c:SetFlowLayoutAxis(1)
         local function Layout(index, elementHeight, spacing)
-            return { layoutIndex = index, elementWidth = width, elementHeight = elementHeight,
+            return { layoutIndex = index, elementWidth = barWidth, elementHeight = elementHeight,
                 elementSpacing = spacing or 0, lineSpacing = 0, groupSpacing = GAP }
         end
         c:AddAuraGroup("head", "HARMFUL|PLAYER", {
@@ -506,7 +513,7 @@ local function Build(p, groups)
                 maxFrameCount = #groups, sortMethod = 5, sortDirection = 0,
                 candidateFilters = { isFromPlayerOrPlayerPet = true, includeSpellIDs = all },
                 layout = Layout(2, height, GAP),
-                initializeFrame = function(slot) Dress(slot, merged, width, height, SORTED_COLOR) end,
+                initializeFrame = function(slot) Dress(slot, merged, barWidth, height, SORTED_COLOR) end,
             })
         else
             for index, group in ipairs(groups) do
@@ -514,7 +521,7 @@ local function Build(p, groups)
                     maxFrameCount = 1, sortMethod = 5, sortDirection = 0,
                     candidateFilters = { isFromPlayerOrPlayerPet = true, includeSpellIDs = group.ids },
                     layout = Layout(1 + index, height),
-                    initializeFrame = function(slot) Dress(slot, group, width, height, group.color) end,
+                    initializeFrame = function(slot) Dress(slot, group, barWidth, height, group.color) end,
                 })
             end
         end
@@ -528,7 +535,7 @@ local function Build(p, groups)
         local clip = SlotFrame("Frame", holder)
         clip:EnableMouse(false)
         clip:SetClipsChildren(true)
-        clip:SetPoint("TOPLEFT", c, "TOPLEFT", -SIDE, SIDE)
+        clip:SetPoint("TOPLEFT", c, "TOPLEFT", -SIDE - indent, SIDE)
         clip:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", SIDE, 0)
         clip:SetFrameLevel(c:GetFrameLevel() + 1)
         local plate, edge, health, name, tag = MakePlate(clip, width)
@@ -537,7 +544,7 @@ local function Build(p, groups)
             health = health, name = name, tag = tag }
         if clickable then
             local button = CreateFrame("Button", nil, holder, "SecureActionButtonTemplate")
-            button:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
+            button:SetPoint("TOPLEFT", c, "TOPLEFT", -indent, 0)
             button:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", 0, 0)
             button:SetFrameLevel(clip:GetFrameLevel() + 5)
             button:RegisterForClicks("AnyUp", "AnyDown")
@@ -814,6 +821,7 @@ local function BuildPreview(p)
     local width, height = B.Width(p), B.BarHeight(p)
     local soonest = Soonest(p)
     local groups = FakeGroups(p)
+    local indent = B.Indent(p)
     preview = CreateFrame("Frame", nil, UIParent)
     preview:SetFrameStrata("MEDIUM")
     preview:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
@@ -832,7 +840,7 @@ local function BuildPreview(p)
         edge:SetAlpha(fake.target and 1 or 0)
         local rows = {}
         for index, group in ipairs(groups) do
-            local row = FakeBar(block, group, width, height, soonest and SORTED_COLOR or group.color)
+            local row = FakeBar(block, group, width - indent, height, soonest and SORTED_COLOR or group.color)
             local length = FAKE_TIME[group.key] or 18
             -- spread the timers so bars sit at different points
             row.length = length
@@ -847,7 +855,7 @@ local function BuildPreview(p)
     local function Place(mob, list)
         for i, row in ipairs(list) do
             row:ClearAllPoints()
-            row:SetPoint("TOPLEFT", preview, "TOPLEFT", SIDE, -(mob.top + PLATE_H + GAP + (i - 1) * (height + GAP)))
+            row:SetPoint("TOPLEFT", preview, "TOPLEFT", SIDE + indent, -(mob.top + PLATE_H + GAP + (i - 1) * (height + GAP)))
         end
     end
     local sorted = {}
@@ -875,7 +883,7 @@ local function BuildPreview(p)
     for _, mob in ipairs(mobs) do Place(mob, mob.rows) end
     local keys = {}
     for _, group in ipairs(groups) do keys[#keys + 1] = group.key end
-    previewSig = table.concat({ width, height, soonest and "s" or "o", table.concat(keys, ",") }, ":")
+    previewSig = table.concat({ width, indent, height, soonest and "s" or "o", table.concat(keys, ",") }, ":")
 end
 
 -- Show or hide the pretend enemies (called often: cheap when nothing changed).
@@ -890,7 +898,7 @@ local function UpdatePreview()
     local groups = FakeGroups(p)
     local keys = {}
     for _, group in ipairs(groups) do keys[#keys + 1] = group.key end
-    local sig = table.concat({ B.Width(p), B.BarHeight(p), Soonest(p) and "s" or "o", table.concat(keys, ",") }, ":")
+    local sig = table.concat({ B.Width(p), B.Indent(p), B.BarHeight(p), Soonest(p) and "s" or "o", table.concat(keys, ",") }, ":")
     if not preview or sig ~= previewSig then BuildPreview(p) end
     preview:Show()
 end

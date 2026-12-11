@@ -2103,6 +2103,32 @@ local function ReadConsumableEffect(effect)
     return false
 end
 
+-- A coating whose enchant ID we don't know (Forever reports some by their
+-- effect spell): read the weapon's tooltip, where the coating shows by
+-- name ("Brilliant Wizard Oil (30 min)"). Out of combat only; the answer
+-- is kept per ID so it is read once.
+local coatingByTooltip = {}
+local function CoatingFromTooltip(slotIndex, enchantID)
+    if enchantID and coatingByTooltip[enchantID] then return coatingByTooltip[enchantID] end
+    if not C_TooltipInfo or not C_TooltipInfo.GetInventoryItem then return nil end
+    local ok, info = pcall(C_TooltipInfo.GetInventoryItem, "player", slotIndex == 1 and 17 or 16)
+    if not ok or (issecretvalue and issecretvalue(info)) or type(info) ~= "table"
+        or type(info.lines) ~= "table" then return nil end
+    for _, line in ipairs(info.lines) do
+        local text = type(line) == "table" and line.leftText
+        if type(text) == "string" and not (issecretvalue and issecretvalue(text)) then
+            local kind = (text:find("Wizard Oil", 1, true) or text:find("Mana Oil", 1, true)) and "oil"
+                or text:find("Firestone", 1, true) and "firestone"
+                or text:find("Spellstone", 1, true) and "spellstone" or nil
+            -- Only the timed coating line, not the item's own name.
+            if kind and text:find("%(%d+ ?%a+%)") then
+                if enchantID then coatingByTooltip[enchantID] = kind end
+                return kind
+            end
+        end
+    end
+end
+
 local function ReadWeaponCoating()
     -- Weapon coatings are not UNIT_AURA data. Check each returned field below;
     -- the global secret-aura state must not suppress an otherwise readable
@@ -2129,6 +2155,23 @@ local function ReadWeaponCoating()
                     and iconID == consumeState.firestoneEnchantIconID
                 local spellstoneIcon = iconID ~= nil
                     and iconID == consumeState.spellstoneEnchantIconID
+                -- A known oil ID wins over a matching icon; an unknown ID is
+                -- named from the weapon's tooltip.
+                if present and type(id) == "number" and consumeState.oilEnchantIDs[id] then
+                    firestoneIcon, spellstoneIcon = false, false
+                elseif present and not (type(id) == "number" and (consumeState.firestoneEnchantIDs[id]
+                    or (consumeState.spellstoneEnchantIDs and consumeState.spellstoneEnchantIDs[id]))) then
+                    local kind = CoatingFromTooltip(slot, type(id) == "number" and id or nil)
+                    if kind == "oil" then
+                        oilFound = true
+                        firestoneIcon, spellstoneIcon = false, false
+                        present = false -- (counted; skip the checks below)
+                    elseif kind == "firestone" then
+                        firestoneIcon, spellstoneIcon = true, false
+                    elseif kind == "spellstone" then
+                        firestoneIcon, spellstoneIcon = false, true
+                    end
+                end
                 if present and type(id) ~= "number"
                     and not firestoneIcon and not spellstoneIcon then
                     return nil

@@ -98,16 +98,17 @@ function expiring.Scan()
     local weapon = WeaponEnd()
     -- Pin the time to the coating actually on the weapon, so an expiring
     -- Firestone or Spellstone isn't offered as Wizard Oil (or the other way
-    -- round). Unknown coatings keep both.
+    -- round). A coating we can't name gets no warning rather than the
+    -- wrong one.
     local api = WarlockHudAPI
-    local coating = weapon and api and api.ReadWeaponCoating and api.ReadWeaponCoating()
+    local coating, _, oilOn = nil, nil, nil
+    if weapon and api and api.ReadWeaponCoating then coating, _, oilOn = api.ReadWeaponCoating() end
     if coating == "firestone" or coating == "spellstone" then
         ends.wizardoil = weapon
     elseif coating == "oil" then
         ends.weaponoil = weapon
-    else
-        ends.wizardoil, ends.weaponoil = weapon, weapon
     end
+    if oilOn == true and coating ~= "oil" then ends.weaponoil = weapon end
 end
 
 -- Only what the Buffs & Consumes page tracks: the checks on its icons

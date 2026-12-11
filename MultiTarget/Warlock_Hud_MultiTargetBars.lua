@@ -190,6 +190,7 @@ local holder, mover, poll
 local blocks, byUnit = {}, {}
 local builtSig, driverOn, pending, warned = nil, false, false, false
 local Repoint, repointWarned, nameplateWarned
+local lastError, lastGroups -- for /grimbars
 
 local function Profile()
     return WarlockHudAPI and WarlockHudAPI.GetProfile and WarlockHudAPI.GetProfile() or nil
@@ -671,10 +672,12 @@ function B.Refresh()
         if not ok or not loaded then pending = true return false end
     end
     local groups = CurrentGroups(p)
+    lastGroups = #groups
     local width, height = B.Width(p), B.BarHeight(p)
     holder:SetSize(width + SIDE * 2, PLATE_H + 3 * (height + GAP) + MOB_GAP)
     if builtSig ~= Signature(p, groups) then
         local ok, err = pcall(Build, p, groups)
+        lastError = (not ok) and tostring(err) or nil
         if not ok then
             Retire()
             builtSig = Signature(p, groups)
@@ -1017,6 +1020,19 @@ end
 
 function B.Debug()
     local p = Profile()
+    -- Nothing built: try once more now, so the report says why.
+    if #blocks == 0 and not InCombatLockdown() and Enabled(p) then
+        builtSig = nil
+        B.Refresh()
+    end
+    local active = {}
+    for key in pairs(Active()) do active[#active + 1] = key end
+    table.sort(active)
+    print("|cff9482c9Grimoire DoT Bars:|r build=" .. ((C_AddOns and C_AddOns.GetAddOnMetadata
+        and C_AddOns.GetAddOnMetadata("Warlock_Hud", "Version")) or "?")
+        .. " bar groups=" .. tostring(lastGroups) .. " DoTs on Target row=" .. (#active > 0 and table.concat(active, ",") or "none")
+        .. " in combat=" .. tostring(InCombatLockdown() and true or false))
+    if lastError then print("  build error: " .. lastError) end
     print("|cff9482c9Grimoire DoT Bars:|r style=" .. tostring(p and p.multiDotStyle or "bars")
         .. " on=" .. tostring(Enabled(p) and true or false)
         .. " built=" .. #blocks .. " holder=" .. tostring(holder and holder:IsShown()))

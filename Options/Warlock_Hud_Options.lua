@@ -1347,7 +1347,7 @@ do
             tooltip = "0 (default): the ring stays open until you close it. Otherwise, out of combat, the ring closes this many seconds after the pointer leaves the orb, the ring and its lists." },
         { type = "toggle", text = "Close the ring after a cast", key = "orbCloseAfterCast", default = true,
             rebuild = false, onChange = function() MarkChanged(false); RefreshBar() end,
-            tooltip = "Casting from the ring or one of its lists closes the ring, in combat too. Off: it stays open until you click the orb, press its key or press Esc (out of combat)." })
+            tooltip = "Casting from the ring or one of its lists closes the ring, in combat too. Off: it stays open until you click the orb or press its key." })
     ring:Section("Pinned under the orb", "Pinned buttons sit in a row under the orb and stay out while the ring is closed.")
     local function Pin(key, text)
         return { type = "toggle", text = text, rebuild = false,

@@ -5,8 +5,8 @@
 --   open). With that off:
 --   Left-click: fans the Utility Bar out in a ring around the orb (a secure
 --     snippet, so it opens and closes in combat too). The ring stays open
---     until you click the orb again, press its key binding, press Esc (out
---     of combat), or the optional close timer runs out. With the Utility Bar
+--     until you click the orb again, press its key binding, or the optional
+--     close timer runs out (Esc leaves it open). With the Utility Bar
 --     set to "row" or turned off, left-click does nothing.
 --   Right-click: menu of Grimoire windows (menus open on right-click
 --     everywhere, like the flyouts).
@@ -1020,14 +1020,15 @@ CloseRingNow = function()
     UpdateFixits()
 end
 
--- Esc closes the open ring out of combat: a plain frame in UISpecialFrames
--- stands in for the protected ring, shown while the ring is open. It is
--- hidden in combat so Esc still reaches the game menu there.
+-- Esc used to close the open ring through a stand-in frame in
+-- UISpecialFrames. It no longer does: the stand-in is never listed or shown.
 local escProxy, escHooked
 local function SyncEsc()
     if not escProxy then return end
     local ring = WarlockHudUtilityBar and WarlockHudUtilityBar.Anchor and WarlockHudUtilityBar.Anchor()
-    local want = ring and ring:IsShown() and RingOn() and not RingFixed() and not InCombatLockdown() or false
+    -- Esc no longer closes the ring (Daniel: the tools stay out); the
+    -- stand-in stays hidden so Esc goes straight to the game.
+    local want = false
     if want ~= escProxy:IsShown() then
         escProxy.syncing = true
         escProxy:SetShown(want)
@@ -1040,7 +1041,6 @@ local function HookEsc(ring)
     escHooked = true
     escProxy = CreateFrame("Frame", "WarlockHudRingEscProxy", UIParent)
     escProxy:Hide()
-    tinsert(UISpecialFrames, "WarlockHudRingEscProxy")
     escProxy:SetScript("OnHide", function(self)
         if self.syncing or InCombatLockdown() then return end
         launcher.CloseRing()

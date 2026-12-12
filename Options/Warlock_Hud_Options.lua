@@ -1257,6 +1257,76 @@ local SettingsWindow = WarlockHudSettingsWindow
 SettingsWindow.AddPage("overview", "Overview", nil, about)
 SettingsWindow.AddPage("general", "General", "HUD", general)
 SettingsWindow.AddPage("auras", "Target DoTs", "HUD", spells)
+
+-- Cooldowns page: the Cooldowns row's own settings in one place (which
+-- cooldowns show, only while in use, the ready glow, icon size). The
+-- order is dragged on the Target DoTs page, where both rows share one area.
+local cooldownsPanel = Panel("Grimoire - Cooldowns")
+do
+    local b = WarlockHudUI.Builder(cooldownsPanel, -50)
+    b:Note("The Cooldowns row: your warlock, pet, stone and racial cooldowns, with the game's own swipe and countdown. Move it with the HUD Block, in Edit Mode or with /grim move.")
+
+    b:Section("Showing")
+    b:Row({ type = "toggle", text = "Only show cooldowns in use",
+            tooltip = "Hides ready Cooldowns icons. Icons reappear while their cooldown is active.",
+            get = function() return Profile().onlyActiveCooldowns == true end,
+            set = function(value) Profile().onlyActiveCooldowns = value and true or nil end,
+            onChange = function()
+                if api.RefreshCooldownVisibility then api.RefreshCooldownVisibility() end
+                MarkChanged(false)
+            end },
+        { type = "toggle", text = "Cooldown ready glow",
+            tooltip = "On (default): a violet glow flashes round a Cooldowns icon when it comes off cooldown. The global cooldown never sets it off.",
+            get = function() return Profile().cooldownReadyGlow ~= false end,
+            set = function(value)
+                if value then Profile().cooldownReadyGlow = nil else Profile().cooldownReadyGlow = false end
+            end,
+            onChange = function() MarkChanged(false) end })
+    b:Row({ type = "slider", text = "Cooldown size", key = "cooldownSize", default = 24, min = 16, max = 64,
+            tooltip = "Square icons (HUD Block > Advanced sets the height apart).",
+            onChange = function()
+                local p = Profile()
+                p.cooldownHeight = p.cooldownSize
+                MarkChanged()
+            end },
+        { type = "spacer" })
+
+    b:Section("Which cooldowns")
+    b:Note("Each shows once you know the spell (or have the stone). Drag to reorder on the Target DoTs page, under Icon order.")
+    local keys = api.CooldownKeys or {}
+    local function Toggle(key)
+        if not key then return nil end
+        return { type = "toggle", text = DisplayName(key), tooltip = ICON_HELP[key],
+            get = function() return Profile().enabled[key] ~= false end,
+            set = function(value)
+                if value then
+                    Profile().enabled[key] = (key == "healthstone" or key == "soulstone") and true or nil
+                else
+                    Profile().enabled[key] = false
+                end
+            end,
+            onChange = function() MarkChanged() end }
+    end
+    for index = 1, #keys, 2 do
+        b:Row(Toggle(keys[index]), Toggle(keys[index + 1]) or { type = "spacer" })
+    end
+
+    b:Buttons({
+        { text = "Icon order", width = 120,
+          tooltip = "Drag Cooldowns icons into order (Target DoTs page).",
+          onClick = function() WarlockHudSettingsWindow.Open("auras") end },
+        { text = "HUD Block", width = 120,
+          tooltip = "Attach the row under Target DoTs, countdown text size and font.",
+          onClick = function() WarlockHudSettingsWindow.Open("bars") end },
+        WarlockHudUI.ResetButton("Cooldowns", function()
+            local p = Profile()
+            p.onlyActiveCooldowns, p.cooldownReadyGlow = nil, nil
+            for _, key in ipairs(keys) do p.enabled[key] = nil end
+            MarkChanged()
+        end),
+    })
+end
+SettingsWindow.AddPage("cooldowns", "Cooldowns", "HUD", cooldownsPanel)
 SettingsWindow.AddPage("multitarget", "DoT Bars", "HUD", multiDotPanel)
 SettingsWindow.AddPage("buffs", "Buffs & Consumes", "HUD", buffLayout)
 refreshers[#refreshers + 1] = function() SettingsWindow.Refresh() end
@@ -1424,7 +1494,7 @@ SettingsWindow.AddPage("sharing", "Share Settings", "Profiles", sharingPanel)
 SettingsWindow.Arrange({
     { nil, { "overview" } },
     { "Grimoire", { "general", "utilitybar", "shards", "stones", "buffs", "pethealth", "tapwise" } },
-    { "Timers", { "bars", "castbar", "auras", "multitarget", "procs" } },
+    { "Timers", { "bars", "castbar", "auras", "cooldowns", "multitarget", "procs" } },
     { "Group play", { "summons", "raidtools", "notifications" } },
     { "More", { "review", "profiles", "sharing" } },
 })

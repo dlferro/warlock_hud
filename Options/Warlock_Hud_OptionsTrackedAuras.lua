@@ -195,21 +195,8 @@ function WarlockHudOptionsTrackedAuras.Build(context)
                 end
                 MarkChanged(false)
             end },
-        { type = "toggle", text = "Only show cooldowns in use",
-            tooltip = "Hides ready Cooldowns icons. Icons reappear while their cooldown is active.",
-            get = function() return Profile().onlyActiveCooldowns == true end,
-            set = function(value) Profile().onlyActiveCooldowns = value and true or nil end,
-            onChange = function()
-                if api.RefreshCooldownVisibility then api.RefreshCooldownVisibility() end
-                MarkChanged(false)
-            end })
-    b:Row({ type = "toggle", text = "Cooldown ready glow",
-            tooltip = "On (default): a violet glow flashes round a Cooldowns icon when it comes off cooldown. The global cooldown never sets it off.",
-            get = function() return Profile().cooldownReadyGlow ~= false end,
-            set = function(value)
-                if value then Profile().cooldownReadyGlow = nil else Profile().cooldownReadyGlow = false end
-            end,
-            onChange = function() MarkChanged(false) end })
+        -- The Cooldowns row's own settings are on the Cooldowns page.
+        { type = "spacer" })
 
     -- Icon order: Target DoTs and Cooldowns share one drag area.
     b:Section("Icon order")

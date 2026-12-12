@@ -2504,10 +2504,13 @@ local function UpdateDemonology()
                 stage = "summon"
             end
         elseif plan == "keep" then
-            -- Your demon for this tree out, whatever else is up.
+            -- A demon out, whatever else is up. Only a demon you picked
+            -- yourself (Shift-click in the Utility Bar's demon list) has to
+            -- be that one; with no pick, any demon out is fine.
             local current = pet == true and PetDemonName()
+            local picked = WarlockHudDemonPick()
             if pet == false then stage = "summon"
-            elseif current and not Same(current, ChosenDemon(false, false)) then stage = "summon" end
+            elseif current and picked and not Same(current, picked) then stage = "summon" end
         elseif plan == "either" then
             if allSacrificesInactive and pet == false then stage = "summon" end
         end

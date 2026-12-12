@@ -43,7 +43,7 @@ function WarlockHudOptionsRows.BuildBuffs(context)
     }
     local PLAN_TIP = "Either: a Demonic Sacrifice buff or any demon out is fine; it reminds you only when you have neither.\n"
         .. "Sacrifice: reminds you to summon the demon you sacrifice (the Imp for Shadow, the Succubus or Incubus for Fire) and to sacrifice it, until the buff is up. Then it stays quiet, since summoning would end the buff. Without Demonic Sacrifice learned it works as Either.\n"
-        .. "Keep a demon out: reminds you whenever your demon for this tree isn't out (Shift-click a demon in the Utility Bar's demon list to choose it). Sacrifice buffs don't count.\n"
+        .. "Keep a demon out: reminds you whenever no demon is out; sacrifice buffs don't count. Any demon will do, unless you've picked one for this tree (Shift-click a demon in the Utility Bar's demon list): then it reminds you until that one is out.\n"
         .. "Off: no demon reminder."
     local function Refresh()
         if api.LayoutMissingBar then api.LayoutMissingBar() end

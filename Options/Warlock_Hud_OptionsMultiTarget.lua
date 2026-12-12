@@ -34,10 +34,7 @@ function WarlockHudOptionsMultiTarget.Build(context)
 
     b:Section("DoT Bars")
     b:Row({ type = "toggle", text = "Show DoT Bars", key = "multiDotEnabled", disabled = NotInCombat,
-            tooltip = "Turn the DoT bars (or the window) on or off. Saved immediately.", onChange = Refresh },
-        { type = "toggle", text = "Hide outside combat", key = "multiDotHideOutOfCombat",
-          disabled = NotInCombat, onChange = Refresh, hidden = function() return not WindowOn() end,
-          tooltip = "Show it only during combat. Saved immediately." })
+            tooltip = "Turn the DoT bars (or the window) on or off. They show only in combat. Saved immediately.", onChange = Refresh })
 
     -- The rest applies only while it is on.
     local on = b:Under(WindowOn)

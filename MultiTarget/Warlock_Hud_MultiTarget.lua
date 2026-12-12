@@ -124,8 +124,11 @@ local function ApplyAppearance()
                 and (row.source == "ghost" and row.present and 0.65 or 1) or 0)
         end
     end
-    local wantsDriver = p.multiDotEnabled and p.multiDotHideOutOfCombat
-        and api.IsAddonEnabled()
+    -- Combat only, no setting. Move mode and Edit Mode bring the window out
+    -- (no driver then), so its title bar can still be dragged into place.
+    local editing = WarlockHudPlace and WarlockHudPlace.Editing
+        and WarlockHudPlace.Editing() and true or false
+    local wantsDriver = p.multiDotEnabled and api.IsAddonEnabled() and not editing
     if wantsDriver ~= visibilityDriver then
         if Safe() then
             local ok
@@ -149,7 +152,7 @@ local function ApplyAppearance()
     end
     if visibilityDriver and wantsDriver then return true end
     local shown = p.multiDotEnabled and api.IsAddonEnabled()
-        and (not p.multiDotHideOutOfCombat or InCombatLockdown())
+        and (InCombatLockdown() or editing)
     local ok = pcall(root.SetShown, root, shown)
     if not ok then pending = true end
     return ok
@@ -1215,6 +1218,20 @@ events:SetScript("OnEvent", function(_, event, unit)
         else
             QueueRefresh()
         end
+    end
+end)
+-- Move mode / Edit Mode turning on or off: show or hide the window to match.
+local editPoll, lastEditing, editElapsed = CreateFrame("Frame"), false, 0
+editPoll:SetScript("OnUpdate", function(_, delta)
+    editElapsed = editElapsed + delta
+    if editElapsed < 0.25 then return end
+    editElapsed = 0
+    if not root or InCombatLockdown() then return end
+    local editing = WarlockHudPlace and WarlockHudPlace.Editing
+        and WarlockHudPlace.Editing() and true or false
+    if editing ~= lastEditing then
+        lastEditing = editing
+        ApplyAppearance()
     end
 end)
 local ghostElapsed, retryElapsed = 0, 0

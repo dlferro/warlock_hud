@@ -1437,10 +1437,27 @@ end
 -- After Demonic Sacrifice, summoning a demon ends the sacrifice buff, so
 -- the reminder stays quiet while it is up (Affliction plays this way). Only
 -- Demonic Pact (the Demonology capstone, which needs Soul Link) keeps the
--- sacrifice through a summon; as Warlock Kit does, that is read as Soul
--- Link known with Demonology the leading tree.
+-- sacrifice through a summon (of a different demon). It is read from its
+-- talent node (105890, spell 425464, as Talents Forever lists it); when the
+-- tree can't be read, Soul Link known with Demonology the leading tree
+-- stands in, as Warlock Kit does.
+local PACT_NODE, PACT_SPELL = 105890, 425464
+function missingBar.PactLearned()
+    local cfg = TraitConfig()
+    if cfg then
+        local ok, node = pcall(C_Traits.GetNodeInfo, cfg, PACT_NODE)
+        if ok and type(node) == "table" then
+            local rank = node.activeRank or node.ranksPurchased or node.currentRank
+            if type(rank) == "number" and not (issecretvalue and issecretvalue(rank)) then
+                return rank > 0, "talent"
+            end
+        end
+    end
+    if KnownSpellID(PACT_SPELL) == true then return true, "spell" end
+    return HighestKnownSpell({ "Soul Link" }) ~= nil and TreeKey() == "demonology", "guess"
+end
 function missingBar.KeepsDemonAfterSacrifice()
-    return HighestKnownSpell({ "Soul Link" }) ~= nil and TreeKey() == "demonology"
+    return (missingBar.PactLearned())
 end
 
 -- Demon plan, per talent tree (Buffs & Consumes > Demon plan):
@@ -1530,6 +1547,10 @@ function missingBar.DemonDebug()
     local planKey = TreeKey() .. "_" .. missingBar.GroupKind()
     Say("demon plan " .. tostring(missingBar.DemonPlan(sacrifice)) .. " (" .. planKey .. " set to "
         .. missingBar.DemonPlanFor(planKey) .. ")")
+    local pact, how = missingBar.PactLearned()
+    Say("Demonic Pact " .. tostring(pact) .. " (from " .. tostring(how) .. "), fire build "
+        .. tostring(FireBuild()) .. ": sacrifice " .. tostring(ChosenDemon(true, true))
+        .. ", then keep out " .. tostring(ChosenDemon(false, true)))
     Say("chosen: to keep out " .. tostring(ChosenDemon(false, sacrifice))
         .. (sacrifice and (", to sacrifice " .. tostring(ChosenDemon(true, true))) or ""))
     local action = WarlockHudAPI and WarlockHudAPI.MissingBarAction and WarlockHudAPI.MissingBarAction("demon")

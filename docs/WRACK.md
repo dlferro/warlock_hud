@@ -164,3 +164,15 @@ over 6 seconds, and pushback takes time off its end.
 
 The code is in `SpellFeedback/Warlock_Hud_CastTicks.lua`. The cast bar it
 draws on is `CastBar/Warlock_Hud_CastBar.lua`.
+
+## The Wrack timeline
+
+Grimoire also has a Wrack timeline: a bar of its own that shows while you channel Wrack, and for a moment after it stops. Turn it on or off, and style it, in Grimoire settings under Cast Bar, Wrack timeline. Move it with `/grim move` or Edit Mode. `/grimwrack` runs a sample over and over, with a pushback hit 3.5 sec in. `/grimwrack reset` puts it back in its default place.
+
+- The fill runs from Wrack's start to now. The white playhead is now, and the white end line is where Wrack ends.
+- Each bonus tick is a mark in its DoT's colour, with the DoT's icon above it. Bane of Agony's icon shows its stage. Ticks that have landed dim. Ticks close together take a second row of icons.
+- A shaded window is a stretch of at least one global cooldown with no bonus tick. Stop, cast one thing and restart Wrack inside it, and you lose nothing. The window you are in gets brighter and counts down.
+- With Nightfall up, the next window turns gold and the Shadow Bolt icon marks where it opens. The Nightfall sound setting plays a sound as that window opens.
+- Past the end line, dimmed, the timeline runs on for the lookahead (1.5 sec by default). The ticks there are due just after Wrack ends, and only count if you are channelling again by then.
+- Ember shading is channel time a pushback hit took away.
+- The numbers next to the bar are bonus ticks landed / due, then in ember the ticks pushback cost, and in amber the ticks due after the end.

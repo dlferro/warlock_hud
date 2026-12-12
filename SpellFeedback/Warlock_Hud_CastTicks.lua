@@ -104,26 +104,6 @@ local function Setting(key)
     local p = Profile()
     return not p or p[key] ~= false
 end
--- Wrack HUD (a separate addon, by Pewd) is Daniel's choice for Wrack: while
--- it is loaded Grimoire leaves the Wrack guide to it and only draws Wrack's
--- own ticks, unless "Use Wrack HUD for Wrack" is turned off.
-local WRACK_HUD_NAMES = { "ForeverWrackHUD", "WrackHUD", "Wrack_HUD", "WrackHud" }
-function M.WrackHudLoaded()
-    if ForeverWrackHUDDB ~= nil then return true end
-    for _, name in ipairs(WRACK_HUD_NAMES) do
-        local ok, loaded
-        if C_AddOns and C_AddOns.IsAddOnLoaded then
-            ok, loaded = pcall(C_AddOns.IsAddOnLoaded, name)
-        elseif IsAddOnLoaded then
-            ok, loaded = pcall(IsAddOnLoaded, name)
-        end
-        if ok and loaded then return true end
-    end
-    return false
-end
-function M.WrackGuideOn()
-    return not (Setting("wrackUseWrackHud") and M.WrackHudLoaded())
-end
 local function Enabled()
     return not (WarlockHudAPI and WarlockHudAPI.IsAddonEnabled)
         or WarlockHudAPI.IsAddonEnabled()
@@ -232,7 +212,8 @@ local function UpdateChannel()
 end
 
 -- Wrack's bonus ticks for a state: { t, dot, stage, k }, by time.
-local function BonusTicks(state)
+-- horizon: how far past Wrack's first end to look (default PAST_END).
+local function BonusTicks(state, horizon)
     local list = {}
     local on = state.dots or dotsOn[state.mob]
     if not on then return list end
@@ -242,7 +223,7 @@ local function BonusTicks(state)
             local steps = math.floor(entry.lasts / dot.every + 0.01)
             for k = 1, steps do
                 local t = entry.cast + (k - 0.5) * dot.every
-                if t > state.start and t <= state.firstFinish + PAST_END
+                if t > state.start and t <= state.firstFinish + (horizon or PAST_END)
                     and t <= entry.cast + entry.lasts then
                     local stage
                     if dot.stages then
@@ -257,6 +238,33 @@ local function BonusTicks(state)
     table.sort(list, function(a, b) return a.t < b.t end)
     return list
 end
+
+-- Windows: stretches of a global cooldown or more with no bonus tick, from
+-- the end of Wrack's own global cooldown to its end, as { from, to }. The
+-- last one closes a global cooldown before the first tick past the end, so
+-- a recast in it still catches that tick.
+function M.Gaps(state, ticks)
+    local finish = state.finish
+    local gaps, from, after = {}, state.start + GCD, nil
+    for _, tick in ipairs(ticks) do
+        if tick.t > finish then after = after or tick
+        else
+            if tick.t - from >= GCD then gaps[#gaps + 1] = { from, tick.t } end
+            if tick.t > from then from = tick.t end
+        end
+    end
+    local close = finish
+    if after then close = math.min(finish, after.t - GCD) end
+    if close - from >= GCD then gaps[#gaps + 1] = { from, close } end
+    return gaps
+end
+
+-- For the Wrack timeline (Wrack/Warlock_Hud_WrackTimeline.lua).
+M.GCD, M.CLOSE = GCD, CLOSE
+M.BonusTicks = BonusTicks
+function M.Channel() return channel end
+function M.Nightfall(state) return NightfallUp(state) end
+function M.NightfallTexture() return NightfallTexture() end
 
 ---------------------------------------------------------------------------
 -- Bars and their overlays
@@ -477,14 +485,14 @@ local function Draw(frame, bar, state, now)
                 -- (passed)
             elseif i == last and gold then
                 Mark(frame, x, h, 3, lr, lg, lb, 1)
-            elseif state.wrack and M.WrackGuideOn() then
+            elseif state.wrack then
                 Mark(frame, x, h, 2, tr, tg, tb, 0.45)
             else
                 Mark(frame, x, h, 2, tr, tg, tb, 0.85)
             end
         end
     end
-    if not state.wrack or not M.WrackGuideOn() then return true end
+    if not state.wrack then return true end
 
     local ticks = BonusTicks(state)
     if #ticks == 0 then return true end
@@ -504,16 +512,7 @@ local function Draw(frame, bar, state, now)
 
     -- Gaps: stretches of a global cooldown or more with no bonus tick.
     if Setting("wrackGaps") then
-        local gaps = {}
-        local from = state.start + GCD
-        for _, tick in ipairs(ticks) do
-            if tick.t > finish then break end
-            if tick.t - from >= GCD then gaps[#gaps + 1] = { from, tick.t } end
-            if tick.t > from then from = tick.t end
-        end
-        local close = finish
-        if stubTick then close = math.min(finish, stubTick.t - GCD) end
-        if close - from >= GCD then gaps[#gaps + 1] = { from, close } end
+        local gaps = M.Gaps(state, ticks)
         local nightfall = Setting("wrackNightfall") and NightfallUp(state)
         local nextGap
         local gapR, gapG, gapB = GapColor(bar)
@@ -682,6 +681,7 @@ local function SampleState(now)
     }
 end
 
+function M.Sample(now) return SampleState(now) end
 local function StartTest()
     local now = GetTime()
     testState = SampleState(now)

@@ -1480,6 +1480,30 @@ function missingBar.ScopeAllows(key)
     return inRaid or (IsInGroup and IsInGroup()) or false
 end
 
+-- A spec or talent change: the demon reminder, its plan and pick, and the
+-- Utility Bar's demon button follow the new tree. The client can report
+-- the new talents a moment after the event, so this runs now and again
+-- after half a second and two seconds, reading the tree fresh each time.
+function missingBar.TalentsChanged()
+    local function Redo()
+        traitCache.at = -1
+        if InCombatLockdown() then
+            missingBar.talentsPending = true
+            return
+        end
+        missingBar.talentsPending = nil
+        if missingBar.UpdateGroupBuffs then missingBar.UpdateGroupBuffs() end
+        if missingBar.Layout then missingBar.Layout() end
+        if WarlockHudUtilityBar and WarlockHudUtilityBar.Refresh then WarlockHudUtilityBar.Refresh() end
+        if WarlockHudFixitsChanged then WarlockHudFixitsChanged() end
+    end
+    Redo()
+    if C_Timer and C_Timer.After then
+        C_Timer.After(0.5, Redo)
+        C_Timer.After(2, Redo)
+    end
+end
+
 -- /grim debug demon: how the demon reminder picks its demon.
 function missingBar.DemonDebug()
     local function Say(text) print("|cff9482c9Grimoire demon:|r " .. text) end
@@ -2581,6 +2605,7 @@ local function UpdateGroupBuffs()
         breathHolder:Show()
     end
 end
+missingBar.UpdateGroupBuffs = UpdateGroupBuffs
 
 local function SetRangeColor(icon, inRange)
     if not icon then
@@ -4149,22 +4174,20 @@ events:SetScript("OnEvent", function(_, event)
         if not UpdateSpecProfile() then
             if not Rebuild() then pendingKnownRebuild = true end
         end
+        missingBar.TalentsChanged()
         return
     end
     if event == "SPELLS_CHANGED" or event == "PLAYER_TALENT_UPDATE"
         or event == "TRAIT_CONFIG_UPDATED" or event == "CHARACTER_POINTS_CHANGED"
         or event == "PLAYER_SPECIALIZATION_CHANGED" then
-        -- A talent change: read the tree again now, not from the cache.
-        if event ~= "SPELLS_CHANGED" then traitCache.at = -1 end
         if not Rebuild() then pendingKnownRebuild = true end
-        -- The demon and spec reminders follow the new talents.
-        if not InCombatLockdown() then
-            UpdateGroupBuffs()
-            if missingBar.Layout then missingBar.Layout() end
-        end
+        missingBar.TalentsChanged()
         return
     end
-    if event == "PLAYER_REGEN_ENABLED" then missingBar.inCombat = false end
+    if event == "PLAYER_REGEN_ENABLED" then
+        missingBar.inCombat = false
+        if missingBar.talentsPending then missingBar.TalentsChanged() end
+    end
     if event == "PLAYER_LOGIN" or event == "PLAYER_REGEN_ENABLED" then
         if pendingSpecRebuild or pendingKnownRebuild then
             if not Rebuild() then Build() end

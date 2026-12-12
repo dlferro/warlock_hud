@@ -726,6 +726,12 @@ function M.DrawSample(bar, w, h)
         overlays[bar] = nil
         samples[bar] = frame
         if not frame then return end
+        -- On the bar itself, so the sample hides with the settings page it
+        -- is on (hung off the window, it showed over every page).
+        frame:SetParent(bar)
+        frame:ClearAllPoints()
+        frame:SetAllPoints(bar)
+        frame:SetFrameLevel(bar:GetFrameLevel() + 10)
     end
     -- The size the bar was given, for before the game has laid it out.
     if w and h then frame.w, frame.h = w, h end

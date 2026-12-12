@@ -29,7 +29,7 @@ local sections = {
         hudFontFace="string", tapwiseFontFace="string", sayaadPick="string",
         manaBarFontFace="string",
         castTicks="boolean", castTicksGold="boolean", wrackBonus="boolean", wrackGaps="boolean",
-        wrackNightfall="boolean", wrackCount="boolean", wrackAgonyStages="boolean",
+        wrackNightfall="boolean", wrackCount="boolean", wrackAgonyStages="boolean", wrackUseWrackHud="boolean",
         cbEnabled="boolean", cbHideBlizzard="boolean", cbHideEllesmere="boolean",
         cbWidth="number", cbHeight="number", cbAlwaysShow="boolean", cbShowFail="boolean",
         cbTexture="string", cbClassColor="boolean", cbColor="string", cbChannelOwn="boolean",

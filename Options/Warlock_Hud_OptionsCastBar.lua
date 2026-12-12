@@ -191,24 +191,36 @@ function WarlockHudOptionsCastBar.Build(context)
 
     b:Section("Wrack guide", "While you channel Wrack, your Corruption, Siphon Life and Bane of Agony on that mob tick again halfway between their usual ticks. The guide shows those bonus ticks on the cast bar.")
     b:Note("While you channel Wrack, your Corruption, Siphon Life and Bane of Agony on that mob tick twice as fast: one extra tick halfway between their usual ones. The guide marks those bonus ticks on the cast bar, so you can see when to keep channelling and when to spend a global cooldown on something else. They are timed from your own casts of each DoT (the mob's auras are hidden in a fight), so a resisted DoT still shows marks. The preview above shows every mark.", 2)
+    -- Wrack HUD (a separate addon) takes over Wrack while it is loaded.
+    local function WrackHud()
+        return WarlockHudCastTicks and WarlockHudCastTicks.WrackHudLoaded and WarlockHudCastTicks.WrackHudLoaded()
+    end
     b:Row(
+        { type = "toggle", text = "Use Wrack HUD for Wrack", key = "wrackUseWrackHud", default = true, onChange = Saved,
+          tooltip = "While the Wrack HUD addon is loaded, Grimoire leaves the Wrack guide to it: Grimoire's cast bar shows only Wrack's own ticks, and Wrack HUD shows the bonus ticks, gaps and timeline. Turn off to keep Grimoire's guide as well."
+              .. (WrackHud() and "" or " Wrack HUD isn't loaded right now, so Grimoire's guide is on.") },
+        { type = "spacer" })
+    local guide = b:Under(function()
+        return Profile().wrackUseWrackHud == false or not WrackHud()
+    end)
+    guide:Row(
         { type = "toggle", text = "Wrack bonus ticks", key = "wrackBonus", default = true, onChange = Saved,
           tooltip = LEGEND[2][3] .. " " .. LEGEND[4][3] .. " " .. LEGEND[5][3] },
         { type = "toggle", text = "Wrack gaps", key = "wrackGaps", default = true, onChange = Saved,
           tooltip = LEGEND[6][3] })
-    b:Row(
+    guide:Row(
         { type = "toggle", text = "Nightfall over next gap", key = "wrackNightfall", default = true, onChange = Saved,
           hidden = function() return Profile().wrackGaps == false end, tooltip = LEGEND[7][3] },
         { type = "toggle", text = "Bonus tick count", key = "wrackCount", default = true, onChange = Saved,
           tooltip = LEGEND[8][3] })
-    b:Row(
+    guide:Row(
         { type = "color", text = "Gap colour", key = "cbGapColor", fallback = "9e6bff", onChange = Restyle,
           hidden = function() return Profile().wrackGaps == false end,
           tooltip = "The shaded gap bands. Right-click the square for the default violet." },
         { type = "toggle", text = "Stand out on a similar bar", key = "cbGapAuto", default = true, onChange = Saved,
           hidden = function() return Profile().wrackGaps == false end,
           tooltip = "When the cast bar is filled in a colour close to the gap colour (a violet bar and violet gaps), the gaps switch to a colour that stands out against it: cyan, white, orange or green." })
-    b:Row(
+    guide:Row(
         { type = "toggle", text = "Bane of Agony stages", key = "wrackAgonyStages", default = true, onChange = Saved,
           hidden = function() return Profile().wrackBonus == false end, tooltip = LEGEND[3][3] },
         { type = "spacer" })

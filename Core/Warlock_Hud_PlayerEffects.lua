@@ -1,7 +1,7 @@
 -- Static player buff and proc definitions. Runtime aura handling stays in
 -- Warlock_Hud.lua so Blizzard continues to own native aura presentation.
 WarlockHudPlayerEffects = {
-    CooldownKeys = { "healthstone", "soulstone", "fear", "banish", "conflagrate", "deathcoil", "shadowward", "soulfire", "feldomination", "torment", "suffering", "phaseshift", "lashofpain", "soothingkiss", "devourmagic", "spelllock", "racial1", "racial2", "demon" },
+    CooldownKeys = { "healthstone", "soulstone", "fear", "banish", "conflagrate", "deathcoil", "shadowward", "soulfire", "feldomination", "amplifycurse", "shadowburn", "howlofterror", "torment", "suffering", "phaseshift", "lashofpain", "soothingkiss", "devourmagic", "spelllock", "racial1", "racial2", "demon" },
     WarlockCooldowns = {
         { key = "deathcoil", name = "Death Coil",
             ids = { 27223, 17926, 17925, 6789 } },
@@ -11,6 +11,14 @@ WarlockHudPlayerEffects = {
             ids = { 17924, 6353 } },
         { key = "feldomination", name = "Fel Domination",
             ids = { 18708 } },
+        -- Talents: shown only once taken (the spell is then in your
+        -- spellbook; Forever's own IDs are found by name).
+        { key = "amplifycurse", name = "Amplify Curse",
+            ids = { 18288 } },
+        { key = "shadowburn", name = "Shadowburn",
+            ids = { 30546, 27263, 18871, 18870, 18869, 18868, 18867, 17877 } },
+        { key = "howlofterror", name = "Howl of Terror",
+            ids = { 17928, 5484 } },
     },
     PetCooldowns = {
         { key = "torment", name = "Torment" },

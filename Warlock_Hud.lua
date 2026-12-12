@@ -320,6 +320,23 @@ local KnownSpell = WarlockHudSpellbook.KnownSpell
 local LearnedAnySpell = WarlockHudSpellbook.LearnedAnySpell
 local KnowsDemonicBrand = WarlockHudSpellbook.KnowsDemonicBrand
 local PetSpellID = WarlockHudSpellbook.PetSpellID
+
+-- The known rank of a Cooldowns-row spell (WarlockCooldowns entry), or nil.
+-- Classic IDs first, then the spell's name, which also finds Forever's own
+-- IDs. A talent's spell is known only while the talent is taken.
+local function WarlockCooldownSpellID(spell)
+    for _, rankID in ipairs(spell.ids) do
+        if KnownSpellID(rankID) == true then return rankID end
+    end
+    if C_Spell and C_Spell.GetSpellIDForSpellIdentifier then
+        local ok, currentID = pcall(C_Spell.GetSpellIDForSpellIdentifier, spell.name)
+        if ok and type(currentID) == "number"
+            and not (issecretvalue and issecretvalue(currentID))
+            and KnownSpellID(currentID) == true then
+            return currentID
+        end
+    end
+end
 local DRAIN_SOUL_SPELL
 for _, spell in ipairs(SPELLS) do
     if spell.name == "Drain Soul" then DRAIN_SOUL_SPELL = spell; break end
@@ -394,16 +411,13 @@ local function VisibleOrder(order)
         elseif key == "conflagrate" then
             hasSpell = WarlockHudRowVisibility.ConflagrateSpellID() ~= nil
         elseif key == "deathcoil" or key == "shadowward"
-            or key == "soulfire" or key == "feldomination" then
+            or key == "soulfire" or key == "feldomination"
+            or key == "amplifycurse" or key == "shadowburn"
+            or key == "howlofterror" then
             hasSpell = false
             for _, spell in ipairs(WarlockHudPlayerEffects.WarlockCooldowns) do
                 if spell.key == key then
-                    for _, spellID in ipairs(spell.ids) do
-                        if KnownSpellID(spellID) == true then
-                            hasSpell = true
-                            break
-                        end
-                    end
+                    hasSpell = WarlockCooldownSpellID(spell) ~= nil
                     break
                 end
             end
@@ -3533,13 +3547,7 @@ local function Build()
     end
 
     for _, spell in ipairs(WarlockHudPlayerEffects.WarlockCooldowns) do
-        local spellID
-        for _, rankID in ipairs(spell.ids) do
-            if KnownSpellID(rankID) == true then
-                spellID = rankID
-                break
-            end
-        end
+        local spellID = WarlockCooldownSpellID(spell)
         local anchor, x, iconSize, _, iconHeight = RowPlacement(
             spell.key, mainOrder, cooldownOrder)
         if spellID and x then

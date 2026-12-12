@@ -69,7 +69,8 @@ local function Plain(value)
 end
 local function Enabled()
     local p = Profile()
-    return p and p.wrackTimeline ~= false
+    local CT = WarlockHudCastTicks
+    return p and (not (CT and CT.Where) or CT.Where() ~= "castbar")
         and (not (WarlockHudAPI and WarlockHudAPI.IsAddonEnabled) or WarlockHudAPI.IsAddonEnabled())
 end
 -- The bar's width: the cast bar's (less room for Wrack's icon) while
@@ -272,9 +273,9 @@ local function Draw(s, now, frozen)
     local ticks = CT.BonusTicks(s, look + 0.05)
 
     -- Windows to spend a global cooldown in.
-    if On("wtWindows") then
+    if On("wrackGaps") then
         local gaps = CT.Gaps(s, ticks)
-        local nightfall = On("wtNightfall") and CT.Nightfall(s)
+        local nightfall = On("wrackNightfall") and CT.Nightfall(s)
         local nextGap
         for _, gap in ipairs(gaps) do
             if gap[2] > now then
@@ -360,7 +361,7 @@ local function Draw(s, now, frozen)
         mark:SetPoint("BOTTOM", track, "BOTTOMLEFT", x, -1)
         if side ~= "none" then
             icons[#icons + 1] = { x = x, color = c, alpha = alpha, texture = DotIcon(tick.dot),
-                label = close and "!" or (tick.stage and On("wtAgonyStages") and tostring(tick.stage)) or "" }
+                label = close and "!" or (tick.stage and On("wrackAgonyStages") and tostring(tick.stage)) or "" }
         end
     end
     if side ~= "none" and #icons > 0 then
@@ -442,7 +443,7 @@ local function Draw(s, now, frozen)
             text:SetPoint("RIGHT", track, "RIGHT", -4, 0)
         end
     end
-    if On("wtCount") then
+    if On("wrackCount") then
         local text = Text(fontSize)
         local line = landed .. "/" .. (landed + due)
         if lostCount > 0 then line = line .. " |cffff6b3d-" .. lostCount .. "|r" end
@@ -632,7 +633,7 @@ function W.SetTesting(on)
     W.testing = on and true or false
     testStart = nil
     if not Enabled() and W.testing then
-        print("|cff9482c9Grimoire:|r the Wrack timeline is off (Cast Bar settings, Wrack timeline).")
+        print("|cff9482c9Grimoire:|r the Wrack timeline is off (Grimoire settings, Wrack: Show the Wrack guide on).")
     end
     W.Refresh()
 end

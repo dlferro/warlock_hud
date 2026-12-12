@@ -82,7 +82,7 @@ function WarlockHudOptionsCastBar.Build(context)
         { key = "right", label = "Right" }, { key = "none", label = "None" },
     }
 
-    b:Note("Grimoire's own cast bar, with the channel tick marks and the Wrack guide on it. Move it with Move below, /grim move or Edit Mode. Changes show at once.")
+    b:Note("Grimoire's own cast bar, with the channel tick marks on it (the Wrack guide has its own page, Wrack). Move it with Move below, /grim move or Edit Mode. Changes show at once.")
 
     b:Section("Cast bar")
     b:Card("Bar")
@@ -189,29 +189,55 @@ function WarlockHudOptionsCastBar.Build(context)
           swatch = { key = "cbLastTickColor", fallback = CB and CB.DefaultLastTickColor or "ffd133",
                      title = "Last tick colour", onChange = Restyle } })
 
-    b:Section("Wrack guide", "While you channel Wrack, your Corruption, Siphon Life and Bane of Agony on that mob tick again halfway between their usual ticks. The guide shows those bonus ticks on the cast bar.")
-    b:Note("While you channel Wrack, your Corruption, Siphon Life and Bane of Agony on that mob tick twice as fast: one extra tick halfway between their usual ones. The guide marks those bonus ticks on the cast bar, so you can see when to keep channelling and when to spend a global cooldown on something else. They are timed from your own casts of each DoT (the mob's auras are hidden in a fight), so a resisted DoT still shows marks. The preview above shows every mark.", 2)
+    -- Wrack has a page of its own (Grimoire - Wrack): the guide, its legend
+    -- and how-to, and the Wrack timeline. Built here as they share helpers.
+    local castBuilder = b
+    local wrackPanel = Panel("Grimoire - Wrack")
+    WarlockHudOptionsCastBar.WrackPanel = wrackPanel
+    b = UI.Builder(wrackPanel, -50)
+
+    -- One set of Wrack settings for both places it shows: the cast bar and
+    -- the Wrack timeline (wrackWhere; an old wrackTimeline = false means the
+    -- cast bar only).
+    local function Where() return WarlockHudCastTicks and WarlockHudCastTicks.Where and WarlockHudCastTicks.Where() or "both" end
+    local function OnCastBar() return Where() ~= "timeline" end
+    local function OnTimeline() return Where() ~= "castbar" end
+    local function Timeline() if WarlockHudWrackTimeline then WarlockHudWrackTimeline.Refresh() end end
+    local function TimelineSaved() MarkChanged(false); Timeline() end
+    local function Both() Saved(); Timeline() end
+    b:Section("Wrack guide", "While you channel Wrack, your Corruption, Siphon Life and Bane of Agony on that mob tick again halfway between their usual ticks. The guide shows those bonus ticks on the cast bar, on the Wrack timeline (a bar of its own), or both.")
+    b:Note("While you channel Wrack, your Corruption, Siphon Life and Bane of Agony on that mob tick twice as fast: one extra tick halfway between their usual ones. The guide marks those bonus ticks, so you can see when to keep channelling and when to spend a global cooldown on something else. They are timed from your own casts of each DoT (the mob's auras are hidden in a fight), so a resisted DoT still shows marks. These settings work for both the cast bar and the timeline.", 2)
     b:Row(
-        { type = "toggle", text = "Wrack bonus ticks", key = "wrackBonus", default = true, onChange = Saved,
-          tooltip = LEGEND[2][3] .. " " .. LEGEND[4][3] .. " " .. LEGEND[5][3] },
-        { type = "toggle", text = "Wrack gaps", key = "wrackGaps", default = true, onChange = Saved,
-          tooltip = LEGEND[6][3] })
-    b:Row(
-        { type = "toggle", text = "Nightfall over next gap", key = "wrackNightfall", default = true, onChange = Saved,
-          hidden = function() return Profile().wrackGaps == false end, tooltip = LEGEND[7][3] },
-        { type = "toggle", text = "Bonus tick count", key = "wrackCount", default = true, onChange = Saved,
+        { type = "dropdown", text = "Show the Wrack guide on", onChange = function()
+              local p = Profile()
+              p.wrackTimeline = nil -- the old timeline switch; Where covers it now
+              Both()
+          end,
+          values = { { key = "both", label = "Cast bar and timeline" }, { key = "castbar", label = "Cast bar only" },
+                     { key = "timeline", label = "Timeline only" } },
+          get = Where,
+          set = function(value) Profile().wrackWhere = value end,
+          tooltip = "Where the bonus ticks, windows and count show. The cast bar keeps Wrack's own tick marks either way." },
+        { type = "toggle", text = "Bonus tick count", key = "wrackCount", default = true, onChange = Both,
           tooltip = LEGEND[8][3] })
     b:Row(
-        { type = "color", text = "Gap colour", key = "cbGapColor", fallback = "9e6bff", onChange = Restyle,
+        { type = "toggle", text = "Windows (gaps)", key = "wrackGaps", default = true, onChange = Both,
+          tooltip = LEGEND[6][3] },
+        { type = "toggle", text = "Nightfall over next window", key = "wrackNightfall", default = true, onChange = Both,
+          hidden = function() return Profile().wrackGaps == false end, tooltip = LEGEND[7][3] })
+    b:Row(
+        { type = "toggle", text = "Bane of Agony stages", key = "wrackAgonyStages", default = true, onChange = Both,
+          tooltip = LEGEND[3][3] },
+        { type = "color", text = "Window colour", key = "cbGapColor", fallback = "9e6bff", onChange = function() Restyle(); Timeline() end,
           hidden = function() return Profile().wrackGaps == false end,
-          tooltip = "The shaded gap bands. Right-click the square for the default violet." },
+          tooltip = "The shaded windows, on the cast bar and the timeline. Right-click the square for the default violet." })
+    local onBar = b:Under(OnCastBar)
+    onBar:Row(
+        { type = "toggle", text = "Bonus tick marks on the cast bar", key = "wrackBonus", default = true, onChange = Saved,
+          tooltip = LEGEND[2][3] .. " " .. LEGEND[4][3] .. " " .. LEGEND[5][3] },
         { type = "toggle", text = "Stand out on a similar bar", key = "cbGapAuto", default = true, onChange = Saved,
           hidden = function() return Profile().wrackGaps == false end,
-          tooltip = "When the cast bar is filled in a colour close to the gap colour (a violet bar and violet gaps), the gaps switch to a colour that stands out against it: cyan, white, orange or green." })
-    b:Row(
-        { type = "toggle", text = "Bane of Agony stages", key = "wrackAgonyStages", default = true, onChange = Saved,
-          hidden = function() return Profile().wrackBonus == false end, tooltip = LEGEND[3][3] },
-        { type = "spacer" })
+          tooltip = "When the cast bar is filled in a colour close to the window colour (a violet bar and violet windows), the windows on it switch to a colour that stands out against it: cyan, white, orange or green." })
 
     -- The legend: a small sample of each mark, its name and what it means.
     b:Card("What the marks mean", "Every mark the Wrack guide draws. docs/WRACK.md in the addon folder has the long version.")
@@ -317,7 +343,7 @@ function WarlockHudOptionsCastBar.Build(context)
         text:SetJustifyV("TOP")
         text:SetHeight(ROW - 18)
         text:SetText(entry[3])
-        UI.IndexSetting(panel, legend, entry[2], entry[3], "Wrack guide")
+        UI.IndexSetting(wrackPanel, legend, entry[2], entry[3], "Wrack guide")
     end
     b:EndCard()
     -- How to play with the marks: the short version of docs/WRACK.md.
@@ -339,7 +365,7 @@ function WarlockHudOptionsCastBar.Build(context)
         text:SetJustifyV("TOP")
         text:SetHeight(STEP - 18)
         text:SetText(entry[2])
-        UI.IndexSetting(panel, steps, entry[1], entry[2], "Wrack guide")
+        UI.IndexSetting(wrackPanel, steps, entry[1], entry[2], "Wrack guide")
     end
     b:EndCard()
     b:Buttons({ { text = "Test Wrack", width = 120,
@@ -347,47 +373,30 @@ function WarlockHudOptionsCastBar.Build(context)
         onClick = function() if WarlockHudCastTicks then WarlockHudCastTicks.Test() end end } })
 
     -- The Wrack timeline: a bar of its own (Wrack/Warlock_Hud_WrackTimeline.lua).
-    local function Timeline() if WarlockHudWrackTimeline then WarlockHudWrackTimeline.Refresh() end end
-    local function TimelineSaved() MarkChanged(false); Timeline() end
-    b:Section("Wrack timeline", "A bar of its own while you channel Wrack: the channel left to right, each bonus tick with its DoT's icon, the windows to spend a global cooldown in, and what comes just after Wrack ends.")
-    b:Note("Bonus ticks show as a mark in the DoT's colour with its icon above (Bane of Agony's shows its stage); landed ones dim. A shaded window is a stretch of a global cooldown or more with no bonus tick: stop, cast one thing (a DoT running out, Life Tap, Shadow Bolt) and restart Wrack there without losing a tick; the one you are in brightens and counts down. With Nightfall up, the next window turns gold with the Shadow Bolt icon. Past the white end line, dimmed, are the ticks due just after Wrack ends: recast straight away to keep them. Ember shading is time pushback took off. The numbers: bonus ticks landed / due, then -lost to pushback and +due after the end.", 2)
-    local wt = b:Under(function() return Profile().wrackTimeline ~= false end)
-    b:Row(
-        { type = "toggle", text = "Wrack timeline", key = "wrackTimeline", default = true, onChange = TimelineSaved,
-          tooltip = "Shows while you channel Wrack, and for a moment after it stops. Move it with /grim move or Edit Mode." },
+    -- What it marks is set in the Wrack guide section above; this is its look.
+    b:Section("Wrack timeline", "A bar of its own while you channel Wrack: the channel left to right, each bonus tick with its DoT's icon, the windows to spend a global cooldown in, and what comes just after Wrack ends. What it marks is set under Wrack guide, above.")
+    b:Note("Bonus ticks show as a mark in the DoT's colour with its icon above; landed ones dim. The window you are in brightens and counts down. Past the white end line, dimmed, are the ticks due just after Wrack ends: recast straight away to keep them. Ember shading is time pushback took off. The numbers: bonus ticks landed / due, then -lost to pushback and +due after the end.", 2)
+    local wt = b:Under(OnTimeline)
+    b:Under(function() return not OnTimeline() end):Note("The timeline is off: set Show the Wrack guide on, above, to the timeline or both.", 2)
+    wt:Row(
         { type = "toggle", text = "Wrack's own ticks", key = "wtTicks", default = true, onChange = TimelineSaved,
-          hidden = function() return Profile().wrackTimeline == false end,
-          tooltip = "Faint lines at Wrack's six ticks." })
-    wt:Row(
-        { type = "toggle", text = "Windows", key = "wtWindows", default = true, onChange = TimelineSaved,
-          tooltip = "Shaded stretches of a global cooldown or more with no bonus tick, with the seconds each has left." },
-        { type = "toggle", text = "Nightfall", key = "wtNightfall", default = true, onChange = TimelineSaved,
-          hidden = function() return Profile().wtWindows == false end,
-          tooltip = "With Shadow Bolt instant, the next window turns gold with the Shadow Bolt icon where it opens." })
-    wt:Row(
-        { type = "toggle", text = "Nightfall sound", key = "wtNightfallSound", default = false, onChange = TimelineSaved,
-          hidden = function() return Profile().wtWindows == false or Profile().wtNightfall == false end,
-          tooltip = "A sound as a gold Nightfall window opens: cast the instant Shadow Bolt now." },
+          tooltip = "Faint lines at Wrack's six ticks." },
         { type = "toggle", text = "Pushback", key = "wtPushback", default = true, onChange = TimelineSaved,
           tooltip = "Ember shading over the time a hit took off the channel." })
     wt:Row(
         { type = "toggle", text = "Countdown", key = "wtCountdown", default = true, onChange = TimelineSaved,
-          tooltip = "Seconds left in the channel, at the timeline's start edge." },
-        { type = "toggle", text = "Bonus tick count", key = "wtCount", default = true, onChange = TimelineSaved,
-          tooltip = "Bonus ticks landed / due, then in ember the ticks pushback cost and in amber those due just after Wrack ends." })
-    wt:Row(
-        { type = "toggle", text = "Bane of Agony stages", key = "wtAgonyStages", default = true, onChange = TimelineSaved,
-          tooltip = "Bane of Agony's icons show its stage, 1 to 3: it hits harder in each." },
-        { type = "toggle", text = "Right to left", key = "wtReverse", default = false, onChange = TimelineSaved,
-          tooltip = "Run the timeline from right to left." })
+          tooltip = "Time left in the channel, inside the bar's far end." },
+        { type = "toggle", text = "Nightfall sound", key = "wtNightfallSound", default = false, onChange = TimelineSaved,
+          hidden = function() return Profile().wrackGaps == false or Profile().wrackNightfall == false end,
+          tooltip = "A sound as a gold Nightfall window opens: cast the instant Shadow Bolt now." })
     wt:Row(
         { type = "dropdown", text = "Icons", onChange = TimelineSaved,
           values = { { key = "above", label = "Above the bar" }, { key = "below", label = "Below the bar" }, { key = "none", label = "None" } },
           get = function() local v = Profile().wtIcons return (v == "below" or v == "none") and v or "above" end,
           set = function(value) Profile().wtIcons = value end,
-          tooltip = "Where each bonus tick's DoT icon sits. Ticks close together take a second row." },
-        { type = "toggle", text = "Border", key = "wtBorder", default = true, onChange = TimelineSaved,
-          tooltip = "A thin dark edge round the bar." })
+          tooltip = "Where each bonus tick's DoT icon sits. Icons of ticks close together sit side by side." },
+        { type = "toggle", text = "Right to left", key = "wtReverse", default = false, onChange = TimelineSaved,
+          tooltip = "Run the timeline from right to left." })
     wt:Row(
         { type = "toggle", text = "Match the cast bar's width", key = "wtMatchCastBar", default = true, onChange = TimelineSaved,
           tooltip = "The timeline, with Wrack's icon, is as wide as Grimoire's cast bar (Width, above), so the two line up. Turn off to set its own width." },
@@ -395,7 +404,8 @@ function WarlockHudOptionsCastBar.Build(context)
           hidden = function() return Profile().wtMatchCastBar ~= false end })
     wt:Row(
         { type = "slider", text = "Bar height", key = "wtHeight", default = 16, min = 8, max = 32, onChange = TimelineSaved },
-        { type = "spacer" })
+        { type = "toggle", text = "Border", key = "wtBorder", default = true, onChange = TimelineSaved,
+          tooltip = "A thin dark edge round the bar." })
     wt:Row(
         { type = "slider", text = "Icon size", key = "wtIconSize", default = 18, min = 10, max = 32, onChange = TimelineSaved,
           hidden = function() return Profile().wtIcons == "none" end },
@@ -413,6 +423,20 @@ function WarlockHudOptionsCastBar.Build(context)
     })
 
     b:Buttons({
+        UI.ResetButton("Wrack", function()
+            local p = Profile()
+            for _, key in ipairs({ "wrackWhere", "wrackBonus", "wrackGaps", "wrackNightfall", "wrackCount",
+                    "wrackAgonyStages", "wrackTimeline", "cbGapColor", "cbGapAuto", "wtTicks", "wtNightfallSound",
+                    "wtPushback", "wtCountdown", "wtReverse", "wtIcons", "wtBorder", "wtMatchCastBar", "wtWidth",
+                    "wtHeight", "wtIconSize", "wtLookahead" }) do
+                p[key] = nil
+            end
+            Restyle()
+            Timeline()
+        end),
+    })
+    b = castBuilder
+    b:Buttons({
         UI.ResetButton("Cast Bar", function()
             local p = Profile()
             for key in pairs(p) do
@@ -420,12 +444,7 @@ function WarlockHudOptionsCastBar.Build(context)
                     p[key] = nil
                 end
             end
-            for _, key in ipairs({ "castTicks", "castTicksGold", "wrackBonus", "wrackGaps",
-                    "wrackNightfall", "wrackCount", "wrackAgonyStages", "wrackTimeline", "wtTicks", "wtWindows",
-                    "wtNightfall", "wtNightfallSound", "wtPushback", "wtCountdown", "wtCount", "wtAgonyStages",
-                    "wtReverse", "wtIcons", "wtBorder", "wtMatchCastBar", "wtWidth", "wtHeight", "wtIconSize", "wtLookahead" }) do
-                p[key] = nil
-            end
+            for _, key in ipairs({ "castTicks", "castTicksGold" }) do p[key] = nil end
             Restyle()
             if WarlockHudWrackTimeline then WarlockHudWrackTimeline.Refresh() end
             MarkChanged(false)
@@ -434,7 +453,7 @@ function WarlockHudOptionsCastBar.Build(context)
 
     -- Preview: the bar as styled, 2.4 sec into a sample Wrack with every mark.
     if WarlockHudSettingsWindow and WarlockHudSettingsWindow.SetPreview and CB then
-        WarlockHudSettingsWindow.SetPreview("castbar", {
+        local function Spec() return {
             height = 96,
             build = function(frame)
                 frame.sample = CB.NewBar(frame)
@@ -455,7 +474,9 @@ function WarlockHudOptionsCastBar.Build(context)
                     WarlockHudCastTicks.DrawSample(frame.sample.bar, frame.sample.barW, frame.sample.barH)
                 end
             end,
-        })
+        } end
+        WarlockHudSettingsWindow.SetPreview("castbar", Spec())
+        WarlockHudSettingsWindow.SetPreview("wrack", Spec())
     end
     return panel
 end

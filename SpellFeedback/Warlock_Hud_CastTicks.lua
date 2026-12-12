@@ -104,6 +104,15 @@ local function Setting(key)
     local p = Profile()
     return not p or p[key] ~= false
 end
+-- Where the Wrack guide shows: "both", "castbar" or "timeline" (the
+-- Wrack timeline). An older "Wrack timeline" switch turned off = cast bar.
+function M.Where()
+    local p = Profile()
+    local where = p and p.wrackWhere
+    if where == "both" or where == "castbar" or where == "timeline" then return where end
+    if p and p.wrackTimeline == false then return "castbar" end
+    return "both"
+end
 local function Enabled()
     return not (WarlockHudAPI and WarlockHudAPI.IsAddonEnabled)
         or WarlockHudAPI.IsAddonEnabled()
@@ -485,14 +494,14 @@ local function Draw(frame, bar, state, now)
                 -- (passed)
             elseif i == last and gold then
                 Mark(frame, x, h, 3, lr, lg, lb, 1)
-            elseif state.wrack then
+            elseif state.wrack and M.Where() ~= "timeline" then
                 Mark(frame, x, h, 2, tr, tg, tb, 0.45)
             else
                 Mark(frame, x, h, 2, tr, tg, tb, 0.85)
             end
         end
     end
-    if not state.wrack then return true end
+    if not state.wrack or M.Where() == "timeline" then return true end
 
     local ticks = BonusTicks(state)
     if #ticks == 0 then return true end

@@ -1344,10 +1344,14 @@ SettingsWindow.AddPage("bars", "HUD Block", "HUD", WarlockHudOptionsBlock.Build(
     Profile = Profile, MarkChanged = MarkChanged, refreshers = refreshers,
 }))
 
--- Cast Bar page: Grimoire's cast bar, channel ticks and the Wrack guide.
+-- Cast Bar page: Grimoire's cast bar and channel ticks.
 SettingsWindow.AddPage("castbar", "Cast Bar", "HUD", WarlockHudOptionsCastBar.Build({
     Panel = Panel, Profile = Profile, MarkChanged = MarkChanged, refreshers = refreshers,
 }))
+-- Wrack page: the Wrack guide and the Wrack timeline (built with the Cast Bar page).
+if WarlockHudOptionsCastBar.WrackPanel then
+    SettingsWindow.AddPage("wrack", "Wrack", "HUD", WarlockHudOptionsCastBar.WrackPanel)
+end
 
 -- Utility Bar page: show it, and order or hide its buttons.
 local utilityPanel = Panel("Grimoire - Shard Orb & Utility Bar")

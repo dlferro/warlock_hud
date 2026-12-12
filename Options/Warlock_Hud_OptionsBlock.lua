@@ -45,7 +45,7 @@ function WarlockHudOptionsBlock.Build(context)
         return { title = title, rows = rows }
     end
 
-    b:Note("Mana bar, Target DoTs and Cooldowns stacked as one block. Move it by dragging Target DoTs in Edit Mode or /grim move. The cast bar, its ticks and the Wrack guide are on the Cast Bar page.")
+    b:Note("Mana bar, Target DoTs and Cooldowns stacked as one block. Move it by dragging Target DoTs in Edit Mode or /grim move. The cast bar and its ticks are on the Cast Bar page, the Wrack guide on the Wrack page.")
 
     b:Section("Layout")
     b:Row(
@@ -118,7 +118,7 @@ function WarlockHudOptionsBlock.Build(context)
 
     b:Buttons({
         { text = "Cast Bar settings", width = 150,
-          tooltip = "Grimoire's cast bar, its channel ticks and the Wrack guide.",
+          tooltip = "Grimoire's cast bar and its channel ticks. The Wrack guide has its own page.",
           onClick = function() WarlockHudSettingsWindow.Open("castbar") end },
         UI.ResetButton("HUD Block", function()
             local p = Profile()

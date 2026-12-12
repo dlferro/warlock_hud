@@ -453,7 +453,7 @@ function WarlockHudOptionsCastBar.Build(context)
 
     -- Preview: the bar as styled, 2.4 sec into a sample Wrack with every mark.
     if WarlockHudSettingsWindow and WarlockHudSettingsWindow.SetPreview and CB then
-        local function Spec() return {
+        local function Spec(plain) return {
             height = 96,
             build = function(frame)
                 frame.sample = CB.NewBar(frame)
@@ -471,11 +471,11 @@ function WarlockHudOptionsCastBar.Build(context)
                 frame.sample:ClearAllPoints()
                 frame.sample:SetPoint("CENTER", frame, "CENTER", -20, -10)
                 if WarlockHudCastTicks and WarlockHudCastTicks.DrawSample then
-                    WarlockHudCastTicks.DrawSample(frame.sample.bar, frame.sample.barW, frame.sample.barH)
+                    WarlockHudCastTicks.DrawSample(frame.sample.bar, frame.sample.barW, frame.sample.barH, plain)
                 end
             end,
         } end
-        WarlockHudSettingsWindow.SetPreview("castbar", Spec())
+        WarlockHudSettingsWindow.SetPreview("castbar", Spec(true))
         WarlockHudSettingsWindow.SetPreview("wrack", Spec())
     end
     return panel

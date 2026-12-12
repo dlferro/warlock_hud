@@ -727,7 +727,8 @@ end
 -- A still sample of every Wrack mark on any bar (the settings preview):
 -- 2.4 sec into a 6 sec Wrack. Not touched by the live driver.
 local samples = {}
-function M.DrawSample(bar, w, h)
+-- plain: only the channel ticks, no Wrack guide (the Cast Bar page).
+function M.DrawSample(bar, w, h, plain)
     if not bar then return end
     local frame = samples[bar]
     if not frame then
@@ -745,6 +746,7 @@ function M.DrawSample(bar, w, h)
     -- The size the bar was given, for before the game has laid it out.
     if w and h then frame.w, frame.h = w, h end
     local state = SampleState(0)
+    if plain then state.wrack = false end
     if Draw(frame, bar, state, 2.4) then frame:Show() else frame:Hide() end
 end
 

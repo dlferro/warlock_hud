@@ -1503,7 +1503,7 @@ SettingsWindow.AddPage("sharing", "Share Settings", "Profiles", sharingPanel)
 SettingsWindow.Arrange({
     { nil, { "overview" } },
     { "Grimoire", { "general", "utilitybar", "shards", "stones", "buffs", "pethealth", "tapwise" } },
-    { "Timers", { "bars", "castbar", "auras", "cooldowns", "multitarget", "procs" } },
+    { "Timers", { "bars", "castbar", "wrack", "auras", "cooldowns", "multitarget", "procs" } },
     { "Group play", { "summons", "raidtools", "notifications" } },
     { "More", { "review", "profiles", "sharing" } },
 })

@@ -389,8 +389,13 @@ function WarlockHudOptionsCastBar.Build(context)
         { type = "toggle", text = "Border", key = "wtBorder", default = true, onChange = TimelineSaved,
           tooltip = "A thin dark edge round the bar." })
     wt:Row(
-        { type = "slider", text = "Width", key = "wtWidth", default = 300, min = 160, max = 600, onChange = TimelineSaved },
-        { type = "slider", text = "Bar height", key = "wtHeight", default = 16, min = 8, max = 32, onChange = TimelineSaved })
+        { type = "toggle", text = "Match the cast bar's width", key = "wtMatchCastBar", default = true, onChange = TimelineSaved,
+          tooltip = "The timeline, with Wrack's icon, is as wide as Grimoire's cast bar (Width, above), so the two line up. Turn off to set its own width." },
+        { type = "slider", text = "Width", key = "wtWidth", default = 300, min = 160, max = 600, onChange = TimelineSaved,
+          hidden = function() return Profile().wtMatchCastBar ~= false end })
+    wt:Row(
+        { type = "slider", text = "Bar height", key = "wtHeight", default = 16, min = 8, max = 32, onChange = TimelineSaved },
+        { type = "spacer" })
     wt:Row(
         { type = "slider", text = "Icon size", key = "wtIconSize", default = 18, min = 10, max = 32, onChange = TimelineSaved,
           hidden = function() return Profile().wtIcons == "none" end },
@@ -418,7 +423,7 @@ function WarlockHudOptionsCastBar.Build(context)
             for _, key in ipairs({ "castTicks", "castTicksGold", "wrackBonus", "wrackGaps",
                     "wrackNightfall", "wrackCount", "wrackAgonyStages", "wrackTimeline", "wtTicks", "wtWindows",
                     "wtNightfall", "wtNightfallSound", "wtPushback", "wtCountdown", "wtCount", "wtAgonyStages",
-                    "wtReverse", "wtIcons", "wtBorder", "wtWidth", "wtHeight", "wtIconSize", "wtLookahead" }) do
+                    "wtReverse", "wtIcons", "wtBorder", "wtMatchCastBar", "wtWidth", "wtHeight", "wtIconSize", "wtLookahead" }) do
                 p[key] = nil
             end
             Restyle()

@@ -32,6 +32,8 @@ local W = WarlockHudWrackTimeline
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local LINGER = 1.2         -- seconds the timeline stays after Wrack stops
 local TEST_LOOP = 8        -- the test sample restarts this often
+local ELBOW = 5           -- leader lines bend this far above the bar
+local LIFT = 11           -- icons sit this far above the bar
 local FILL = { 0.46, 0.27, 0.78 }
 local GOLD = { 1, 0.82, 0.2 }
 local EMBER = { 1, 0.42, 0.24 }
@@ -70,7 +72,16 @@ local function Enabled()
     return p and p.wrackTimeline ~= false
         and (not (WarlockHudAPI and WarlockHudAPI.IsAddonEnabled) or WarlockHudAPI.IsAddonEnabled())
 end
-function W.Width() return Num("wtWidth", 300, 160, 600) end
+-- The bar's width: the cast bar's (less room for Wrack's icon) while
+-- "Match the cast bar's width" is on, so the two line up; otherwise its own.
+function W.Width()
+    local p = Profile()
+    if p and p.wtMatchCastBar ~= false then
+        local cast = math.max(60, math.min(600, tonumber(p.cbWidth) or 240))
+        return math.max(100, cast - (Num("wtHeight", 16, 8, 32) + 7))
+    end
+    return Num("wtWidth", 300, 160, 600)
+end
 function W.Height() return Num("wtHeight", 16, 8, 32) end
 function W.IconSize() return Num("wtIconSize", 18, 10, 32) end
 function W.Lookahead() return Num("wtLookahead", 1.5, 0, 3) end
@@ -83,6 +94,17 @@ end
 local function Reversed()
     local p = Profile()
     return p and p.wtReverse == true
+end
+
+local wrackTexture
+function W.WrackTexture()
+    if wrackTexture then return wrackTexture end
+    local CT = WarlockHudCastTicks
+    if C_Spell and C_Spell.GetSpellTexture and CT and CT.WrackID then
+        local ok, value = pcall(C_Spell.GetSpellTexture, CT.WrackID)
+        if ok and Plain(value) and value then wrackTexture = value end
+    end
+    return wrackTexture or "Interface\\Icons\\Spell_Shadow_AbominationExplosion"
 end
 
 local iconCache = {}
@@ -160,6 +182,34 @@ local function Icon()
 end
 
 ---------------------------------------------------------------------------
+-- Icons in one row: each wants to sit at its tick (item.x). Icons closer
+-- than `gap` join a group, laid side by side and centred on the average of
+-- where they want to be, kept between lo and hi. Sets item.at.
+---------------------------------------------------------------------------
+function W.Spread(items, gap, lo, hi)
+    table.sort(items, function(a, b) return a.x < b.x end)
+    local groups = {}
+    for _, item in ipairs(items) do
+        groups[#groups + 1] = { item }
+        while true do
+            -- Centre the last group on where its icons want to be.
+            local last = groups[#groups]
+            local sum = 0
+            for i, member in ipairs(last) do sum = sum + member.x - (i - 1) * gap end
+            last.at = math.max(lo, math.min(hi - (#last - 1) * gap, sum / #last))
+            -- Merge it into the group before while they run into each other.
+            local prev = groups[#groups - 1]
+            if not prev or last.at - (prev.at + (#prev - 1) * gap) >= gap then break end
+            for _, member in ipairs(last) do prev[#prev + 1] = member end
+            groups[#groups] = nil
+        end
+    end
+    for _, group in ipairs(groups) do
+        for i, member in ipairs(group) do member.at = group.at + (i - 1) * gap end
+    end
+end
+
+---------------------------------------------------------------------------
 -- Drawing one moment of a Wrack state.
 ---------------------------------------------------------------------------
 local function Gradient(tex, r, g, b, a1, a2)
@@ -192,6 +242,7 @@ local function Draw(s, now, frozen)
         tex:SetPoint("BOTTOMRIGHT", track, "BOTTOMLEFT", math.max(x1, x2), bottom or 0)
     end
     local finish = s.finish
+    local icons = {}
     local playT = math.min(now, finish)
 
     -- Lookahead past Wrack's first end: dimmed, projected time.
@@ -260,21 +311,10 @@ local function Draw(s, now, frozen)
                 end
             end
         end
-        if nightfall and nextGap then
-            local size = W.IconSize()
-            local x = X(math.max(nextGap[1], now))
-            local icon = Icon()
-            icon:SetSize(size, size)
-            icon.edge:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.75 + 0.25 * math.sin(now * 5))
-            icon.tex:SetTexture(CT.NightfallTexture())
-            icon.label:SetText("")
-            local side = IconSide()
-            if side == "below" then
-                icon:SetPoint("TOP", track, "BOTTOMLEFT", x, -3 - size - 2)
-            else
-                icon:SetPoint("BOTTOM", track, "TOPLEFT", x, 3 + (side == "above" and size + 2 or 0))
-            end
-            icon:SetFrameLevel(track:GetFrameLevel() + 6)
+        if nightfall and nextGap and IconSide() ~= "none" then
+            icons[#icons + 1] = { x = X(math.max(nextGap[1], now)), color = GOLD, alpha = 1,
+                edgeAlpha = 0.75 + 0.25 * math.sin(now * 5), texture = CT.NightfallTexture(),
+                label = "", nightfall = true }
         end
     end
 
@@ -292,11 +332,11 @@ local function Draw(s, now, frozen)
         end
     end
 
-    -- Bonus ticks: a mark in the DoT's colour and its icon.
+    -- Bonus ticks: a mark in the DoT's colour, and its icon in one row over
+    -- the bar. Icons that would overlap sit side by side, centred over their
+    -- ticks, each joined to its tick by a bent leader line.
     local side = IconSide()
-    local size = W.IconSize()
     local landed, due, lostCount, after = 0, 0, 0, 0
-    local lastX = { -999, -999 }
     for _, tick in ipairs(ticks) do
         local beforeEnd = tick.t <= finish + CT.CLOSE
         if beforeEnd and tick.t <= now then landed = landed + 1 end
@@ -319,32 +359,44 @@ local function Draw(s, now, frozen)
         mark:SetPoint("TOP", track, "TOPLEFT", x, 1)
         mark:SetPoint("BOTTOM", track, "BOTTOMLEFT", x, -1)
         if side ~= "none" then
-            -- Two rows, so icons close together don't cover each other.
-            local row = 1
-            if math.abs(x - lastX[1]) < size + 1 and math.abs(x - lastX[2]) >= size + 1 then row = 2 end
-            lastX[row] = x
-            local offset = 3 + (row - 1) * (size + 2)
+            icons[#icons + 1] = { x = x, color = c, alpha = alpha, texture = DotIcon(tick.dot),
+                label = close and "!" or (tick.stage and On("wtAgonyStages") and tostring(tick.stage)) or "" }
+        end
+    end
+    if side ~= "none" and #icons > 0 then
+        local size = W.IconSize()
+        W.Spread(icons, size + 2, size / 2, w - size / 2)
+        local below = side == "below"
+        local sign = below and -1 or 1
+        local edgePoint = below and "BOTTOMLEFT" or "TOPLEFT"
+        local function Seg(color, alpha, x1, y1, x2, y2)
+            local seg = Line("ARTWORK", 3)
+            seg:SetColorTexture(color[1], color[2], color[3], 0.85 * alpha)
+            seg:SetPoint("BOTTOMLEFT", track, edgePoint, math.min(x1, x2) - 0.5, sign > 0 and math.min(y1, y2) or -math.max(y1, y2))
+            seg:SetPoint("TOPRIGHT", track, edgePoint, math.max(x1, x2) + 0.5, sign > 0 and math.max(y1, y2) or -math.min(y1, y2))
+        end
+        for _, item in ipairs(icons) do
             local icon = Icon()
             icon:SetSize(size, size)
-            icon:SetFrameLevel(track:GetFrameLevel() + 4)
-            icon.edge:SetColorTexture(c[1], c[2], c[3], 1)
-            icon.tex:SetTexture(DotIcon(tick.dot))
-            icon:SetAlpha(alpha)
-            local label = close and "!" or (tick.stage and On("wtAgonyStages") and tostring(tick.stage)) or ""
-            icon.label:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", math.max(8, size - 6), "OUTLINE")
-            icon.label:SetText(label)
+            icon:SetFrameLevel(track:GetFrameLevel() + (item.nightfall and 6 or 4))
+            icon.edge:SetColorTexture(item.color[1], item.color[2], item.color[3], item.edgeAlpha or 1)
+            icon.tex:SetTexture(item.texture)
+            icon:SetAlpha(item.alpha)
+            icon.label:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", math.max(9, size - 3), "THICKOUTLINE")
+            icon.label:SetText(item.label)
             icon.label:SetTextColor(1, 1, 1, 1)
-            local link = Line("ARTWORK", 3)
-            link:SetColorTexture(c[1], c[2], c[3], 0.6 * alpha)
-            link:SetWidth(1)
-            if side == "below" then
-                icon:SetPoint("TOP", track, "BOTTOMLEFT", x, -offset)
-                link:SetPoint("TOP", track, "BOTTOMLEFT", x, 0)
-                link:SetPoint("BOTTOM", icon, "TOP", 0, 0)
+            if below then
+                icon:SetPoint("TOP", track, "BOTTOMLEFT", item.at, -LIFT)
             else
-                icon:SetPoint("BOTTOM", track, "TOPLEFT", x, offset)
-                link:SetPoint("BOTTOM", track, "TOPLEFT", x, 0)
-                link:SetPoint("TOP", icon, "BOTTOM", 0, 0)
+                icon:SetPoint("BOTTOM", track, "TOPLEFT", item.at, LIFT)
+            end
+            -- The leader: up from the tick, across, and up to the icon.
+            if math.abs(item.at - item.x) < 1 then
+                Seg(item.color, item.alpha, item.x, 0, item.x, LIFT)
+            else
+                Seg(item.color, item.alpha, item.x, 0, item.x, ELBOW)
+                Seg(item.color, item.alpha, item.x, ELBOW - 1, item.at, ELBOW)
+                Seg(item.color, item.alpha, item.at, ELBOW, item.at, LIFT)
             end
         end
     end
@@ -362,20 +414,32 @@ local function Draw(s, now, frozen)
     head:SetPoint("BOTTOM", track, "BOTTOMLEFT", X(now), -4)
 
     local fontSize = math.max(9, math.min(13, h - 2))
+    -- Wrack's icon at the start edge, the time left inside the far end.
+    local wrackIcon = Icon()
+    wrackIcon:SetSize(h + 4, h + 4)
+    wrackIcon:SetFrameLevel(track:GetFrameLevel() + 4)
+    wrackIcon.edge:SetColorTexture(0, 0, 0, 1)
+    wrackIcon.tex:SetTexture(W.WrackTexture())
+    wrackIcon.label:SetText("")
+    if reversed then
+        wrackIcon:SetPoint("LEFT", track, "RIGHT", 3, 0)
+    else
+        wrackIcon:SetPoint("RIGHT", track, "LEFT", -3, 0)
+    end
     if On("wtCountdown") then
         local left = finish - now
-        local text = Text(fontSize + 1)
+        local text = Text(fontSize)
         if frozen then
             text:SetText(now < finish - 0.1 and "stopped" or "done")
             text:SetTextColor(0.8, 0.8, 0.85, 0.9)
         else
-            text:SetText(string.format("%.1f", math.max(0, left)))
+            text:SetText(string.format("%.1f / %.1fs", math.max(0, left), finish - s.start))
             text:SetTextColor(1, 0.95, 0.82, 1)
         end
         if reversed then
-            text:SetPoint("LEFT", track, "RIGHT", 5, 0)
+            text:SetPoint("LEFT", track, "LEFT", 4, 0)
         else
-            text:SetPoint("RIGHT", track, "LEFT", -5, 0)
+            text:SetPoint("RIGHT", track, "RIGHT", -4, 0)
         end
     end
     if On("wtCount") then
@@ -417,7 +481,7 @@ end
 local function Layout()
     local w, h, size = W.Width(), W.Height(), W.IconSize()
     local side = IconSide()
-    local rows = side == "none" and 0 or (size * 2 + 7)
+    local rows = side == "none" and 0 or (LIFT + size + 2)
     holder:SetSize(w, h + rows)
     track:ClearAllPoints()
     track:SetSize(w, h)
@@ -492,6 +556,11 @@ end
 
 local function Update()
     if not holder then return end
+    -- Sizes can change from other pages (the cast bar's width): lay out again.
+    if not InCombatLockdown() then
+        local sig = W.Width() .. ":" .. W.Height() .. ":" .. W.IconSize() .. ":" .. IconSide() .. ":" .. tostring(On("wtBorder"))
+        if sig ~= holder.sig then holder.sig = sig; Layout() end
+    end
     local now = GetTime()
     local CT = WarlockHudCastTicks
     local editing = WarlockHudPlace and WarlockHudPlace.Editing and WarlockHudPlace.Editing()

@@ -67,6 +67,12 @@ function WarlockHudOptionsGeneral.Build(context)
             end }
     end
     for index = 1, #cfgs, 2 do b:Row(cfgs[index], cfgs[index + 1]) end
+    b:Row({ type = "toggle", text = "Show borders",
+            tooltip = "The thin black edge round the HUD icons (Target DoTs, Cooldowns, Procs, buffs and consumes, the shard orb's pop-outs) and the mana bar. Saved immediately; the HUD redraws when it is safe.",
+            get = function() return Profile().showBorders ~= false end,
+            set = function(value) Profile().showBorders = (not value) and false or nil end,
+            onChange = function() MarkChanged() end },
+        { type = "spacer" })
 
     b:Section("Warnings")
     local function Marker(text, key)

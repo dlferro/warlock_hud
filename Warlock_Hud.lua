@@ -463,6 +463,12 @@ local function RowPlacement(key, mainOrder, utilityOrder)
     end
 end
 
+-- Show borders (General, Display behavior): off hides the 1 px black edges
+-- round the HUD icons. Sizes and positions stay the same; a toggle rebuilds.
+local function BordersShown()
+    return not profile or profile.showBorders ~= false
+end
+
 local function MakeBorder(anchor, x, iconSize, iconHeight)
     iconSize = iconSize or ICON_SIZE
     iconHeight = iconHeight or iconSize
@@ -482,6 +488,7 @@ local function MakeBorder(anchor, x, iconSize, iconHeight)
         edge:SetSize(edgeInfo[2], edgeInfo[3])
         edge:SetPoint(edgeInfo[1], border, edgeInfo[1])
         edge:SetColorTexture(0, 0, 0, 1)
+        edge:SetShown(BordersShown())
     end
     return border
 end
@@ -498,6 +505,7 @@ local function MakeNativeButtonBorder(button, iconSize)
         edge:SetSize(edgeInfo[2], edgeInfo[3])
         edge:SetPoint(edgeInfo[1], button, edgeInfo[1], edgeInfo[4], edgeInfo[5])
         edge:SetColorTexture(0, 0, 0, 1)
+        edge:SetShown(BordersShown())
     end
 end
 

@@ -49,7 +49,7 @@ local sections = {
         enabled="boolmap", autoTrackedAuras="boolean", specAuraOverrides="boolmap", downrankIgnore="boolmap",
         specMainOrder="stringmap", orderSpec="string", consumeReminders="boolmap",
         showOutOfCombat="boolmap", defaultDotIcons="stringmap",
-        colorActiveDoTs="boolean", colorActiveConsumes="boolean", colorActiveBuffs="boolean",
+        colorActiveDoTs="boolean", colorActiveConsumes="boolean", colorActiveBuffs="boolean", showBorders="boolean",
         assignmentsEnabled="boolean", assignmentWarnings="boolean", assignmentWindowCompact="boolean",
         assignmentWindowWidth="number", assignmentWindowHeight="number",
         tapwiseEnabled="boolean", tapwiseShowDots="boolean", tapwiseShowTap="boolean",

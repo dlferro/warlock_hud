@@ -159,7 +159,7 @@ local function MakeBar(parentFrame)
     local overlay = CreateFrame("Frame", nil, frame)
     overlay:SetAllPoints(frame)
     overlay:SetFrameLevel(bar:GetFrameLevel() + 2)
-    frame.bar, frame.overlay, frame.back = bar, overlay, back
+    frame.bar, frame.overlay, frame.back, frame.edge = bar, overlay, back, edge
     return frame
 end
 
@@ -241,6 +241,8 @@ function bars.Attach()
     if profile.manaBarEnabled ~= false then
         BuildMana()
         StyleBar(mana, profile.manaBarTexture, profile.manaBarColor, bars.DefaultManaColor)
+        -- Show borders off: no black edge (the bar keeps its size and inset).
+        mana.edge:SetShown(profile.showBorders ~= false)
         mana:SetParent(row)
         mana:SetFrameLevel(row:GetFrameLevel() + 2)
         mana:ClearAllPoints()

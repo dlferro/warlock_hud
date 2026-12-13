@@ -52,11 +52,19 @@ local function NewIcon(parent)
     icon.text = icon:CreateFontString(nil, "OVERLAY")
     icon.text:SetPoint("CENTER", icon, "CENTER", 0, 0)
     icon.text:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 12, "OUTLINE")
+    icon.edge = edge
     icon:Hide()
     return icon
 end
 
+-- Show borders (General, Display behavior).
+local function BordersShown()
+    local p = Profile()
+    return not p or p.showBorders ~= false
+end
+
 local function PlaceIcon(icon, width, height, texture)
+    icon.edge:SetShown(BordersShown())
     icon:SetSize(width, height)
     icon.art:SetTexture(texture or 134400)
     icon.art:SetTexCoord(Coords(width, height))
@@ -79,7 +87,7 @@ local function NewBar(parent)
     local overlay = CreateFrame("Frame", nil, frame)
     overlay:SetAllPoints(frame)
     overlay:SetFrameLevel(bar:GetFrameLevel() + 2)
-    frame.bar, frame.back, frame.overlay = bar, back, overlay
+    frame.bar, frame.back, frame.overlay, frame.edge = bar, back, overlay, edge
     return frame
 end
 
@@ -243,6 +251,7 @@ local function UpdateHud(frame)
         mana:SetSize(barW, manaH)
         StyleBar(mana, p.manaBarTexture, p.manaBarColor,
             WarlockHudBars and WarlockHudBars.DefaultManaColor or "2a6fd6", 0.68)
+        mana.edge:SetShown(BordersShown())
         SetFont(mana.text, p.manaBarFontSize or Clamp(manaH + 3, 9, 16), "manaBarFontFace")
         mana.text:SetText(p.manaBarText ~= false and "4250" or "")
         PlaceText(mana.text, mana, p.manaBarTextPos or "top", p.manaBarTextX, p.manaBarTextY)

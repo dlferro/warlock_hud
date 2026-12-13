@@ -104,14 +104,15 @@ local function Setting(key)
     local p = Profile()
     return not p or p[key] ~= false
 end
--- Where the Wrack guide shows: "both", "castbar" or "timeline" (the
--- Wrack timeline). An older "Wrack timeline" switch turned off = cast bar.
+-- Where Wrack shows: "timeline" (the Wrack channel bar, in the cast
+-- bar's place while channelling) or "castbar" (marks on the cast bar). The
+-- older "both" is the channel bar now; an old timeline switch off = cast bar.
 function M.Where()
     local p = Profile()
     local where = p and p.wrackWhere
-    if where == "both" or where == "castbar" or where == "timeline" then return where end
+    if where == "castbar" or where == "timeline" then return where end
     if p and p.wrackTimeline == false then return "castbar" end
-    return "both"
+    return "timeline"
 end
 local function Enabled()
     return not (WarlockHudAPI and WarlockHudAPI.IsAddonEnabled)

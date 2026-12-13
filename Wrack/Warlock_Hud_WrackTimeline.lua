@@ -1,4 +1,5 @@
--- Wrack timeline: a bar of its own for Wrack's 6 second channel.
+-- Wrack channel bar (code name: the Wrack timeline): a bar just for Wrack's
+-- 6 second channel, in the cast bar's place while you channel it.
 --
 -- While you channel Wrack (WoW: Forever), your Corruption, Siphon Life and
 -- Bane of Agony on that mob tick again halfway between their usual ticks.
@@ -565,7 +566,7 @@ local function Make()
     shade:SetColorTexture(0, 0.65, 0.85, 0.25)
     local label = mover:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     label:SetPoint("BOTTOM", mover, "TOP", 0, 4)
-    label:SetText("Grimoire Wrack timeline")
+    label:SetText("Grimoire Wrack channel bar")
     mover:SetScript("OnDragStart", function()
         if not InCombatLockdown() and WarlockHudPlace then WarlockHudPlace.Begin(holder, "CENTER") end
     end)
@@ -689,13 +690,13 @@ end
 
 function W.SetTesting(on)
     if on and InCombatLockdown() then
-        print("|cff9482c9Grimoire:|r the Wrack timeline test can't start in combat.")
+        print("|cff9482c9Grimoire:|r the Wrack channel bar test can't start in combat.")
         return
     end
     W.testing = on and true or false
     testStart = nil
     if not Enabled() and W.testing then
-        print("|cff9482c9Grimoire:|r the Wrack timeline is off (Grimoire settings, Wrack: Show the Wrack guide on).")
+        print("|cff9482c9Grimoire:|r the Wrack channel bar is off (Grimoire settings, Wrack: Wrack shows on).")
     end
     W.Refresh()
 end
@@ -718,10 +719,10 @@ SlashCmdList.WARLOCKHUDWRACK = function(message)
     message = strtrim and strtrim(message or ""):lower() or ""
     if message == "reset" then
         W.ResetPosition()
-        print("|cff9482c9Grimoire:|r Wrack timeline moved back to its place.")
+        print("|cff9482c9Grimoire:|r Wrack channel bar moved back to its place.")
         return
     end
     W.ToggleTesting()
-    print("|cff9482c9Grimoire:|r Wrack timeline test " .. (W.testing and "on" or "off")
+    print("|cff9482c9Grimoire:|r Wrack channel bar test " .. (W.testing and "on" or "off")
         .. ". /grim move to place it; /grimwrack reset puts it back.")
 end

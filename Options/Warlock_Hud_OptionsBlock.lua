@@ -45,7 +45,7 @@ function WarlockHudOptionsBlock.Build(context)
         return { title = title, rows = rows }
     end
 
-    b:Note("Mana bar, Target DoTs and Cooldowns stacked as one block. Move it by dragging Target DoTs in Edit Mode or /grim move. The cast bar and its ticks are on the Cast Bar page, the Wrack guide on the Wrack page.")
+    b:Note("Mana bar, Target DoTs and Cooldowns stacked as one block. Move it by dragging Target DoTs in Edit Mode or /grim move. The cast bar and its ticks are on the Cast Bar page, Wrack on the Wrack page.")
 
     b:Section("Layout")
     b:Row(

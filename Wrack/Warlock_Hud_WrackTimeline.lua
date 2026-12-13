@@ -77,10 +77,16 @@ end
 -- Stacked on Grimoire's cast bar: while it is on, the timeline takes the
 -- cast bar's exact place (its bar, and Wrack's icon over its spell icon)
 -- and the cast bar hides while the timeline shows. Returns the cast bar.
-local function Stack()
+local function RealStack()
     local cb = WarlockHudCastBar
     local f = cb and cb.Frame and cb.Frame()
     if f and f.bar and f.barW and f.barH and f.barW > 20 then return f end
+end
+-- The settings preview draws as a bar of its own (never stacked).
+local previewing = false
+local function Stack()
+    if previewing then return nil end
+    return RealStack()
 end
 W.Stack = Stack
 
@@ -88,7 +94,7 @@ W.Stack = Stack
 -- cast bar's width (less room for Wrack's icon) while "Match the cast
 -- bar's width" is on, or its own.
 function W.Width()
-    local stack = Stack()
+    local stack = RealStack()
     if stack then return stack.barW end
     local p = Profile()
     if p and p.wtMatchCastBar ~= false then
@@ -98,7 +104,7 @@ function W.Width()
     return Num("wtWidth", 300, 160, 600)
 end
 function W.Height()
-    local stack = Stack()
+    local stack = RealStack()
     if stack then return stack.barH end
     return Num("wtHeight", 16, 8, 32)
 end
@@ -322,7 +328,7 @@ local function Draw(s, now, frozen)
                 end
                 -- The Nightfall sound, once, as its window opens.
                 if gold and inside and Profile().wtNightfallSound == true
-                    and soundFor ~= gap[1] and not frozen then
+                    and soundFor ~= gap[1] and not frozen and not previewing then
                     soundFor = gap[1]
                     if PlaySound then
                         pcall(PlaySound, (SOUNDKIT and SOUNDKIT.RAID_WARNING) or 8959, "Master")
@@ -725,4 +731,70 @@ SlashCmdList.WARLOCKHUDWRACK = function(message)
     W.ToggleTesting()
     print("|cff9482c9Grimoire:|r Wrack channel bar test " .. (W.testing and "on" or "off")
         .. ". /grim move to place it; /grimwrack reset puts it back.")
+end
+
+---------------------------------------------------------------------------
+-- Settings preview: a Wrack channel bar of its own inside a frame (the Wrack
+-- settings page), running the sample Wrack over and over with the current
+-- settings, so a change shows at once.
+---------------------------------------------------------------------------
+function W.NewPreview(parent)
+    local v = { pools = { lines = {}, bands = {}, texts = {}, icons = {} }, used = {} }
+    v.holder = CreateFrame("Frame", nil, parent)
+    v.holder:EnableMouse(false)
+    v.track = CreateFrame("Frame", nil, v.holder)
+    v.track:EnableMouse(false)
+    v.track.back = v.track:CreateTexture(nil, "BACKGROUND", nil, 0)
+    v.track.back:SetAllPoints(v.track)
+    v.track.back:SetColorTexture(0.04, 0.03, 0.06, 0.85)
+    v.track.edge = v.track:CreateTexture(nil, "BACKGROUND", nil, -8)
+    v.track.edge:SetPoint("TOPLEFT", v.track, "TOPLEFT", -1, 1)
+    v.track.edge:SetPoint("BOTTOMRIGHT", v.track, "BOTTOMRIGHT", 1, -1)
+    v.track.edge:SetColorTexture(0, 0, 0, 1)
+    v.top = CreateFrame("Frame", nil, v.holder)
+    v.top:SetAllPoints(v.holder)
+    v.top:EnableMouse(false)
+    v.top:SetFrameLevel(v.track:GetFrameLevel() + 3)
+    -- Runs while shown.
+    local wait = 0
+    v.holder:SetScript("OnUpdate", function(_, elapsed)
+        wait = wait + elapsed
+        if wait < 0.03 then return end
+        wait = 0
+        W.DrawPreview(v)
+    end)
+    return v
+end
+
+-- Lay out and draw one moment of the sample on a preview, with the live
+-- settings. Drawing borrows the module's frames for the call.
+function W.DrawPreview(v)
+    local saved = { holder, track, top, pools, used }
+    holder, track, top, pools, used = v.holder, v.track, v.top, v.pools, v.used
+    previewing = true
+    local ok, err = pcall(function()
+        local w, h, size = W.Width(), W.Height(), W.IconSize()
+        local side = IconSide()
+        local rows = side == "none" and 0 or (LIFT + size + 2)
+        holder:SetSize(w, h + rows)
+        track:ClearAllPoints()
+        track:SetSize(w, h)
+        if side == "below" then
+            track:SetPoint("TOP", holder, "TOP", 0, 0)
+        else
+            track:SetPoint("BOTTOM", holder, "BOTTOM", 0, 0)
+        end
+        track.edge:SetShown(On("wtBorder"))
+        local now = GetTime()
+        if not v.start or now - v.start >= TEST_LOOP then v.start = now end
+        local s = WarlockHudCastTicks.Sample(v.start)
+        if now >= v.start + 3.5 then s.finish = s.finish - 0.8 end
+        Draw(s, math.min(now, s.finish + W.Lookahead()), false)
+    end)
+    previewing = false
+    holder, track, top, pools, used = saved[1], saved[2], saved[3], saved[4], saved[5]
+    if not ok and not v.warned then
+        v.warned = true
+        geterrorhandler()(err)
+    end
 end

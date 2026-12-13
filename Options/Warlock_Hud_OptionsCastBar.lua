@@ -465,23 +465,34 @@ function WarlockHudOptionsCastBar.Build(context)
     -- Preview: the bar as styled, 2.4 sec into a sample Wrack with every mark.
     if WarlockHudSettingsWindow and WarlockHudSettingsWindow.SetPreview and CB then
         local function Spec(plain) return {
-            height = 96,
+            height = plain and 96 or 120,
             build = function(frame)
                 frame.sample = CB.NewBar(frame)
                 frame.off = frame:CreateFontString(nil, "OVERLAY", "GameFontDisable")
                 frame.off:SetPoint("CENTER", frame, "CENTER", 0, -6)
                 frame.off:SetText("Grimoire's cast bar is off: the tick marks show on EllesmereUI's or the game's cast bar.")
+                -- The Wrack page: a live Wrack channel bar, running the sample.
+                if not plain and WarlockHudWrackTimeline and WarlockHudWrackTimeline.NewPreview then
+                    frame.channel = WarlockHudWrackTimeline.NewPreview(frame)
+                end
             end,
             update = function(frame)
                 local p = Profile()
                 local on = p and p.cbEnabled ~= false
-                frame.off:SetText("Grimoire's cast bar is off: the tick marks show on EllesmereUI's or the game's cast bar.")
-                if not plain and OnTimeline() then
-                    -- The Wrack page, with the Wrack channel bar in use: that is what to try.
-                    frame.sample:Hide()
-                    frame.off:SetText("The Wrack channel bar shows while you channel Wrack. Click Test, below, or type /grimwrack to see it in place.")
-                    frame.off:Show()
-                    return
+                if frame.channel then
+                    local channel = OnTimeline()
+                    frame.channel.holder:SetShown(channel)
+                    if channel then
+                        -- Centred, with room on the left for Wrack's icon.
+                        local h = WarlockHudWrackTimeline.Height()
+                        frame.channel.holder:ClearAllPoints()
+                        frame.channel.holder:SetPoint("BOTTOM", frame, "BOTTOM", math.floor((h + 7) / 2), 12)
+                        frame.channel.start = nil
+                        WarlockHudWrackTimeline.DrawPreview(frame.channel)
+                        frame.sample:Hide()
+                        frame.off:Hide()
+                        return
+                    end
                 end
                 frame.off:SetShown(not on)
                 frame.sample:SetShown(on and true or false)

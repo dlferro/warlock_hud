@@ -12,10 +12,9 @@
 -- plate, one at the foot for the gap to the next mob. So a block has height
 -- only while one of your DoTs is on that mob, the game sizes it, and each
 -- block hangs from the foot of the one before it: nothing is moved by Lua.
--- The plate is built in the head spacer's own slot, so the game shows it
--- only while the mob has one of your DoTs and drops it with the last one.
--- (It used to sit in a clip frame, which left a small square on screen.)
--- Enemy nameplates must be on; a mob shows once its nameplate does.
+-- The plate sits in a frame that clips to its block, so it goes with the
+-- mob's last DoT. Enemy nameplates must be on; a mob shows once its
+-- nameplate does.
 --
 -- Clicks: each block carries a secure button sized to it (it shrinks to
 -- nothing with the block). Click targets, right-click focuses, Shift / Ctrl
@@ -383,11 +382,10 @@ end
 ---------------------------------------------------------------------------
 local TAGS = { elite = "Elite", rareelite = "Rare Elite", rare = "Rare", worldboss = "Boss" }
 
--- The plate lives in a slot the game lays out, and in combat the game can
+-- The plate hangs off a frame the game sizes, and in combat the game can
 -- refuse changes to it from addon code (e.g. on Tab targeting). Every
 -- change is guarded, so a refusal just leaves the plate as it was.
 local function UpdateTarget(block)
-    if not block.plate then return end
     local ok, isTarget = pcall(UnitIsUnit, block.unit, "target")
     if not ok then return end
     if Plain(isTarget) then
@@ -398,7 +396,6 @@ local function UpdateTarget(block)
 end
 
 local function UpdateHealth(block)
-    if not block.plate then return end
     local okMax, maximum = pcall(UnitHealthMax, block.unit)
     local okNow, current = pcall(UnitHealth, block.unit)
     if okMax and okNow and maximum ~= nil and current ~= nil then
@@ -411,7 +408,6 @@ local function UpdateHealth(block)
 end
 
 local function UpdatePlate(block)
-    if not block.plate then return end
     local ok, name = pcall(UnitName, block.unit)
     if not ok or not pcall(block.name.SetText, block.name, name) then pcall(block.name.SetText, block.name, "") end
     local okTag, class = pcall(UnitClassification, block.unit)
@@ -421,7 +417,7 @@ local function UpdatePlate(block)
 end
 
 local function MakePlate(parent, width)
-    local plate = SlotFrame("Frame", parent)
+    local plate = CreateFrame("Frame", nil, parent)
     plate:SetSize(width, PLATE_H)
     plate:EnableMouse(false)
     local edge = plate:CreateTexture(nil, "BACKGROUND", nil, -8)
@@ -433,14 +429,14 @@ local function MakePlate(parent, width)
     back:SetAllPoints(plate)
     back:SetColorTexture(0.05, 0.04, 0.07, 0.9)
     -- Health fills the plate behind the words, a dark red.
-    local health = SlotFrame("StatusBar", plate)
+    local health = CreateFrame("StatusBar", nil, plate)
     health:SetAllPoints(plate)
     health:SetStatusBarTexture(WHITE)
     health:SetStatusBarColor(0.55, 0.1, 0.13, 0.8)
     health:SetMinMaxValues(0, 1)
     health:SetValue(0)
     health:EnableMouse(false)
-    local words = SlotFrame("Frame", plate)
+    local words = CreateFrame("Frame", nil, plate)
     words:SetAllPoints(plate)
     words:SetFrameLevel(health:GetFrameLevel() + 2)
     local name = words:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -469,6 +465,7 @@ local function Retire()
     for _, block in ipairs(blocks) do
         pcall(block.c.SetUnit, block.c, "none")
         block.c:Hide()
+        block.clip:Hide()
         if block.button then
             block.button:SetAttribute("unit", nil)
             block.button:Hide()
@@ -516,26 +513,10 @@ local function Build(p, groups)
             return { layoutIndex = index, elementWidth = barWidth, elementHeight = elementHeight,
                 elementSpacing = spacing or 0, lineSpacing = 0, groupSpacing = GAP }
         end
-        local block = { unit = unit, c = c }
-        -- The plate lives in the head slot: the game shows that slot only
-        -- while one of your DoTs is on the mob, so the plate goes with it.
-        local function HeadSlot(slot)
-            if slot.EnableMouse then pcall(slot.EnableMouse, slot, false) end
-            local made = slot.grimPlate
-            if not made then
-                local plate, edge, health, name, tag = MakePlate(slot, width)
-                plate:SetPoint("TOPLEFT", slot, "TOPLEFT", -indent, 0)
-                made = { plate = plate, edge = edge, health = health, name = name, tag = tag }
-                slot.grimPlate = made
-            end
-            block.plate, block.edge, block.health, block.name, block.tag =
-                made.plate, made.edge, made.health, made.name, made.tag
-            pcall(UpdatePlate, block)
-        end
         c:AddAuraGroup("head", "HARMFUL|PLAYER", {
             maxFrameCount = 1, sortMethod = 5, sortDirection = 0,
             candidateFilters = { isFromPlayerOrPlayerPet = true, includeSpellIDs = all },
-            layout = Layout(1, PLATE_H), initializeFrame = HeadSlot,
+            layout = Layout(1, PLATE_H), initializeFrame = Spacer,
         })
         if soonest then
             local stacks = false
@@ -562,8 +543,25 @@ local function Build(p, groups)
             candidateFilters = { isFromPlayerOrPlayerPet = true, includeSpellIDs = all },
             layout = Layout(99, math.max(1, MOB_GAP - GAP)), initializeFrame = Spacer,
         })
+        -- The plate, clipped to the block so it goes with the last DoT.
+        -- (the same template: it hangs off a frame the game sizes)
+        local clip = SlotFrame("Frame", holder)
+        clip:EnableMouse(false)
+        clip:SetClipsChildren(true)
+        -- Flush with the block's top: a mob with no DoTs has a block 0 high,
+        -- so its clip is 0 high too and nothing of the plate peeks out.
+        clip:SetPoint("TOPLEFT", c, "TOPLEFT", -SIDE - indent, 0)
+        -- Raised by the foot gap: an empty block may still be a few pixels
+        -- tall, and this keeps its clip at nothing then. A block with DoTs is
+        -- always taller than plate + gap, so the plate still shows whole.
+        clip:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", SIDE, MOB_GAP)
+        clip:SetFrameLevel(c:GetFrameLevel() + 1)
+        local plate, edge, health, name, tag = MakePlate(clip, width)
+        plate:SetPoint("TOPLEFT", clip, "TOPLEFT", SIDE, 0)
+        local block = { unit = unit, c = c, clip = clip, plate = plate, edge = edge,
+            health = health, name = name, tag = tag }
         -- The click button hangs off the game-sized container, so it needs
-        -- the same no-layout-scripts template as the bars, or the game
+        -- the same no-layout-scripts template as the clip, or the game
         -- refuses the anchor (and that used to stop the whole stack being
         -- built). If it still refuses, the mob shows without clicks.
         local button
@@ -582,7 +580,7 @@ local function Build(p, groups)
             end
         end
         if button then
-            button:SetFrameLevel(c:GetFrameLevel() + 10)
+            button:SetFrameLevel(clip:GetFrameLevel() + 5)
             button:RegisterForClicks("AnyUp", "AnyDown")
             button:SetAttribute("unit", unit)
             button:SetScript("OnEnter", ClickTooltip)
@@ -1085,10 +1083,10 @@ function B.Debug()
             local okN, name = pcall(UnitName, block.unit)
             local okT, top = pcall(block.c.GetTop, block.c)
             local okU, unitSet = pcall(function() return block.c.GetUnit and block.c:GetUnit() end)
-            print(string.format("  %s (%s): block %sx%s top %s shown=%s unit=%s plate=%s protected=%s",
+            print(string.format("  %s (%s): block %sx%s top %s shown=%s unit=%s clip h%s protected=%s",
                 block.unit, okN and Show(name) or "?", Show(block.c:GetWidth()), Show(block.c:GetHeight()),
                 okT and Show(top) or "?", Show(block.c:IsVisible()), okU and Show(unitSet) or "?",
-                block.plate and "yes" or "no", okP and Show(protected) or "?"))
+                Show(block.clip:GetHeight()), okP and Show(protected) or "?"))
         end
     end
 end

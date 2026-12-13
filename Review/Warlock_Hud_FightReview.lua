@@ -184,7 +184,7 @@ local function Start()
         petAtStart = Read(UnitExists, "pet") == true, petLost = 0,
         zone = Read(GetRealZoneText) or "",
         spells = {}, fails = {}, lastFail = {}, cuts = {}, cutTime = 0, drainKills = 0,
-        timing = { taps = {}, gaps = {}, trance = {}, spends = {} },
+        timing = { taps = {}, gaps = {}, trance = {}, spends = {}, deaths = {} },
     }
     -- The opener: start the fight at the first cast that pulled it, and
     -- record those casts as part of the fight.
@@ -299,7 +299,7 @@ function review.NoteTiming(kind, data)
     if kind == "tap" and type(data) == "table" then
         if #timing.taps < MAX_MARKS then
             timing.taps[#timing.taps + 1] = { at = now - current.start, fit = data.fit, due = data.due,
-                dueEnds = data.dueEnds and (data.dueEnds - current.start) or nil }
+                dueEnds = data.dueEnds and (data.dueEnds - current.start) or nil, key = data.key }
         end
     elseif kind == "gap" and type(data) == "table" then
         timing.gaps[#timing.gaps + 1] = data.fit and true or false
@@ -309,6 +309,11 @@ function review.NoteTiming(kind, data)
         if #timing.spends < MAX_MARKS * 2 then timing.spends[#timing.spends + 1] = now - current.start end
     elseif kind == "early" then
         Mark("early", now)
+    elseif kind == "died" then
+        -- A mob seen dead (target, focus, mouseover or a nameplate unit): its
+        -- DoTs ending then are not drops, late refreshes or broken taps.
+        timing.deaths[#timing.deaths + 1] = now
+        if type(data) == "string" and not current.dead[data] then current.dead[data] = now end
     end
 end
 
@@ -385,7 +390,15 @@ local function AnalyzeTiming(fight, report, finishedAt)
                 for index = 2, #list do
                     local prev, cast = list[index - 1], list[index]
                     local delta = cast[1] - (prev[1] + prev[2])
-                    if delta < -(early[name] or 3) then
+                    local diedBetween = false
+                    if key == "target" then
+                        for _, at in ipairs(timing.deaths or {}) do
+                            if at > prev[1] and at <= cast[1] then diedBetween = true end
+                        end
+                    end
+                    if diedBetween then
+                        -- A new mob, not a refresh.
+                    elseif delta < -(early[name] or 3) then
                         row.early = row.early + 1
                         row.earlyLeft = row.earlyLeft - delta
                     elseif delta <= 0.5 then
@@ -394,7 +407,7 @@ local function AnalyzeTiming(fight, report, finishedAt)
                         row.late = row.late + 1
                         out.drops[#out.drops + 1] = { prev[1] + prev[2] - fight.start, delta }
                     end
-                    if delta <= 10 and #row.points < 40 then
+                    if not diedBetween and delta <= 10 and #row.points < 40 then
                         row.points[#row.points + 1] = math.max(-8, math.min(4, delta))
                     end
                     recasts[name] = recasts[name] or {}
@@ -429,6 +442,8 @@ local function AnalyzeTiming(fight, report, finishedAt)
                     if at >= tap.dueEnds - (early[tap.due] or 3) and at <= tap.dueEnds + 0.5 then broke = false end
                 end
             end
+            local diedAt = tap.key and fight.dead[tap.key]
+            if diedAt and diedAt - fight.start <= tap.dueEnds + 0.5 then broke = false end
             if broke then out.firstBroke = out.firstBroke or tap end
         end
         if broke then
@@ -994,6 +1009,7 @@ events:SetScript("OnUpdate", function(_, elapsed)
     local key = current.targetKey
     if key and not current.dead[key] and Read(UnitIsDead, "target") == true then
         current.dead[key] = Now()
+        current.timing.deaths[#current.timing.deaths + 1] = Now()
     end
     if autoRepeatSince and Now() - autoRepeatSince > 5 then
         Busy(autoRepeatSince, Now())

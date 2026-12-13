@@ -250,8 +250,37 @@ local function TargetKey()
     return Read(UnitExists, "target") and "target" or nil
 end
 
+-- Mobs seen dead (GUID -> GetTime), so a DoT that ends because its mob
+-- died never flashes or counts as dropped. Read from unit tokens only
+-- (target, focus, mouseover, nameplateN units), never from frames.
+local dead = {}
+local function UnitDead(unit)
+    if Read(UnitIsDead, unit) == true or Read(UnitIsDeadOrGhost, unit) == true then return true end
+    return Read(UnitHealth, unit) == 0 and Read(UnitExists, unit) == true
+end
+
+local SCAN = { "target", "focus", "mouseover" }
+for index = 1, 40 do SCAN[#SCAN + 1] = "nameplate" .. index end
+
+local function ScanDeaths(now)
+    if next(timers) == nil then return end
+    for _, unit in ipairs(SCAN) do
+        local guid = Read(UnitGUID, unit)
+        if guid and timers[guid] and not dead[guid] and UnitDead(unit) then
+            dead[guid] = now
+            timers[guid] = nil
+            local review = WarlockHudFightReview
+            if review and review.NoteTiming then pcall(review.NoteTiming, "died", guid) end
+        end
+    end
+end
+
+function T.Died(guid) return guid and dead[guid] or nil end
+
 local function Hostile()
-    return Read(UnitCanAttack, "player", "target") == true and Read(UnitIsDead, "target") ~= true
+    if Read(UnitCanAttack, "player", "target") ~= true or UnitDead("target") then return false end
+    local guid = Read(UnitGUID, "target")
+    return not (guid and dead[guid])
 end
 
 local function Notify(kind, data)
@@ -623,7 +652,7 @@ local function OnSucceeded(spellID)
     end
     if name == "Life Tap" then
         local fit, due, dueEnds = T.TapsFit(now)
-        Notify("tap", { fit = fit, due = due, dueEnds = dueEnds })
+        Notify("tap", { fit = fit, due = due, dueEnds = dueEnds, key = TargetKey() })
         return
     end
     local early = T.EARLY[name]
@@ -652,7 +681,7 @@ local function UpdateSlots(now, inCombat, p)
     local mine = key and timers[key]
     if flashOn and inCombat and mine and Hostile() then
         for name, entry in pairs(mine) do
-            if not entry.flashed and now >= entry.ends and now - entry.ends < 1 then
+            if not entry.flashed and now >= entry.ends + 0.25 and now - entry.ends < 1.2 then
                 entry.flashed = true
                 Flash(name, now)
             end
@@ -664,8 +693,9 @@ local function UpdateSlots(now, inCombat, p)
         local fit, name = T.TapsFit(now)
         if fit and fit <= 1 then amberName = name end
     end
+    local alive = Hostile()
     for _, slot in pairs(slots) do
-        if slot.flashUntil and (now > slot.flashUntil or not flashOn) then
+        if slot.flashUntil and (now > slot.flashUntil or not flashOn or not alive) then
             slot.flashUntil = nil
             slot.flash:Hide()
         end
@@ -734,8 +764,10 @@ local function Prune(now)
         end
         if next(mine) == nil then timers[key] = nil end
     end
-    local key = TargetKey()
-    if key and timers[key] and Read(UnitIsDead, "target") == true then timers[key] = nil end
+    ScanDeaths(now)
+    for guid, at in pairs(dead) do
+        if now - at > 120 then dead[guid] = nil end
+    end
 end
 
 local elapsed = 0
@@ -760,6 +792,7 @@ local events = CreateFrame("Frame")
 events:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 events:RegisterUnitEvent("UNIT_SPELLCAST_START", "player")
 events:RegisterEvent("PLAYER_REGEN_ENABLED")
+events:RegisterEvent("PLAYER_TARGET_CHANGED")
 for _, event in ipairs({ "TRAIT_CONFIG_UPDATED", "CHARACTER_POINTS_CHANGED",
     "ACTIVE_TALENT_GROUP_CHANGED", "SPELLS_CHANGED" }) do
     pcall(events.RegisterEvent, events, event)
@@ -769,6 +802,10 @@ events:SetScript("OnEvent", function(_, event, ...)
         local _, _, spellID = ...
         if not Plain(spellID) or type(spellID) ~= "number" then return end
         if event == "UNIT_SPELLCAST_START" then OnStart(spellID) else OnSucceeded(spellID) end
+    elseif event == "PLAYER_TARGET_CHANGED" then
+        -- Without a readable GUID, timers live under "target": they belong
+        -- to the mob you had, not the next one.
+        timers.target = nil
     elseif event == "PLAYER_REGEN_ENABLED" then
         wipe(gapSeen)
     else

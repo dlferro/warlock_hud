@@ -375,9 +375,16 @@ function WarlockHudOptionsCastBar.Build(context)
         UI.IndexSetting(wrackPanel, steps, entry[1], entry[2], "Wrack guide")
     end
     b:EndCard()
-    b:Under(OnCastBar):Buttons({ { text = "Test Wrack", width = 120,
-        tooltip = "Runs a 6 second sample Wrack, with a pushback hit 3.5 sec in, on the cast bar. Also /grimticks.",
-        onClick = function() if WarlockHudCastTicks then WarlockHudCastTicks.Test() end end } })
+    -- One Test button: Wrack on whichever bar it shows on.
+    b:Buttons({ { text = "Test Wrack", width = 120,
+        tooltip = "Runs a sample Wrack, with a pushback hit 3.5 sec in, on the bar Wrack shows on: the Wrack channel bar (over and over; click again to stop, combat stops it too; also /grimwrack) or the cast bar (once; also /grimticks).",
+        onClick = function()
+            if OnTimeline() then
+                if WarlockHudWrackTimeline then WarlockHudWrackTimeline.ToggleTesting() end
+            elseif WarlockHudCastTicks then
+                WarlockHudCastTicks.Test()
+            end
+        end } })
 
     -- The Wrack channel bar (Wrack/Warlock_Hud_WrackTimeline.lua).
     -- What it marks is set in the Wrack guide section above; this is its look.
@@ -429,8 +436,6 @@ function WarlockHudOptionsCastBar.Build(context)
           onChange = TimelineSaved,
           tooltip = "How far past Wrack's end the Wrack channel bar runs, to show the bonus ticks due just after it." })
     wt:Buttons({
-        { text = "Test", width = 90, tooltip = "Runs a sample Wrack on the Wrack channel bar over and over, with a pushback hit 3.5 sec in. Click again to stop; combat stops it too. Also /grimwrack.",
-          onClick = function() if WarlockHudWrackTimeline then WarlockHudWrackTimeline.ToggleTesting() end end },
         { text = "Move everything", width = 140, tooltip = "Move mode: drag the Wrack channel bar (and the rest of the HUD). Also /grim move.",
           onClick = function() if WarlockHudPlace then WarlockHudPlace.SetActive(true) end end },
         { text = "Reset position", width = 130, onClick = function()

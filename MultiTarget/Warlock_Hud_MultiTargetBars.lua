@@ -383,12 +383,15 @@ end
 ---------------------------------------------------------------------------
 local TAGS = { elite = "Elite", rareelite = "Rare Elite", rare = "Rare", worldboss = "Boss" }
 
+-- The plate lives in a slot the game lays out, and in combat the game can
+-- refuse changes to it from addon code (e.g. on Tab targeting). Every
+-- change is guarded, so a refusal just leaves the plate as it was.
 local function UpdateTarget(block)
     if not block.plate then return end
     local ok, isTarget = pcall(UnitIsUnit, block.unit, "target")
     if not ok then return end
     if Plain(isTarget) then
-        block.edge:SetAlpha(isTarget and 1 or 0)
+        pcall(block.edge.SetAlpha, block.edge, isTarget and 1 or 0)
     elseif block.edge.SetAlphaFromBoolean then
         pcall(block.edge.SetAlphaFromBoolean, block.edge, isTarget, 1, 0)
     end
@@ -401,8 +404,8 @@ local function UpdateHealth(block)
     if okMax and okNow and maximum ~= nil and current ~= nil then
         if not pcall(block.health.SetMinMaxValues, block.health, 0, maximum)
             or not pcall(block.health.SetValue, block.health, current) then
-            block.health:SetMinMaxValues(0, 1)
-            block.health:SetValue(0)
+            pcall(block.health.SetMinMaxValues, block.health, 0, 1)
+            pcall(block.health.SetValue, block.health, 0)
         end
     end
 end
@@ -410,9 +413,9 @@ end
 local function UpdatePlate(block)
     if not block.plate then return end
     local ok, name = pcall(UnitName, block.unit)
-    if not ok or not pcall(block.name.SetText, block.name, name) then block.name:SetText("") end
+    if not ok or not pcall(block.name.SetText, block.name, name) then pcall(block.name.SetText, block.name, "") end
     local okTag, class = pcall(UnitClassification, block.unit)
-    block.tag:SetText(okTag and Plain(class) and TAGS[class] or "")
+    pcall(block.tag.SetText, block.tag, okTag and Plain(class) and TAGS[class] or "")
     UpdateHealth(block)
     UpdateTarget(block)
 end

@@ -359,7 +359,15 @@ end
 
 local function ClickTooltip(button)
     if not GameTooltip then return end
-    GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
+    -- The button follows the game-laid-out bars, so the tooltip may not
+    -- hang off it: hang it off the plain holder instead.
+    local owner = holder or UIParent
+    if not pcall(GameTooltip.SetOwner, GameTooltip, owner, "ANCHOR_NONE") then return end
+    GameTooltip:ClearAllPoints()
+    if not pcall(GameTooltip.SetPoint, GameTooltip, "TOPLEFT", owner, "TOPRIGHT", 8, 0) then
+        GameTooltip:Hide()
+        return
+    end
     GameTooltip:SetText("Grimoire DoT Bars")
     for _, hint in ipairs(button.hints or {}) do
         if hint[2] then GameTooltip:AddLine(hint[1] .. ": " .. hint[2], 0.4, 1, 0.4) end

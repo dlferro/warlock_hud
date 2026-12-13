@@ -470,30 +470,50 @@ function WarlockHudOptionsCastBar.Build(context)
     -- Preview: the bar as styled, 2.4 sec into a sample Wrack with every mark.
     if WarlockHudSettingsWindow and WarlockHudSettingsWindow.SetPreview and CB then
         local function Spec(plain) return {
-            height = plain and 96 or 120,
+            height = plain and 96 or 190,
             build = function(frame)
                 frame.sample = CB.NewBar(frame)
                 frame.off = frame:CreateFontString(nil, "OVERLAY", "GameFontDisable")
                 frame.off:SetPoint("CENTER", frame, "CENTER", 0, -6)
                 frame.off:SetText("Grimoire's cast bar is off: the tick marks show on EllesmereUI's or the game's cast bar.")
-                -- The Wrack page: a live Wrack channel bar, running the sample.
+                -- The Wrack page: two live Wrack channel bars running the
+                -- sample, a clean run on top and one with a pushback hit.
                 if not plain and WarlockHudWrackTimeline and WarlockHudWrackTimeline.NewPreview then
-                    frame.channel = WarlockHudWrackTimeline.NewPreview(frame)
+                    frame.channels = {}
+                    for i, label in ipairs({ "No interruptions", "Pushback hit 3.5 sec in" }) do
+                        local v = WarlockHudWrackTimeline.NewPreview(frame)
+                        v.clean = i == 1
+                        v.label = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+                        v.label:SetText(label)
+                        frame.channels[i] = v
+                    end
                 end
             end,
             update = function(frame)
                 local p = Profile()
                 local on = p and p.cbEnabled ~= false
-                if frame.channel then
+                if frame.channels then
                     local channel = OnTimeline()
-                    frame.channel.holder:SetShown(channel)
+                    for _, v in ipairs(frame.channels) do
+                        v.holder:SetShown(channel)
+                        v.label:SetShown(channel)
+                    end
                     if channel then
-                        -- Centred, with room on the left for Wrack's icon.
+                        -- Centred, with room on the left for Wrack's icon;
+                        -- each with its name under its left end.
                         local h = WarlockHudWrackTimeline.Height()
-                        frame.channel.holder:ClearAllPoints()
-                        frame.channel.holder:SetPoint("BOTTOM", frame, "BOTTOM", math.floor((h + 7) / 2), 12)
-                        frame.channel.start = nil
-                        WarlockHudWrackTimeline.DrawPreview(frame.channel)
+                        local x = math.floor((h + 7) / 2)
+                        local y = 18
+                        for i = #frame.channels, 1, -1 do
+                            local v = frame.channels[i]
+                            v.start = nil
+                            WarlockHudWrackTimeline.DrawPreview(v)
+                            v.holder:ClearAllPoints()
+                            v.holder:SetPoint("BOTTOM", frame, "BOTTOM", x, y)
+                            v.label:ClearAllPoints()
+                            v.label:SetPoint("TOPLEFT", v.holder, "BOTTOMLEFT", -(h + 7), -2)
+                            y = y + v.holder:GetHeight() + 18
+                        end
                         frame.sample:Hide()
                         frame.off:Hide()
                         return

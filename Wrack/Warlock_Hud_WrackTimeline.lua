@@ -807,7 +807,7 @@ function W.DrawPreview(v)
             v.start = now
         end
         local s = WarlockHudCastTicks.Sample(v.start)
-        if now >= v.start + 3.5 then s.finish = s.finish - 0.8 end
+        if not v.clean and now >= v.start + 3.5 then s.finish = s.finish - 0.8 end
         s.nightfall = v.nightfall -- every other run: window colour, then Nightfall gold
         Draw(s, math.min(now, s.finish + W.Lookahead()), false)
     end)

@@ -828,12 +828,6 @@ local function RowAlpha(key)
             return 0
         end
     end
-    -- Target DoTs: only in combat (and Edit Mode), no setting.
-    -- missingBar.inCombat covers PLAYER_REGEN_DISABLED, which fires before
-    -- InCombatLockdown() turns true.
-    if key == "main" then
-        return (InCombatLockdown() or missingBar.inCombat or editMode) and 1 or 0
-    end
     local settings = profile.showOutOfCombat or {}
     return (InCombatLockdown() or editMode or settings[key] ~= false) and 1 or 0
 end

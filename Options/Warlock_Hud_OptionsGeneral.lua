@@ -46,7 +46,7 @@ function WarlockHudOptionsGeneral.Build(context)
 
     b:Section("Display behavior", "Hidden rows still appear during combat and Edit Mode.")
     local rows = {
-        { "utility", "Cooldowns" },
+        { "main", "Target DoTs" }, { "utility", "Cooldowns" },
         { "procs", "Procs" },
         { "shards", "Soul Shards", function() return WarlockHudOptionsModes.UtilityShards() end },
     }

@@ -47,6 +47,7 @@ local ICONS = {
 local holder, track, top, mover, poll
 local state, stoppedAt, lastLive -- what is drawn, and when it stopped
 local testStart                  -- the test sample, while it runs
+local testNightfall = false      -- every other test run has Nightfall up
 local soundFor                   -- the window the Nightfall sound played for
 W.testing = false
 
@@ -177,7 +178,7 @@ local function Band()
     band:ClearAllPoints()
     return band
 end
-local function HatchBand()
+local function EdgePiece()
     local tex = Take("hatches", function() return track:CreateTexture(nil, "ARTWORK", nil, 3) end)
     tex:ClearAllPoints()
     return tex
@@ -325,17 +326,10 @@ local function Draw(s, now, frozen)
                     Gradient(band, c[1], c[2], c[3], strong, 0.08)
                 end
                 Span(band, math.max(gap[1], now), gap[2])
-                -- Criss-cross hatching, so a window reads at a glance.
+                -- Outlined, so a window reads at a glance.
                 local CTk = WarlockHudCastTicks
-                if CTk.HatchOn and CTk.HatchOn() then
-                    local x1, x2 = X(math.max(gap[1], now)), X(gap[2])
-                    if math.abs(x2 - x1) >= 2 then
-                        local hatch = HatchBand()
-                        Span(hatch, math.max(gap[1], now), gap[2])
-                        CTk.Hatch(hatch, math.abs(x2 - x1), h, math.min(1, c[1] + 0.25), math.min(1, c[2] + 0.25),
-                            math.min(1, c[3] + 0.25), inside and 0.75 or 0.5)
-                    end
-                end
+                CTk.Outline(EdgePiece, track, X(math.max(gap[1], now)), X(gap[2]), h, math.min(1, c[1] + 0.2),
+                    math.min(1, c[2] + 0.2), math.min(1, c[3] + 0.2), inside and 1 or 0.7)
                 if math.abs(X(gap[2]) - X(math.max(gap[1], now))) > 24 then
                     local text = Text(math.max(9, math.min(12, h - 4)))
                     text:SetText(string.format("%.1f", gap[2] - math.max(gap[1], now)))
@@ -608,10 +602,16 @@ end
 ---------------------------------------------------------------------------
 local function TestState(now)
     local CT = WarlockHudCastTicks
-    if not testStart or now - testStart >= TEST_LOOP then testStart = now end
+    if not testStart or now - testStart >= TEST_LOOP then
+        testNightfall = testStart ~= nil and not testNightfall
+        testStart = now
+    end
     local s = CT.Sample(testStart)
     -- A pushback hit 3.5 sec in takes 0.8 sec off.
     if now >= testStart + 3.5 then s.finish = s.finish - 0.8 end
+    -- Every other run has Nightfall up, so the window shows in its own
+    -- colour one run and Nightfall gold the next.
+    s.nightfall = testNightfall
     return s
 end
 
@@ -802,9 +802,13 @@ function W.DrawPreview(v)
         end
         track.edge:SetShown(On("wtBorder"))
         local now = GetTime()
-        if not v.start or now - v.start >= TEST_LOOP then v.start = now end
+        if not v.start or now - v.start >= TEST_LOOP then
+            v.nightfall = v.start ~= nil and not v.nightfall
+            v.start = now
+        end
         local s = WarlockHudCastTicks.Sample(v.start)
         if now >= v.start + 3.5 then s.finish = s.finish - 0.8 end
+        s.nightfall = v.nightfall -- every other run: window colour, then Nightfall gold
         Draw(s, math.min(now, s.finish + W.Lookahead()), false)
     end)
     previewing = false

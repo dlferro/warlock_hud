@@ -365,22 +365,27 @@ local function Band(frame)
     return Take(frame, "bands", function() return frame:CreateTexture(nil, "ARTWORK", nil, 1) end)
 end
 
--- The windows' criss-cross hatching: a small tile repeated over the band,
--- tinted, so a window reads at a glance on any fill. (Textures/WrackHatch.tga)
-local HATCH = "Interface\\AddOns\\Warlock_Hud\\Textures\\WrackHatch.tga"
-local HATCH_TILE = 32
-function M.HatchOn()
-    local p = Profile()
-    return not p or p.wrackHatch ~= false
+-- The windows' outline: a solid strip along the top and bottom and a thin
+-- line at each end, in the window colour, so a window reads at a glance on
+-- any fill even where its shading fades out. take() hands out a fresh
+-- texture; anchor is the frame the x offsets are from.
+function M.Outline(take, anchor, x1, x2, h, r, g, b, a)
+    local left, right = math.min(x1, x2), math.max(x1, x2)
+    if right - left < 2 then return end
+    local strip = h >= 12 and 2 or 1
+    local function Piece(x, y, w, ht)
+        local tex = take()
+        tex:ClearAllPoints()
+        tex:SetColorTexture(r, g, b, a)
+        tex:SetPoint("TOPLEFT", anchor, "TOPLEFT", x, y)
+        tex:SetSize(math.max(1, w), math.max(1, ht))
+    end
+    Piece(left, 0, right - left, strip)
+    Piece(left, -(h - strip), right - left, strip)
+    Piece(left, 0, 1, h)
+    Piece(right - 1, 0, 1, h)
 end
-function M.Hatch(tex, width, height, r, g, b, a)
-    tex:SetTexture(HATCH, "REPEAT", "REPEAT")
-    if tex.SetHorizTile then tex:SetHorizTile(true) end
-    if tex.SetVertTile then tex:SetVertTile(true) end
-    tex:SetTexCoord(0, math.max(0.01, width / HATCH_TILE), 0, math.max(0.01, height / HATCH_TILE))
-    tex:SetVertexColor(r, g, b, a)
-end
-local function Hatch(frame)
+local function Edge(frame)
     return Take(frame, "hatches", function() return frame:CreateTexture(nil, "ARTWORK", nil, 2) end)
 end
 local function Text(frame)
@@ -559,13 +564,7 @@ local function Draw(frame, bar, state, now)
                 local x1, x2 = X(a), X(b)
                 band:SetPoint("TOPLEFT", frame, "TOPLEFT", math.min(x1, x2), 0)
                 band:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", math.max(x1, x2), 0)
-                if M.HatchOn() and math.abs(x1 - x2) >= 2 then
-                    local hatch = Hatch(frame)
-                    hatch:ClearAllPoints()
-                    hatch:SetPoint("TOPLEFT", frame, "TOPLEFT", math.min(x1, x2), 0)
-                    hatch:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", math.max(x1, x2), 0)
-                    M.Hatch(hatch, math.abs(x1 - x2), h, math.min(1, r + 0.25), math.min(1, g + 0.25), math.min(1, bl + 0.25), 0.55)
-                end
+                M.Outline(function() return Edge(frame) end, frame, x1, x2, h, math.min(1, r + 0.2), math.min(1, g + 0.2), math.min(1, bl + 0.2), 0.9)
                 if math.abs(x1 - x2) > 22 then
                     local text = Text(frame)
                     text:SetText(string.format("%.1f", b - math.max(a, now)))

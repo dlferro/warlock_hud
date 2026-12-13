@@ -387,6 +387,9 @@ local function AnalyzeTiming(fight, report, finishedAt)
         if early[name] and not CURSES[name] then
             local row = { name = name, ontime = 0, early = 0, late = 0, points = {}, earlyLeft = 0 }
             for key, list in pairs(perTarget) do
+                -- Without a readable GUID every mob shares "target": two casts
+                -- there may be on different mobs, so they aren't scored.
+                if key == "target" then list = {} end
                 for index = 2, #list do
                     local prev, cast = list[index - 1], list[index]
                     local delta = cast[1] - (prev[1] + prev[2])

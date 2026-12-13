@@ -627,16 +627,43 @@ local function ScoreGap(name, castSeconds, now)
 end
 
 local castStarted -- the spell whose cast bar is up
-local function OnStart(spellID)
+-- Which mob a cast went to. A cast with a cast bar belongs to the target it
+-- started on (switching target mid-cast doesn't move it); a cast sent to a
+-- named unit that isn't your target (focus or mouseover macros) is skipped.
+local castInfo = {} -- castGUID -> { key, name, sentTo }
+local function CastKey(castGUID)
+    local info = castGUID and castInfo[castGUID]
+    if castGUID then castInfo[castGUID] = nil end
+    local key, unitName = TargetKey(), Read(UnitName, "target")
+    if info and info.key then key, unitName = info.key, info.name end
+    if info and type(info.sentTo) == "string" and info.sentTo ~= "" and type(unitName) == "string"
+        and info.sentTo ~= unitName and not unitName:find(info.sentTo, 1, true) then
+        return nil
+    end
+    return key
+end
+
+local function OnSent(castGUID, sentTo)
+    if castGUID == nil or not Plain(castGUID) then return end
+    castInfo[castGUID] = { sentTo = Plain(sentTo) and sentTo or nil }
+end
+
+local function OnStart(spellID, castGUID)
     local name = SpellName(spellID)
+    if castGUID ~= nil and Plain(castGUID) then
+        local info = castInfo[castGUID] or {}
+        info.key, info.name = TargetKey(), Read(UnitName, "target")
+        castInfo[castGUID] = info
+    end
     if not name then return end
     castStarted = name
     ScoreGap(name, CastTime(name), GetTime())
 end
 
-local function OnSucceeded(spellID)
+local function OnSucceeded(spellID, castGUID)
     local now = GetTime()
     local name = SpellName(spellID)
+    local castKey = CastKey(castGUID ~= nil and Plain(castGUID) and castGUID or nil)
     if not name then return end
     if castStarted ~= name then ScoreGap(name, 0, now) end
     castStarted = nil
@@ -657,12 +684,14 @@ local function OnSucceeded(spellID)
     end
     local early = T.EARLY[name]
     if not early then return end
-    local key = TargetKey()
+    local key = castKey
     if not key then return end
     local mine = timers[key] or {}
     timers[key] = mine
     local old = mine[name]
-    if old and old.ends - now > early then
+    -- EARLY only for the same mob: a real GUID, not the "target" stand-in
+    -- used when the game hides it (that could be a different mob).
+    if old and key ~= "target" and old.ends - now > early then
         if T.On("flash") and Hostile() then TagEarly(name, now) end
         Notify("early", { name = name, left = old.ends - now })
     end
@@ -791,6 +820,7 @@ end)
 local events = CreateFrame("Frame")
 events:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 events:RegisterUnitEvent("UNIT_SPELLCAST_START", "player")
+events:RegisterUnitEvent("UNIT_SPELLCAST_SENT", "player")
 events:RegisterEvent("PLAYER_REGEN_ENABLED")
 events:RegisterEvent("PLAYER_TARGET_CHANGED")
 for _, event in ipairs({ "TRAIT_CONFIG_UPDATED", "CHARACTER_POINTS_CHANGED",
@@ -799,15 +829,19 @@ for _, event in ipairs({ "TRAIT_CONFIG_UPDATED", "CHARACTER_POINTS_CHANGED",
 end
 events:SetScript("OnEvent", function(_, event, ...)
     if event == "UNIT_SPELLCAST_SUCCEEDED" or event == "UNIT_SPELLCAST_START" then
-        local _, _, spellID = ...
+        local _, castGUID, spellID = ...
         if not Plain(spellID) or type(spellID) ~= "number" then return end
-        if event == "UNIT_SPELLCAST_START" then OnStart(spellID) else OnSucceeded(spellID) end
+        if event == "UNIT_SPELLCAST_START" then OnStart(spellID, castGUID) else OnSucceeded(spellID, castGUID) end
+    elseif event == "UNIT_SPELLCAST_SENT" then
+        local _, sentTo, castGUID = ...
+        OnSent(castGUID, sentTo)
     elseif event == "PLAYER_TARGET_CHANGED" then
         -- Without a readable GUID, timers live under "target": they belong
         -- to the mob you had, not the next one.
         timers.target = nil
     elseif event == "PLAYER_REGEN_ENABLED" then
         wipe(gapSeen)
+        wipe(castInfo)
     else
         T.ResetTalents()
     end

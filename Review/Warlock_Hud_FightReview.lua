@@ -184,6 +184,7 @@ local function Start()
         petAtStart = Read(UnitExists, "pet") == true, petLost = 0,
         zone = Read(GetRealZoneText) or "",
         spells = {}, fails = {}, lastFail = {}, cuts = {}, cutTime = 0, drainKills = 0,
+        timing = { taps = {}, gaps = {}, trance = {}, spends = {} },
     }
     -- The opener: start the fight at the first cast that pulled it, and
     -- record those casts as part of the fight.
@@ -288,6 +289,29 @@ function WarlockHudFightReviewNote(kind, text)
     current.downranks[#current.downranks + 1] = text
 end
 
+-- Called by Timing/Warlock_Hud_Timing.lua (Advanced features): Life Taps
+-- with how many fit, short gaps before a refresh, Shadow Trance procs,
+-- mana spent (for the 5-second rule) and early refreshes.
+function review.NoteTiming(kind, data)
+    if not current then return end
+    local timing = current.timing
+    local now = Now()
+    if kind == "tap" and type(data) == "table" then
+        if #timing.taps < MAX_MARKS then
+            timing.taps[#timing.taps + 1] = { at = now - current.start, fit = data.fit, due = data.due,
+                dueEnds = data.dueEnds and (data.dueEnds - current.start) or nil }
+        end
+    elseif kind == "gap" and type(data) == "table" then
+        timing.gaps[#timing.gaps + 1] = data.fit and true or false
+    elseif kind == "trance" then
+        timing.trance[data] = (timing.trance[data] or 0) + 1
+    elseif kind == "spend" then
+        if #timing.spends < MAX_MARKS * 2 then timing.spends[#timing.spends + 1] = now - current.start end
+    elseif kind == "early" then
+        Mark("early", now)
+    end
+end
+
 local function Finish()
     if not current then return end
     local fight = current
@@ -300,6 +324,11 @@ local function Finish()
         autoRepeatSince = now
     end
     fight.duration = now - fight.start
+    -- Mana left at the end (readable once combat is over).
+    local mana, manaMax = Read(UnitPower, "player", 0), Read(UnitPowerMax, "player", 0)
+    if type(mana) == "number" and type(manaMax) == "number" and manaMax > 0 then
+        fight.manaEnd = mana / manaMax * 100
+    end
     local p = Profile()
     local minimum = p and tonumber(p.reviewMinSeconds) or 20
     if fight.duration < minimum or #fight.casts == 0 then return end
@@ -331,6 +360,174 @@ function review.HitList(list, limit)
     return table.concat(parts, ", ")
 end
 review.Schools = SCHOOLS
+
+---------------------------------------------------------------------------
+-- Timing scorecard (Advanced features): refresh timing, Life Taps, gaps,
+-- Shadow Trance, regen time and mana left. Estimates from your own casts.
+---------------------------------------------------------------------------
+local function TimingGrade(s)
+    return s >= 97 and "A+" or s >= 93 and "A" or s >= 90 and "A-" or s >= 87 and "B+" or s >= 83 and "B"
+        or s >= 80 and "B-" or s >= 77 and "C+" or s >= 73 and "C" or s >= 70 and "C-" or s >= 60 and "D" or "F"
+end
+
+local function AnalyzeTiming(fight, report, finishedAt)
+    local timing = fight.timing
+    if not timing then return nil end
+    local early = WarlockHudTiming and WarlockHudTiming.EARLY or {}
+    local active = math.max(1, finishedAt - fight.start)
+    local out = { refresh = {}, drops = {}, fixes = {} }
+    -- Refresh timing: each recast against when the last cast was due to end.
+    local recasts = {} -- name -> key -> list of recast times (fight seconds)
+    for name, perTarget in pairs(fight.effects) do
+        if early[name] and not CURSES[name] then
+            local row = { name = name, ontime = 0, early = 0, late = 0, points = {}, earlyLeft = 0 }
+            for key, list in pairs(perTarget) do
+                for index = 2, #list do
+                    local prev, cast = list[index - 1], list[index]
+                    local delta = cast[1] - (prev[1] + prev[2])
+                    if delta < -(early[name] or 3) then
+                        row.early = row.early + 1
+                        row.earlyLeft = row.earlyLeft - delta
+                    elseif delta <= 0.5 then
+                        row.ontime = row.ontime + 1
+                    elseif delta <= 10 then
+                        row.late = row.late + 1
+                        out.drops[#out.drops + 1] = { prev[1] + prev[2] - fight.start, delta }
+                    end
+                    if delta <= 10 and #row.points < 40 then
+                        row.points[#row.points + 1] = math.max(-8, math.min(4, delta))
+                    end
+                    recasts[name] = recasts[name] or {}
+                    recasts[name][key] = recasts[name][key] or {}
+                    table.insert(recasts[name][key], cast[1] - fight.start)
+                end
+            end
+            if row.ontime + row.early + row.late > 0 then out.refresh[#out.refresh + 1] = row end
+        end
+    end
+    table.sort(out.refresh, function(a, b) return a.name < b.name end)
+
+    -- End of fight (est.): on a boss kill, the last share of the fight
+    -- stands in for "under the boss line" (target health is hidden in combat).
+    local p = Profile()
+    local line = p and p.advEndFightHealth or 15
+    local killed = fight.targetKey and fight.dead[fight.targetKey]
+    if report.boss and killed then
+        out.endFrom = math.max(0, (finishedAt - fight.start) * (1 - line / 100))
+        out.endLine = line
+    end
+
+    -- Life Taps: good, broke a DoT (tapped with none fitting, then that DoT
+    -- was refreshed late or not at all) or after end mode began.
+    local taps = { total = #timing.taps, good = 0, broke = 0, late = 0 }
+    for _, tap in ipairs(timing.taps) do
+        local broke = false
+        if tap.fit == 0 and tap.due and tap.dueEnds then
+            broke = true
+            for _, list in pairs(recasts[tap.due] or {}) do
+                for _, at in ipairs(list) do
+                    if at >= tap.dueEnds - (early[tap.due] or 3) and at <= tap.dueEnds + 0.5 then broke = false end
+                end
+            end
+            if broke then out.firstBroke = out.firstBroke or tap end
+        end
+        if broke then
+            taps.broke = taps.broke + 1
+        elseif out.endFrom and tap.at >= out.endFrom then
+            taps.late = taps.late + 1
+        else
+            taps.good = taps.good + 1
+        end
+    end
+    out.taps = taps
+    local filled = 0
+    for _, fit in ipairs(timing.gaps) do if fit then filled = filled + 1 end end
+    out.gaps = { filled = filled, total = #timing.gaps }
+    out.trance = { up = timing.trance.up or 0, used = timing.trance.used or 0, lost = timing.trance.lost or 0 }
+    out.oom = #report.oom
+    out.manaEnd = fight.manaEnd
+    -- Regen: time 5 s or more after your last mana-costing cast.
+    local regen, last = 0, 0
+    for _, at in ipairs(timing.spends) do
+        if at - last > 5 then regen = regen + (at - last - 5) end
+        last = math.max(last, at)
+    end
+    if active - last > 5 then regen = regen + (active - last - 5) end
+    out.regenPct = #timing.spends > 0 and math.min(1, regen / active) or nil
+
+    -- Score.
+    local earlyCount, lateCount = 0, 0
+    for _, row in ipairs(out.refresh) do
+        earlyCount, lateCount = earlyCount + row.early, lateCount + row.late
+    end
+    out.early, out.late = earlyCount, lateCount
+    local score = 100 - math.min(25, earlyCount * 4) - math.min(20, lateCount * 3) - math.min(24, taps.broke * 8)
+        - math.min(12, taps.late * 4) - math.min(12, out.trance.lost * 4) - math.min(15, out.oom * 5)
+    if out.gaps.total >= 3 then score = score - 15 * (1 - filled / out.gaps.total) end
+    if report.boss and killed and out.manaEnd and out.manaEnd > 10 then
+        score = score - math.min(10, (out.manaEnd - 10) / 2)
+    end
+    out.score = math.max(0, math.floor(score + 0.5))
+    out.grade = TimingGrade(out.score)
+    for _, older in ipairs(History()) do
+        if older.title == report.title and older.timing and older.timing.grade then
+            out.prev = older.timing.grade
+            break
+        end
+    end
+
+    -- Top timing fixes, worst first.
+    local fixes = {}
+    local function Fix(weight, level, text, advice, short)
+        fixes[#fixes + 1] = { weight = weight, level = level, text = text, advice = advice, short = short }
+    end
+    if out.firstBroke then
+        local tap = out.firstBroke
+        Fix(30 + taps.broke * 8, "bad", tap.due .. " fell off during a Life Tap chain at " .. Clock(tap.at)
+                .. (taps.broke > 1 and (" (" .. taps.broke .. " times)") or "") .. ".",
+            "TapWise showed no taps fitting (or x1, amber) and you tapped anyway. Refresh the amber DoT first.",
+            "don't tap again when the icon is amber")
+    end
+    for _, row in ipairs(out.refresh) do
+        if row.early >= 2 then
+            Fix(row.early * 4, "warn", row.name .. " refreshed early " .. row.early .. " times (avg. "
+                    .. string.format("%.0f", row.earlyLeft / row.early) .. " s left).",
+                "About " .. row.early .. " wasted GCDs. Wait for the green flash on its icon.",
+                "wait for the green flash on " .. row.name)
+        end
+        if row.late >= 2 then
+            Fix(row.late * 3, "warn", row.name .. " refreshed late " .. row.late .. " times.",
+                "It fell off before you recast it. Recast as soon as its icon flashes green.",
+                "recast " .. row.name .. " on the green flash")
+        end
+    end
+    if taps.late > 0 then
+        Fix(taps.late * 4, "warn", taps.late .. " Life " .. (taps.late == 1 and "Tap" or "Taps") .. " after the boss went under "
+                .. line .. "% (est.).",
+            (out.manaEnd and ("You ended with " .. math.floor(out.manaEnd + 0.5) .. "% mana. ") or "")
+                .. "Near the end, tap only when you can't afford your next spell.",
+            "stop tapping in the last " .. line .. "%")
+    end
+    if out.gaps.total >= 3 and out.gaps.total - filled >= 2 then
+        Fix((out.gaps.total - filled) * 2, "warn", (out.gaps.total - filled) .. " of " .. out.gaps.total
+                .. " short gaps before a refresh went to a spell that didn't fit.",
+            "Use the chip beside the Life Tap icon: Life Tap or Immolate fit 1.5 s, Shadow Bolt 2.5 s.",
+            "use the gap filler chip")
+    end
+    if out.trance.lost > 0 then
+        Fix(out.trance.lost * 4, "warn", out.trance.lost .. " Shadow Trance " .. (out.trance.lost == 1 and "proc" or "procs")
+                .. " ran out unused.", "Cast the instant Shadow Bolt as soon as it lights up.", "use Shadow Trance")
+    end
+    if report.boss and killed and out.manaEnd and out.manaEnd >= 25 then
+        Fix((out.manaEnd - 10) / 3, "warn", math.floor(out.manaEnd + 0.5) .. "% mana left at the kill.",
+            "Fewer Life Taps late in the fight: aim for under 10% at the kill.", "end the fight with less mana")
+    end
+    table.sort(fixes, function(a, b) return a.weight > b.weight end)
+    while #fixes > 3 do table.remove(fixes) end
+    out.fixes = fixes
+    return out
+end
+review.TimingGrade = TimingGrade
 
 local function Analyze(fight, finishedAt)
     local duration = fight.duration
@@ -573,6 +770,11 @@ local function Analyze(fight, finishedAt)
             advice = "DoTs stayed up and you kept casting." }
     end
     report.tips = tips
+    local p = Profile()
+    if not WarlockHudTiming or WarlockHudTiming.On("review", p) then
+        local ok, timing = pcall(AnalyzeTiming, fight, report, finishedAt)
+        if ok then report.timing = timing elseif geterrorhandler then geterrorhandler()(timing) end
+    end
     return report
 end
 review.Analyze = Analyze
@@ -586,11 +788,16 @@ function review.Summary(report)
         parts[#parts + 1] = date("%b %d %H:%M", report.at)
     end
     if p == nil or p.reviewShowGrade ~= false then parts[#parts + 1] = "grade " .. report.grade end
+    if report.timing and report.timing.grade then parts[#parts + 1] = "timing " .. report.timing.grade end
     if report.dotUptime then parts[#parts + 1] = "DoT uptime " .. math.floor(report.dotUptime * 100 + 0.5) .. "% (est.)" end
     parts[#parts + 1] = "idle " .. math.floor(report.idlePct * 100 + 0.5) .. "%"
     if report.died then parts[#parts + 1] = "died at " .. Clock(report.died) end
     local tip = report.tips and report.tips[1]
-    if tip and tip.level ~= "good" then parts[#parts + 1] = "fix first: " .. tip.text end
+    if tip and tip.level ~= "good" then
+        parts[#parts + 1] = "fix first: " .. tip.text
+    elseif report.timing and report.timing.fixes and report.timing.fixes[1] then
+        parts[#parts + 1] = "fix first: " .. (report.timing.fixes[1].short or report.timing.fixes[1].text)
+    end
     return table.concat(parts, " - ")
 end
 

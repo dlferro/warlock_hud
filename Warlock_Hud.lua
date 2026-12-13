@@ -3367,6 +3367,11 @@ local function BuildTargetAuraSlots(auraContainer, utilityAuras, mainOrder, util
                     end
                 end,
             })
+            -- Advanced timing cues (refresh flash, EARLY tag) sit on the
+            -- row's own anchor, never on the native aura button.
+            if spell.group ~= 2 and WarlockHudTiming and WarlockHudTiming.AttachSlot then
+                pcall(WarlockHudTiming.AttachSlot, groupKey, spell.name, anchor, x, iconSize, iconHeight)
+            end
         end
     end
     -- Raid Tools: missing-curse warning and another Warlock's curse.
@@ -4132,6 +4137,7 @@ local function Rebuild()
     consumeState.glows, consumeState.slots = {}, nil
     consumeState.holders = nil
     if WarlockHudExpiryGlow then WarlockHudExpiryGlow.Reset() end
+    if WarlockHudTiming then WarlockHudTiming.ResetSlots() end
     if WarlockHudProcGate then WarlockHudProcGate.Reset() end
     missingBar.testUntil, missingBar.testToken = nil, nil
     missingBar.buttons, missingBar.pendingLayout = {}, false
@@ -4789,6 +4795,14 @@ SlashCmdList.WARLOCKHUD = function(message)
     end
     if message == "tapdebug" and WarlockHudTapWise and WarlockHudTapWise.Debug then
         for _, line in ipairs(WarlockHudTapWise.Debug()) do Report("TapWise " .. line) end
+        return
+    end
+    if message == "timingdebug" and WarlockHudTiming and WarlockHudTiming.Debug then
+        for _, line in ipairs(WarlockHudTiming.Debug()) do Report("Timing " .. line) end
+        return
+    end
+    if message == "tips" and WarlockHudSettingsWindow then
+        WarlockHudSettingsWindow.Open("tips")
         return
     end
     if (message == "tapstats" or message == "tapstats reset") and WarlockHudTapWise then

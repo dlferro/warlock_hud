@@ -249,6 +249,116 @@ local function Render()
         end
     end
 
+    -- Timing scorecard (Advanced features).
+    local timing = report.timing
+    if timing and timing.grade then
+        Begin("timing", y)
+        y = Heading(y - 8, "Timing")
+        local head = Text("GameFontHighlight")
+        head:SetPoint("TOPLEFT", window.body, "TOPLEFT", PAD, y)
+        head:SetWidth(WIDTH - 2 * PAD)
+        head:SetText("Timing score |cffffd133" .. timing.grade .. "|r  |cff9e9a8f(" .. timing.score
+            .. (timing.prev and (", was " .. timing.prev .. " last time against " .. report.title) or "") .. ")|r")
+        y = y - 20
+        for _, fix in ipairs(timing.fixes or {}) do
+            local c = COLORS[fix.level] or COLORS.warn
+            local line = Text()
+            line:SetPoint("TOPLEFT", window.body, "TOPLEFT", PAD + 12, y - 6)
+            line:SetWidth(WIDTH - 2 * PAD - 20)
+            line:SetText(fix.text)
+            local advice = Text("GameFontHighlightSmall")
+            advice:SetPoint("TOPLEFT", line, "BOTTOMLEFT", 0, -3)
+            advice:SetWidth(WIDTH - 2 * PAD - 20)
+            advice:SetText(fix.advice or "")
+            advice:SetTextColor(0.62, 0.6, 0.56)
+            local h = 12 + line:GetStringHeight() + 3 + advice:GetStringHeight()
+            Rect(PAD, y, WIDTH - 2 * PAD, h, 1, 1, 1, 0.04, "BACKGROUND")
+            Rect(PAD, y, 3, h, c[1], c[2], c[3], 1)
+            y = y - h - 5
+        end
+        -- Refresh timing: each recast as a dot, against when the DoT was due
+        -- to end (from -8 s early to +4 s late).
+        if #(timing.refresh or {}) > 0 then
+            y = Heading(y - 4, "Refresh timing (est. from your casts)")
+            local nameW, plotX, plotW = 110, PAD + 110, 250
+            local function X(delta) return plotX + (delta + 8) / 12 * plotW end
+            for _, tick in ipairs({ { -6, "-6 s early" }, { -3, "-3 s" }, { 0, "expired" }, { 2, "+2 s" } }) do
+                local label = Text("GameFontDisableSmall")
+                label:SetPoint("TOP", window.body, "TOPLEFT", X(tick[1]), y)
+                label:SetJustifyH("CENTER")
+                label:SetWordWrap(false)
+                label:SetText(tick[2])
+                if tick[1] == 0 then label:SetTextColor(COLORS.good[1], COLORS.good[2], COLORS.good[3]) end
+            end
+            y = y - 14
+            local thresholds = WarlockHudTiming and WarlockHudTiming.EARLY or {}
+            for _, row in ipairs(timing.refresh) do
+                local name = Text("GameFontHighlightSmall")
+                name:SetPoint("TOPLEFT", window.body, "TOPLEFT", PAD, y)
+                name:SetWidth(nameW - 6)
+                name:SetWordWrap(false)
+                name:SetText(row.name)
+                Rect(plotX, y + 1, plotW, 12, 0.13, 0.13, 0.16, 1, "BACKGROUND")
+                local limit = thresholds[row.name] or 3
+                Rect(X(-limit), y + 1, X(0.5) - X(-limit), 12, COLORS.good[1], COLORS.good[2], COLORS.good[3],
+                    0.18, "BORDER")
+                Rect(X(0), y + 1, 2, 12, COLORS.good[1], COLORS.good[2], COLORS.good[3], 0.9, "ARTWORK")
+                for _, delta in ipairs(row.points) do
+                    local c = delta < -limit and COLORS.warn or delta > 0.5 and COLORS.bad or COLORS.good
+                    Rect(X(delta) - 3, y - 2, 6, 6, c[1], c[2], c[3], 1, "OVERLAY")
+                end
+                local summary = Text("GameFontHighlightSmall")
+                summary:SetPoint("TOPLEFT", window.body, "TOPLEFT", plotX + plotW + 10, y)
+                summary:SetWidth(WIDTH - (plotX + plotW + 10) - PAD)
+                summary:SetWordWrap(false)
+                local bits = { "|cff5ec46b" .. row.ontime .. " on time|r" }
+                if row.early > 0 then bits[#bits + 1] = "|cfff0a121" .. row.early .. " early|r" end
+                if row.late > 0 then bits[#bits + 1] = "|cffe05a4f" .. row.late .. " late|r" end
+                summary:SetText(table.concat(bits, " · "))
+                y = y - 18
+            end
+        end
+        -- Life Tap & fillers.
+        y = Heading(y - 6, "Life Tap & fillers")
+        local taps, gaps, trance = timing.taps or {}, timing.gaps or {}, timing.trance or {}
+        local tapLine = "|cff5ec46b" .. (taps.good or 0) .. " good|r"
+        if (taps.broke or 0) > 0 then tapLine = tapLine .. " · |cffe05a4f" .. taps.broke .. " broke a DoT|r" end
+        if (taps.late or 0) > 0 then tapLine = tapLine .. " · |cfff0a121" .. taps.late .. " at end of fight|r" end
+        local manaEnd = timing.manaEnd and math.floor(timing.manaEnd + 0.5)
+        local tiles = {
+            { (taps.total or 0) .. " Life Taps", tapLine },
+            { (gaps.total or 0) > 0 and (gaps.filled .. " / " .. gaps.total) or "-",
+              "short gaps filled with the right spell (tap, Immolate or Shadow Bolt)",
+              (gaps.total or 0) > 0 and (gaps.filled == gaps.total and COLORS.good or COLORS.warn) or nil },
+            { (trance.up or 0) > 0 and ((trance.used or 0) .. " / " .. trance.up) or "-",
+              "Shadow Trance procs used before they ran out",
+              (trance.lost or 0) > 0 and COLORS.warn or ((trance.up or 0) > 0 and COLORS.good or nil) },
+            { tostring(timing.oom or 0), "\"Not enough mana\" errors", (timing.oom or 0) > 0 and COLORS.bad or nil },
+            { manaEnd and (manaEnd .. "%") or "-", "mana left at the end (aim for under 10% on a kill)",
+              manaEnd and (manaEnd <= 10 and COLORS.good or manaEnd >= 25 and COLORS.warn) or nil },
+            { timing.regenPct and Pct(timing.regenPct) or "-",
+              "of the fight with spirit regen on (5-second rule)" },
+        }
+        local cellW = math.floor((WIDTH - 2 * PAD - 12) / 3)
+        for i, tile in ipairs(tiles) do
+            local col, row = (i - 1) % 3, math.floor((i - 1) / 3)
+            local x, cy = PAD + col * (cellW + 6), y - row * 58
+            Rect(x, cy, cellW, 52, 1, 1, 1, 0.04, "BACKGROUND")
+            local big = Text("GameFontNormalLarge")
+            big:SetPoint("TOPLEFT", window.body, "TOPLEFT", x + 8, cy - 4)
+            big:SetWidth(cellW - 12)
+            big:SetWordWrap(false)
+            big:SetText(tile[1])
+            local c = tile[3] or { 1, 1, 1 }
+            big:SetTextColor(c[1], c[2], c[3])
+            local small = Text("GameFontDisableSmall")
+            small:SetPoint("TOPLEFT", window.body, "TOPLEFT", x + 8, cy - 23)
+            small:SetWidth(cellW - 12)
+            small:SetText(tile[2])
+        end
+        y = y - 2 * 58 - 4
+    end
+
     -- Casting stats.
     Begin("casting", y)
     y = Heading(y - 8, "Casting")
@@ -264,6 +374,8 @@ local function Render()
         { shards, "shards gained / used" .. (report.shardsEnd and (" · " .. report.shardsEnd .. " left") or "") },
         { tostring(report.petLost), "demon lost", report.petLost > 0 and COLORS.bad or COLORS.good },
     }
+    -- The timing section above has the Life Taps and mana errors.
+    if timing and timing.grade then table.remove(stats, 2) end
     -- Newer reports only (older saved fights don't have these).
     if report.failTotal then
         local reasons = {}
@@ -362,7 +474,7 @@ local function Render()
     local scale = stripW / math.max(1, report.duration)
     for _, mark in ipairs(report.marks or {}) do
         local kind = mark[2]
-        local c = kind == "tap" and GOLD or kind == "int" and COLORS.bad or kind == "oom" and { 0.3, 0.55, 1 }
+        local c = kind == "early" and { 1, 0.62, 0.15 } or kind == "tap" and GOLD or kind == "int" and COLORS.bad or kind == "oom" and { 0.3, 0.55, 1 }
             or kind == "fail" and COLORS.warn or kind == "cut" and { 0.9, 0.45, 0.8 }
             or kind == "death" and { 1, 1, 1 } or FEL
         local tall = kind == "death"
@@ -373,12 +485,24 @@ local function Render()
         Rect(PAD + gap[1] * scale, y - 18, math.max(2, gap[2] * scale), 8, COLORS.bad[1], COLORS.bad[2],
             COLORS.bad[3], 0.6, "ARTWORK")
     end
+    if timing and timing.grade then
+        if timing.endFrom then
+            Rect(PAD + timing.endFrom * scale, y, math.max(1, stripW - timing.endFrom * scale), 30,
+                GOLD[1], GOLD[2], GOLD[3], 0.12, "BORDER")
+        end
+        for _, drop in ipairs(timing.drops or {}) do
+            Rect(PAD + math.max(0, drop[1]) * scale, y - 24, math.max(3, drop[2] * scale), 5,
+                COLORS.bad[1], COLORS.bad[2], COLORS.bad[3], 0.9, "ARTWORK")
+        end
+    end
     local legend = Text("GameFontDisableSmall")
     legend:SetPoint("TOPLEFT", window.body, "TOPLEFT", PAD, y - 34)
     legend:SetWidth(stripW)
     legend:SetText("Top: |cff9482c9casts|r, |cffffd133Life Tap|r, |cffe05a4finterrupted|r, "
         .. "|cffe673ccchannel cut|r, |cfff0a121failed cast|r, |cff4d8cffno mana|r, |cffffffffdeath|r. "
-        .. "Bottom: |cffe05a4fnot casting for 1.5 s or more|r.")
+        .. "Bottom: |cffe05a4fnot casting for 1.5 s or more|r."
+        .. (timing and timing.grade and (" |cffff9e26Amber|r: early refresh. Thin red under it: DoT gap."
+            .. (timing.endFrom and " Shaded: end of fight (est.)." or "")) or ""))
     y = y - 40 - legend:GetStringHeight()
     Begin(nil, y)
 
@@ -447,6 +571,12 @@ local GUIDE = {
           .. "fights. A drop means it fell off before you refreshed it: refresh sooner. A clip means you "
           .. "re-cast it with lots of time left, which wastes a GCD and mana. These are estimates from your "
           .. "casts, so a resisted DoT still counts as up." },
+    { section = "timing", title = "Timing",
+      text = "Only with the timing scorecard on (Advanced features). On time means you recast a DoT between "
+          .. "its early line and half a second after it expired; early wastes a GCD and late leaves a gap. "
+          .. "Broke a DoT: you tapped with no tap fitting and that DoT then fell off. End-of-fight taps are "
+          .. "estimated from the last part of a boss kill. Regen time is 5 s or more after your last "
+          .. "mana-costing cast." },
     { section = "casting", title = "Casting",
       text = "Idle is time you weren't casting, channelling or wanding: keep a filler or your wand going. "
           .. "A mana error means you should have used Life Tap earlier. Interrupted casts come from moving "
@@ -764,8 +894,20 @@ function review.OnNewReport(report)
     local p = Profile()
     if window and window:IsShown() then index = 1; Render() end
     if p and p.reviewChatLine then
-        print("|cff9482c9Grimoire:|r " .. review.Summary(report) .. " (/grim review)")
+        print("|cff9482c9Grimoire:|r " .. review.Summary(report)
+            .. " |Haddon:grimoire:review|h|cffffd133[Open review]|r|h")
+    end
+    -- Tips page (Advanced features): point at the guide for the top fix.
+    if report.timing and WarlockHudTips and WarlockHudTips.AfterReview then
+        pcall(WarlockHudTips.AfterReview, report)
     end
     local mode = p and p.reviewOpen or "MANUAL"
     if mode == "ALL" or (mode == "BOSS" and report.boss) then review.Open(1) end
+end
+
+-- [Open review] in the chat line.
+if hooksecurefunc and SetItemRef then
+    hooksecurefunc("SetItemRef", function(link)
+        if link == "addon:grimoire:review" then pcall(review.Open, 1) end
+    end)
 end

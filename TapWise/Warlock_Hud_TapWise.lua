@@ -321,51 +321,122 @@ local function Thresholds(p, inCombat, moving)
     local gain = TapGain()
     local room = gain and math.max(1, 100 - gain) or 100
     local manaBelow
+    -- Build-aware rule (Advanced features): Wrack builds tap under ~40%;
+    -- Shadow Mastery & Ruin has no line and taps in 1.5 s gaps.
+    local rule = inCombat and WarlockHudTiming and WarlockHudTiming.TapRule(p) or "fixed"
     if not inCombat then
         manaBelow = p.tapwiseRestManaBelow
     elseif moving and p.tapwiseMoveTap ~= false then
         manaBelow = room
+    elseif rule == "wrack" then
+        manaBelow = WarlockHudTiming.WRACK_LINE
+    elseif rule == "gaps" then
+        manaBelow = WarlockHudTiming.GapOpen() and room or 0
     else
         manaBelow = p.tapwiseCombatManaBelow
     end
     manaBelow = math.min(manaBelow, room)
     local floor = inCombat and p.tapwiseCombatHealthFloor or p.tapwiseRestHealthFloor
-    return manaBelow, math.min(100, floor + TapMargin(p))
+    return manaBelow, math.min(100, floor + TapMargin(p)), rule
 end
 
--- Sets the two states' alphas. Returns false when nothing could be read.
+---------------------------------------------------------------------------
+-- End-of-fight mode (Advanced features): when a boss or elite target is
+-- under a set health, the tap stays quiet unless you can't afford your next
+-- spell. Forever hides target health in combat, so a step curve compares it
+-- for us, like your own health and mana above.
+---------------------------------------------------------------------------
+local function EndEligible()
+    if Read(UnitCanAttack, "player", "target") ~= true then return false end
+    local level = Read(UnitLevel, "target")
+    local class = Read(UnitClassification, "target")
+    if level == -1 or class == "worldboss" or class == "elite" or class == "rareelite" then return true end
+    if UnitIsBossMob and Read(UnitIsBossMob, "target") == true then return true end
+    if class == nil and level == nil then
+        -- Unreadable: assume yes inside dungeons and raids.
+        if not IsInInstance then return false end
+        local ok, inside, kind = pcall(IsInInstance)
+        return ok and inside == true and (kind == "party" or kind == "raid") or false
+    end
+    return false
+end
+
+local function EndMode(p, inCombat)
+    if not inCombat or not WarlockHudTiming or not WarlockHudTiming.On("endFight", p) then return nil end
+    if not EndEligible() then return nil end
+    return p.advEndFightHealth or 15, WarlockHudTiming.NextSpellCostPercent()
+end
+
+local function TargetHealthPlain()
+    local health, maximum = Read(UnitHealth, "target"), Read(UnitHealthMax, "target")
+    if type(health) == "number" and type(maximum) == "number" and maximum > 0 then
+        return health / maximum * 100
+    end
+end
+
+-- Sets the states' alphas. Returns false when nothing could be read.
+-- Each value is a plain 0/1 or the game's hidden 0/1 from a step curve;
+-- hidden ones are only ever handed to SetAlpha.
 local function ApplySignal(p, inCombat)
     local manaBelow, healthNeeded = Thresholds(p, inCombat, Moving())
-    local tap, low = signal.tap, signal.low
-    local hp, mp = HealthPercent("player"), ManaPercent("player")
-    if hp and mp then
-        local manaLow = mp < manaBelow and 1 or 0
-        local healthOK = hp >= healthNeeded and 1 or 0
-        tap:SetAlpha(healthOK)
-        tap.inner:SetAlpha(manaLow)
-        low:SetAlpha(1 - healthOK)
-        low.inner:SetAlpha(manaLow)
-        return true
-    end
-    if not CurvesAvailable() then return false end
-    local manaPower = Enum.PowerType and Enum.PowerType.Mana or 0
-    local manaCurve = Curve(manaBelow / 100, 1, 0)
-    local okCurve = Curve(healthNeeded / 100, 0, 1)
-    local lowCurve = Curve(healthNeeded / 100, 1, 0)
-    if not manaCurve or not okCurve or not lowCurve then return false end
+    local endBelow, costPct = EndMode(p, inCombat)
+    local tap, low, finish = signal.tap, signal.low, signal.finish
+    local manaPower = Enum and Enum.PowerType and Enum.PowerType.Mana or 0
     local function Value(func, ...)
         local ok, value = pcall(func, ...)
         if ok and value ~= nil then return value end
     end
-    local manaLow = Value(UnitPowerPercent, "player", manaPower, false, manaCurve)
-    local healthOK = Value(UnitHealthPercent, "player", false, okCurve)
-    local healthLow = Value(UnitHealthPercent, "player", false, lowCurve)
-    if manaLow == nil or healthOK == nil or healthLow == nil then return false end
+    local manaLow, healthOK, healthLow, manaShort, targetLow, targetHigh
+    local hp, mp = HealthPercent("player"), ManaPercent("player")
+    if hp and mp then
+        manaLow = mp < manaBelow and 1 or 0
+        healthOK = hp >= healthNeeded and 1 or 0
+        healthLow = 1 - healthOK
+        manaShort = costPct and (mp < costPct and 1 or 0) or 0
+    else
+        if not CurvesAvailable() then return false end
+        local manaCurve = Curve(manaBelow / 100, 1, 0)
+        local okCurve = Curve(healthNeeded / 100, 0, 1)
+        local lowCurve = Curve(healthNeeded / 100, 1, 0)
+        if not manaCurve or not okCurve or not lowCurve then return false end
+        manaLow = Value(UnitPowerPercent, "player", manaPower, false, manaCurve)
+        healthOK = Value(UnitHealthPercent, "player", false, okCurve)
+        healthLow = Value(UnitHealthPercent, "player", false, lowCurve)
+        if manaLow == nil or healthOK == nil or healthLow == nil then return false end
+        local shortCurve = costPct and Curve(costPct / 100, 1, 0)
+        manaShort = shortCurve and Value(UnitPowerPercent, "player", manaPower, false, shortCurve) or 0
+    end
+    if endBelow then
+        local thp = TargetHealthPlain()
+        if thp then
+            targetLow = thp < endBelow and 1 or 0
+            targetHigh = 1 - targetLow
+        elseif CurvesAvailable() then
+            local lowCurve, highCurve = Curve(endBelow / 100, 1, 0), Curve(endBelow / 100, 0, 1)
+            targetLow = lowCurve and Value(UnitHealthPercent, "target", false, lowCurve)
+            targetHigh = highCurve and Value(UnitHealthPercent, "target", false, highCurve)
+            if targetLow == nil or targetHigh == nil then targetLow, targetHigh = nil, nil end
+        end
+    end
+    signal.endActive = targetLow ~= nil
     return pcall(function()
         tap:SetAlpha(healthOK)
         tap.inner:SetAlpha(manaLow)
         low:SetAlpha(healthLow)
         low.inner:SetAlpha(manaLow)
+        if targetLow ~= nil then
+            -- Under the boss line: the normal tap hides, the end-mode tap
+            -- shows only when your next spell is out of reach.
+            tap.gate:SetAlpha(targetHigh)
+            finish:SetAlpha(healthOK)
+            finish.inner:SetAlpha(manaShort)
+            finish.gate:SetAlpha(targetLow)
+            signal.endMark:SetAlpha(targetLow)
+        else
+            tap.gate:SetAlpha(1)
+            finish:SetAlpha(0)
+            signal.endMark:SetAlpha(0)
+        end
     end) and true or false
 end
 
@@ -388,29 +459,40 @@ local function ManaFrame()
     if mana and mana.bar and mana.overlay then return mana end
 end
 
+-- One state of the signal: state (health alpha) > inner (mana alpha) >
+-- gate (end-of-fight alpha) > the textures, so the game multiplies the
+-- hidden 0/1 values without Lua seeing them.
 local function NewState(holder, r, g, b, desaturate)
     local state = CreateFrame("Frame", nil, holder)
     state:SetAllPoints(holder)
     local inner = CreateFrame("Frame", nil, state)
     inner:SetAllPoints(state)
     state.inner = inner
-    inner.ghost = inner:CreateTexture(nil, "ARTWORK", nil, 2)
+    local gate = CreateFrame("Frame", nil, inner)
+    gate:SetAllPoints(inner)
+    state.gate = gate
+    inner.ghost = gate:CreateTexture(nil, "ARTWORK", nil, 2)
     inner.ghost:SetColorTexture(r, g, b, 0.55)
-    inner.tick = inner:CreateTexture(nil, "OVERLAY", nil, 2)
+    inner.tick = gate:CreateTexture(nil, "OVERLAY", nil, 2)
     inner.tick:SetColorTexture(1, 1, 1, 1)
     inner.tick:SetWidth(2)
-    inner.edge = inner:CreateTexture(nil, "BACKGROUND")
+    inner.edge = gate:CreateTexture(nil, "BACKGROUND")
     inner.edge:SetColorTexture(r, g, b, 1)
-    inner.icon = inner:CreateTexture(nil, "ARTWORK")
+    inner.icon = gate:CreateTexture(nil, "ARTWORK")
     inner.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     if desaturate then inner.icon:SetDesaturated(true) end
     inner.edge:SetPoint("TOPLEFT", inner.icon, "TOPLEFT", -2, 2)
     inner.edge:SetPoint("BOTTOMRIGHT", inner.icon, "BOTTOMRIGHT", 2, -2)
-    inner.text = inner:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    inner.text = gate:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     inner.text:SetPoint("TOP", inner.icon, "BOTTOM", 0, -3)
     inner.text:SetTextColor(r, g, b)
     inner.text:SetShadowColor(0, 0, 0, 1)
     inner.text:SetShadowOffset(1, -1)
+    -- Smart Life Tap: how many taps fit before a DoT is due ("x2").
+    inner.badge = gate:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+    inner.badge:SetPoint("BOTTOMRIGHT", inner.icon, "BOTTOMRIGHT", 1, 1)
+    inner.badge:Hide()
+    state.color = { r, g, b }
     return state
 end
 
@@ -426,21 +508,59 @@ local function BuildSignal(mana)
     signal.base:SetWidth(2)
     signal.tap = NewState(holder, 0.28, 0.95, 0.35)
     signal.low = NewState(holder, 1, 0.3, 0.26, true)
+    -- End-of-fight mode: an orange "!" tap when you can't afford your next
+    -- spell, an END tag and the next spell's cost as a red block.
+    signal.finish = NewState(holder, 1, 0.55, 0.12)
+    signal.finish.inner.ghost:Hide()
+    signal.finish.inner.tick:Hide()
+    signal.finish.inner.text:SetText("Tap: can't cast")
+    signal.finish:SetAlpha(0)
+    local mark = CreateFrame("Frame", nil, holder)
+    mark:SetAllPoints(holder)
+    mark.cost = mark:CreateTexture(nil, "OVERLAY", nil, 1)
+    mark.cost:SetColorTexture(0.9, 0.2, 0.18, 0.45)
+    mark.label = mark:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    mark.label:SetText("END")
+    mark.label:SetTextColor(1, 0.55, 0.12)
+    mark:SetAlpha(0)
+    signal.endMark = mark
     return signal
+end
+
+local AMBER = { 1, 0.62, 0.15 }
+
+-- Green for x2 or more, amber for x1 (one tap, then refresh the amber DoT).
+local function PaintTapCount(fit)
+    local inner = signal.tap.inner
+    local c = signal.tap.color
+    if fit then
+        inner.badge:SetText("x" .. fit)
+        inner.badge:Show()
+        if fit <= 1 then c = AMBER end
+    else
+        inner.badge:Hide()
+    end
+    inner.edge:SetColorTexture(c[1], c[2], c[3], 1)
+    inner.badge:SetTextColor(c[1], c[2], c[3])
 end
 
 local function ApplyAppearance()
     local p = Profile()
     if not signal or not p then return end
     local size = p.tapwiseIconSize or 22
-    for _, state in ipairs({ signal.tap, signal.low }) do
+    for _, state in ipairs({ signal.tap, signal.low, signal.finish }) do
         local inner = state.inner
         inner.icon:SetSize(size, size)
         inner.icon:SetTexture(LifeTapIcon())
         inner.icon:ClearAllPoints()
         inner.icon:SetPoint("LEFT", signalMana, "RIGHT", 6, 0)
         WarlockHudFonts.Apply(inner.text, p, "tapwiseFontSize", 10, "tapwiseFontFace")
+        WarlockHudFonts.Apply(inner.badge, p, "tapwiseFontSize", math.max(10, math.floor(size * 0.5)),
+            "tapwiseFontFace")
     end
+    local mark = signal.endMark
+    mark.label:ClearAllPoints()
+    mark.label:SetPoint("BOTTOM", signal.tap.inner.icon, "TOP", 0, 2)
 end
 
 -- Tick positions and block width follow the bar's size and this moment's
@@ -449,14 +569,17 @@ local function Layout(p, inCombat)
     local mana = signalMana
     local width = mana.bar:GetWidth()
     if not Plain(width) or type(width) ~= "number" or width < 10 then return false end
-    local manaBelow = Thresholds(p, inCombat, Moving())
+    local manaBelow, _, rule = Thresholds(p, inCombat, Moving())
     local x = width * math.max(0, math.min(100, manaBelow)) / 100
     local gain = TapGain()
     local fill = mana.bar:GetStatusBarTexture()
+    -- The "gaps" build rule has no line.
+    local noLine = inCombat and rule == "gaps"
     for _, tick in ipairs({ signal.base, signal.tap.inner.tick, signal.low.inner.tick }) do
         tick:ClearAllPoints()
         tick:SetPoint("TOP", mana.bar, "TOPLEFT", x, 3)
         tick:SetPoint("BOTTOM", mana.bar, "BOTTOMLEFT", x, -3)
+        tick:SetShown(not noLine)
     end
     for _, state in ipairs({ signal.tap, signal.low }) do
         local ghost = state.inner.ghost
@@ -469,6 +592,17 @@ local function Layout(p, inCombat)
         else
             ghost:Hide()
         end
+    end
+    local cost = WarlockHudTiming and WarlockHudTiming.NextSpellCostPercent()
+    local block = signal.endMark.cost
+    block:ClearAllPoints()
+    if cost then
+        block:SetPoint("TOPLEFT", mana.bar, "TOPLEFT", 0, 0)
+        block:SetPoint("BOTTOMLEFT", mana.bar, "BOTTOMLEFT", 0, 0)
+        block:SetWidth(math.max(1, width * cost / 100))
+        block:Show()
+    else
+        block:Hide()
     end
     return true
 end
@@ -498,11 +632,23 @@ local function Update()
     local shown = ApplySignal(p, inCombat)
     signal.tap:SetShown(shown)
     signal.low:SetShown(shown)
+    signal.finish:SetShown(shown)
     signal.low.inner.text:SetText(inCombat and "Low HP" or "Eat first")
+    -- Smart Life Tap (Advanced features): taps that fit before a DoT or
+    -- your curse is due, from your own casts. None fit: refresh first.
+    local timing = WarlockHudTiming
+    local fit
+    if inCombat and timing and timing.On("smartTap", p) then fit = timing.TapsFit() end
+    PaintTapCount(fit)
+    local quiet = fit == 0
     -- In combat a threat warning beats the signal: never tap with aggro.
     local threat = inCombat and UnitThreatSituation and Read(UnitThreatSituation, "player")
-    if shown and type(threat) == "number" and threat >= 2 then
+    if type(threat) == "number" and threat >= 2 then quiet = true end
+    -- Wrack build: never break a Wrack channel for a tap.
+    if inCombat and timing and timing.TapRule(p) == "wrack" and timing.ChannelingWrack() then quiet = true end
+    if shown and quiet then
         signal.tap:SetAlpha(0)
+        signal.finish:SetAlpha(0)
     end
     signal.holder:Show()
 end

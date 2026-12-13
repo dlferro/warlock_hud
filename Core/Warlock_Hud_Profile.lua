@@ -270,6 +270,14 @@ function WarlockHudProfile.CreateNormalizer(keys)
             tapwiseMoveTap = true, tapwiseRestAdvice = true, banePickEnabled = true }) do
             if type(p[key]) ~= "boolean" then p[key] = default end
         end
+        -- Advanced features (Timing/Warlock_Hud_Timing.lua): each on by default.
+        for _, key in ipairs({ "advSmartTap", "advRefreshFlash", "advGapFiller", "advEndFight",
+            "advFiveSecond", "advBuildTaps", "advReviewTiming", "advTips", "tipsHighlight",
+            "tipsAfterReview" }) do
+            if type(p[key]) ~= "boolean" then p[key] = true end
+        end
+        if p.advTapRule ~= "fixed" then p.advTapRule = "auto" end
+        p.advEndFightHealth = math.max(5, math.min(50, math.floor((tonumber(p.advEndFightHealth) or 15) + 0.5)))
         -- TapWise text went from 11 to 10 px by default; move the old default.
         if not p.tapwiseFontV2 then
             if tonumber(p.tapwiseFontSize) == 11 then p.tapwiseFontSize = 10 end

@@ -83,6 +83,8 @@ local function FullDuration(spellName)
     return learnedDurations[spellName] or DescribedDuration(spellName)
         or DEFAULT_DURATIONS[spellName]
 end
+-- Advanced timing cues (Timing/Warlock_Hud_Timing.lua) use the same durations.
+WarlockHudExpiryGlow.Duration = FullDuration
 
 -- /grim glowdebug: what each DoT glow is using. "/grim glowdebug bar"
 -- toggles showing the engine's raw duration bar across each DoT icon.

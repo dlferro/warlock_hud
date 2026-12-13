@@ -1482,6 +1482,16 @@ SettingsWindow.AddPage("stones", "Stones & Reagents", "Warlock", stones)
 SettingsWindow.AddPage("review", "Fight Review", "Warlock", WarlockHudOptionsReview.Build({
     Panel = Panel, Profile = Profile, MarkChanged = MarkChanged,
 }))
+-- Advanced features (timing cues) and the Tips page.
+SettingsWindow.AddPage("advanced", "Advanced features", "More", WarlockHudOptionsTiming.BuildAdvanced({
+    Panel = Panel, Profile = Profile, MarkChanged = MarkChanged,
+}))
+SettingsWindow.AddPage("tips", "Tips", "More", WarlockHudOptionsTiming.BuildTips({
+    Panel = Panel, Profile = Profile, MarkChanged = MarkChanged,
+}), { visible = function()
+    local p = Profile()
+    return not p or p.advTips ~= false
+end, fallback = "advanced" })
 
 -- Reagent restock, under the stones: auto-buy targets used when a vendor opens.
 do
@@ -1520,7 +1530,7 @@ SettingsWindow.Arrange({
     { "Grimoire", { "general", "utilitybar", "shards", "stones", "buffs", "pethealth", "tapwise" } },
     { "Timers", { "bars", "castbar", "wrack", "auras", "cooldowns", "multitarget", "procs" } },
     { "Group play", { "summons", "raidtools", "notifications" } },
-    { "More", { "review", "profiles", "sharing" } },
+    { "More", { "review", "advanced", "tips", "profiles", "sharing" } },
 })
 
 -- Blizzard's AddOns list keeps one launcher entry; every page lives in the

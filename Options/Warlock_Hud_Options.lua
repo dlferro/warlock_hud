@@ -1303,7 +1303,13 @@ do
                 p.cooldownHeight = p.cooldownSize
                 MarkChanged()
             end },
-        { type = "spacer" })
+        { type = "toggle", text = "Brighten as it comes back",
+            tooltip = "On (default): a cooling icon starts dark and brightens steadily, full bright when it's ready. The global cooldown never darkens it.",
+            get = function() return Profile().cooldownFade ~= false end,
+            set = function(value)
+                if value then Profile().cooldownFade = nil else Profile().cooldownFade = false end
+            end,
+            onChange = function() MarkChanged(false) end })
 
     b:Section("Which cooldowns")
     b:Note("Each shows once you know the spell (or have the stone). Drag to reorder on the Target DoTs page, under Icon order.")
@@ -1334,7 +1340,7 @@ do
           onClick = function() WarlockHudSettingsWindow.Open("bars") end },
         WarlockHudUI.ResetButton("Cooldowns", function()
             local p = Profile()
-            p.onlyActiveCooldowns, p.cooldownReadyGlow = nil, nil
+            p.onlyActiveCooldowns, p.cooldownReadyGlow, p.cooldownFade = nil, nil, nil
             for _, key in ipairs(keys) do p.enabled[key] = nil end
             MarkChanged()
         end),

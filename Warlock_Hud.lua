@@ -636,6 +636,86 @@ local function TrackReadyGlow(entry, active, shown)
     if not shown then entry.readyGlow:Hide() end
 end
 
+-- Cooldown fade-in: while a Cooldowns icon is cooling it starts dark and
+-- brightens steadily, full bright as it comes ready. The time comes from
+-- the game when it is readable; in combat, where Forever may hide it, from
+-- the start and length last read (or when the icon was seen to start, with
+-- the spell's base cooldown). A global cooldown never darkens an icon.
+local FADE_DARKEST = 0.3
+local FADE_MIN_LENGTH = 1.6 -- longer than any global cooldown
+
+local function Readable(...)
+    for index = 1, select("#", ...) do
+        local value = select(index, ...)
+        if type(value) ~= "number" or (issecretvalue and issecretvalue(value)) then
+            return false
+        end
+    end
+    return true
+end
+
+-- How far through its cooldown the entry is (0 just used, 1 ready), or nil
+-- when it isn't cooling or the addon can't tell.
+local function CooldownProgress(entry, now)
+    local start, length
+    if entry.spellID and C_Spell and C_Spell.GetSpellCooldown then
+        local ok, info = pcall(C_Spell.GetSpellCooldown, entry.spellID)
+        if ok and type(info) == "table" then start, length = info.startTime, info.duration end
+    elseif entry.itemID and C_Item and C_Item.GetItemCooldown then
+        local ok, itemStart, itemLength = pcall(C_Item.GetItemCooldown, entry.itemID)
+        if ok then start, length = itemStart, itemLength end
+    end
+    if Readable(start, length) then
+        if length > FADE_MIN_LENGTH and start > 0 and start + length > now then
+            entry.fadeStart, entry.fadeLength = start, length
+            return (now - start) / length
+        end
+        -- A global cooldown, or ready.
+        if length <= 0 or start + length <= now then entry.fadeStart = nil end
+        return nil
+    end
+    -- Hidden in combat: the last reading, if that cooldown is still running.
+    if entry.fadeStart and entry.fadeStart + entry.fadeLength > now
+        and entry.activeSince then
+        return (now - entry.fadeStart) / entry.fadeLength
+    end
+    -- Else from when the icon was seen to start, once it has outlasted a
+    -- global cooldown, with the spell's base length.
+    local since = entry.activeSince
+    if since and now - since > FADE_MIN_LENGTH and entry.spellID and GetSpellBaseCooldown then
+        local ok, base = pcall(GetSpellBaseCooldown, entry.spellID)
+        if ok and Readable(base) and base > FADE_MIN_LENGTH * 1000 then
+            return math.min(1, (now - since) / (base / 1000))
+        end
+    end
+end
+
+local function FadeEntry(entry, now)
+    if not entry.icon or not entry.readyGlow then return end
+    local progress = profile and profile.cooldownFade ~= false
+        and CooldownProgress(entry, now) or nil
+    local bright = 1
+    if progress then
+        bright = FADE_DARKEST + (1 - FADE_DARKEST) * math.max(0, math.min(1, progress))
+    end
+    bright = math.floor(bright * 50 + 0.5) / 50
+    if entry.fadeBright ~= bright then
+        entry.fadeBright = bright
+        entry.icon:SetVertexColor(bright, bright, bright, 1)
+    end
+end
+
+local fadeElapsed = 0
+local cooldownFader = CreateFrame("Frame")
+cooldownFader:SetScript("OnUpdate", function(_, elapsed)
+    fadeElapsed = fadeElapsed + elapsed
+    if fadeElapsed < 0.05 then return end
+    fadeElapsed = 0
+    local now = GetTime()
+    for _, entry in ipairs(spellCooldownIcons) do FadeEntry(entry, now) end
+    for _, entry in ipairs(itemIcons) do FadeEntry(entry, now) end
+end)
+
 -- Combined-bar styling follows EllesmereUI's buff reminders: no glow or
 -- motion (the icon appearing is the alert), a short label under each
 -- spaced-out icon, a bag count for items, and grey when a click cannot fix it. The empty

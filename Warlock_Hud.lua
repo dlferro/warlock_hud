@@ -3173,9 +3173,9 @@ local function BuildMainAnchor(saved, mainOrder)
     -- Size the Edit Mode mover to the saved layout, even if no target spells
     -- are currently available to render.
     -- Width of the icons actually shown, for the mana bar.
-    -- Outer edge to outer edge, icon borders included, and never narrower
-    -- than five icons, so the bars line up with the icons they sit on.
-    local barIcons = math.max(5, #mainOrder)
+    -- Outer edge to outer edge, icon borders included, so the bars line up
+    -- with the icons they sit on: exactly as wide as the Target DoTs row.
+    local barIcons = math.max(1, #mainOrder)
     rowFrames.visibleMainWidth = barIcons * ICON_SIZE
         + (barIcons - 1) * ICON_SPACING + 2 * BORDER_SIZE
     mainOrder = type(saved.mainOrder) == "table" and saved.mainOrder or mainOrder

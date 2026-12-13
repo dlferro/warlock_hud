@@ -169,7 +169,7 @@ local function UpdateHud(frame)
     local dotW = p.mainSize or 48
     local dotH = math.min(dotW, p.mainHeight or math.floor(dotW * 0.75 + 0.5))
     local rowW = #dots * dotW + (#dots - 1) * spacing
-    local barIcons = math.max(5, #dots)
+    local barIcons = math.max(1, #dots)
     local barW = barIcons * dotW + (barIcons - 1) * spacing + 2
     -- Utility row
     local utility = OrderTextures(p.cooldownOrder, MAX_UTILITY)

@@ -25,6 +25,8 @@ function WarlockHudOptionsSummons.Build(context)
             rebuild = false, hidden = function() return not QueueOn() end,
             tooltip = "Uses a readable group-distance check, or interaction range when permitted. Unavailable results leave requests queued." })
     on:Row({ type = "input", text = "Request words", width = 220, maxLetters = 142,
+            -- The preview's chat line shows the first word as you type.
+            onType = function(text) WarlockHudOptionsSummons.draftWords = text end,
             tooltip = "Separate with commas. Up to 8 words, 1-16 letters or digits each. A message must match a word exactly. Default: " .. api.DefaultSummonKeywords .. ".",
             get = function()
                 local keyword = Profile().summonKeywords

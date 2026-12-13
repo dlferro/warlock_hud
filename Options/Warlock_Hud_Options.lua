@@ -429,6 +429,8 @@ local function IconForKey(key)
             or "Interface\\Icons\\Spell_Holy_SealOfSalvation"
     end
 end
+-- Settings previews draw the same icons as the order grids.
+WarlockHudOptionsIconForKey = IconForKey
 
 local iconDemo
 local function ShowIconDemo()

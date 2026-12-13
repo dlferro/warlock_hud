@@ -566,3 +566,11 @@ Window.SetPreview("multitarget", { height = 170,
         end
         canvas:SetAlpha(p.multiDotEnabled == false and 0.35 or 1)
     end })
+
+-- The helpers above, for the other pages' previews
+-- (Options/Warlock_Hud_OptionsPagePreviews.lua).
+WarlockHudPreviewKit = {
+    Profile = Profile, Clamp = Clamp, SetFont = SetFont, SpellTexture = SpellTexture,
+    DemoTexture = DemoTexture, NewIcon = NewIcon, PlaceIcon = PlaceIcon, NewBar = NewBar,
+    StyleBar = StyleBar, NewCanvas = NewCanvas, FitCanvas = FitCanvas, TIMERS = TIMERS,
+}

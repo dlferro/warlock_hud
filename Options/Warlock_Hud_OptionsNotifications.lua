@@ -1,5 +1,7 @@
 -- Notification settings page: each announcement's switch, text and channel.
 WarlockHudOptionsNotifications = {}
+-- Text being typed but not yet saved, per announcement, for the preview.
+WarlockHudOptionsNotifications.drafts = {}
 
 function WarlockHudOptionsNotifications.Build(context)
     local Panel, Profile, MarkChanged = context.Panel, context.Profile, context.MarkChanged
@@ -51,6 +53,7 @@ function WarlockHudOptionsNotifications.Build(context)
             Channel(channelKey, enabledKey))
         b:Row({ type = "input", text = "Text", width = 400, maxLetters = 200, rebuild = false,
                 hidden = function() return Profile().enabled[enabledKey] == false end,
+                onType = function(text) WarlockHudOptionsNotifications.drafts[kind] = text end,
                 tooltip = "Starts with the built-in line: " .. defaultText
                     .. "\nEdit it to make your own; clear it (or Reset to default) to go back."
                     .. "\nTokens: {name} the player, {zone} your zone, {mark} your target's raid "

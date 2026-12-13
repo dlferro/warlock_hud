@@ -589,8 +589,20 @@ local function Input(region, cfg)
         self:SetText(tostring(Get(cfg) or ""))
         self:ClearFocus()
     end)
+    -- cfg.onType(text) sees the text as it is typed (nil once editing
+    -- ends), so the page preview can show it before it is saved.
+    local function Typed(text)
+        if not cfg.onType then return end
+        cfg.onType(text)
+        if WarlockHudSettingsWindow and WarlockHudSettingsWindow.UpdatePreview then
+            WarlockHudSettingsWindow.UpdatePreview()
+        end
+    end
+    box:HookScript("OnTextChanged", function(self, userInput)
+        if userInput then Typed(self:GetText() or "") end
+    end)
     box:SetScript("OnEscapePressed", function(self) self:ClearFocus(); ShowValue() end)
-    box:SetScript("OnEditFocusLost", function() Save(); ShowValue() end)
+    box:SetScript("OnEditFocusLost", function() Save(); Typed(nil); ShowValue() end)
     box:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
     AddRefresher(ShowValue)
     return box
@@ -624,6 +636,9 @@ local function Swatch(region, anchor, swatch)
         else p[swatch.key] = bars.FormatColor(r, g, b) end
         color:SetColorTexture(r, g, b)
         if swatch.onChange then swatch.onChange() elseif context.MarkChanged then context.MarkChanged(false) end
+        if WarlockHudSettingsWindow and WarlockHudSettingsWindow.UpdatePreview then
+            WarlockHudSettingsWindow.UpdatePreview()
+        end
     end
     button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     button:SetScript("OnClick", function(_, mouse)

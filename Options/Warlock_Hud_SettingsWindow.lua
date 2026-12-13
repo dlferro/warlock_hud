@@ -218,6 +218,35 @@ function Window.SetPreview(key, spec)
     if frame and frame:IsShown() and key == activeKey then LayoutPreview() end
 end
 
+-- Ends every test and sample started from settings or its slash commands
+-- (/grimwrack, /grimbars test, /grimticks, the Test buttons). Runs when the
+-- settings window closes; each stop does nothing when its test is not on.
+function Window.StopTests()
+    local function Try(fn, ...)
+        if type(fn) ~= "function" then return end
+        local ok, err = pcall(fn, ...)
+        if not ok then geterrorhandler()(err) end
+    end
+    local preview = WarlockHudPreview
+    Try(preview and preview.Stop) -- Test DoTs, Test procs, proc overlay Test
+    local ticks = WarlockHudCastTicks
+    Try(ticks and ticks.StopTest) -- Test Wrack, Test channel, /grimticks
+    local castBar = WarlockHudCastBar
+    Try(castBar and castBar.EndTest) -- Test cast
+    local wrack = WarlockHudWrackTimeline
+    if wrack and wrack.testing then Try(wrack.SetTesting, false) end -- /grimwrack
+    local dotBars = WarlockHudMultiTargetBars
+    if dotBars and dotBars.testing then Try(dotBars.SetTesting, false) end -- /grimbars test
+    local raid = WarlockHudRaidTools
+    Try(raid and raid.StopTest) -- Test timers
+    Try(WarlockHudCloseSummonQueueDemo) -- Test requests
+    Try(WarlockHudOptionsStopIconDemo) -- Test all HUD bars
+    local api = WarlockHudAPI
+    if api and api.IsMissingBarTestActive and api.IsMissingBarTestActive() then
+        Try(api.TestMissingBar) -- /grim testbar
+    end
+end
+
 -- Redraws the shown preview after a setting changes.
 function Window.UpdatePreview()
     local spec = activeKey and previews[activeKey]
@@ -748,9 +777,7 @@ local function CreateWindow()
             PlaySound(SOUNDKIT.IG_MAINMENU_CLOSE)
         end
         GameTooltip:Hide()
-        if WarlockHudPreview and WarlockHudPreview.heldKey and WarlockHudPreview.Stop then
-            WarlockHudPreview.Stop()
-        end
+        Window.StopTests()
     end)
 
     -- Escape closes the window like other UI panels.

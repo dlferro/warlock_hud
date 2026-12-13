@@ -433,6 +433,13 @@ end
 WarlockHudOptionsIconForKey = IconForKey
 
 local iconDemo
+-- Ends "Test all HUD bars" (the settings window calls this on close).
+function WarlockHudOptionsStopIconDemo()
+    if iconDemo and iconDemo:IsShown() then
+        iconDemo:Hide()
+        RefreshAll()
+    end
+end
 local function ShowIconDemo()
     if iconDemo and iconDemo:IsShown() then
         iconDemo:Hide()

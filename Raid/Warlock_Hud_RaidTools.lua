@@ -672,6 +672,12 @@ function raid.Test()
     Update()
 end
 
+function raid.StopTest()
+    if not testUntil then return end
+    testUntil = nil
+    if built then Update() end
+end
+
 function raid.Status()
     local parts = {}
     for _, kind in ipairs(KINDS) do

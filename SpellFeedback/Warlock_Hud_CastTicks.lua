@@ -847,6 +847,13 @@ function M.Test()
     Run()
 end
 
+-- Ends a running test (Test Wrack, Test channel).
+function M.StopTest()
+    if not testState then return end
+    EndTest()
+    M.Refresh()
+end
+
 -- A sample Drain Life: 5 ticks over 5 sec, no Wrack marks.
 function M.TestChannel()
     local now = GetTime()

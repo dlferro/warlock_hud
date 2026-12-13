@@ -510,6 +510,21 @@ function WarlockHudOpenSummonQueueDemo()
     if scroll then scroll:SetVerticalScroll(0) end
 end
 
+-- Ends the demo (Test requests) and closes the window it opened.
+function WarlockHudCloseSummonQueueDemo()
+    if not demoEntries then return end
+    demoEntries = nil
+    dismissed = true
+    manualOpen = false
+    local settings = PositionSettings()
+    if settings then settings.open = false end
+    if InCombatLockdown() then
+        pendingRefresh = true
+    elseif window then
+        window:Hide()
+    end
+end
+
 function WarlockHudReopenSummonQueue()
     if not dismissed then return end
     dismissed = false

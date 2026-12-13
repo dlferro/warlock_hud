@@ -147,7 +147,7 @@ end
 ---------------------------------------------------------------------------
 -- Pools: textures, texts and icons, reused each frame.
 ---------------------------------------------------------------------------
-local pools = { lines = {}, bands = {}, texts = {}, icons = {} }
+local pools = { lines = {}, bands = {}, texts = {}, icons = {}, hatches = {} }
 local used = {}
 
 local function Take(kind, make)
@@ -176,6 +176,11 @@ local function Band()
     local band = Take("bands", function() return track:CreateTexture(nil, "ARTWORK") end)
     band:ClearAllPoints()
     return band
+end
+local function HatchBand()
+    local tex = Take("hatches", function() return track:CreateTexture(nil, "ARTWORK", nil, 3) end)
+    tex:ClearAllPoints()
+    return tex
 end
 local function Text(size)
     local text = Take("texts", function()
@@ -320,6 +325,17 @@ local function Draw(s, now, frozen)
                     Gradient(band, c[1], c[2], c[3], strong, 0.08)
                 end
                 Span(band, math.max(gap[1], now), gap[2])
+                -- Criss-cross hatching, so a window reads at a glance.
+                local CTk = WarlockHudCastTicks
+                if CTk.HatchOn and CTk.HatchOn() then
+                    local x1, x2 = X(math.max(gap[1], now)), X(gap[2])
+                    if math.abs(x2 - x1) >= 2 then
+                        local hatch = HatchBand()
+                        Span(hatch, math.max(gap[1], now), gap[2])
+                        CTk.Hatch(hatch, math.abs(x2 - x1), h, math.min(1, c[1] + 0.25), math.min(1, c[2] + 0.25),
+                            math.min(1, c[3] + 0.25), inside and 0.75 or 0.5)
+                    end
+                end
                 if math.abs(X(gap[2]) - X(math.max(gap[1], now))) > 24 then
                     local text = Text(math.max(9, math.min(12, h - 4)))
                     text:SetText(string.format("%.1f", gap[2] - math.max(gap[1], now)))
@@ -739,7 +755,7 @@ end
 -- settings, so a change shows at once.
 ---------------------------------------------------------------------------
 function W.NewPreview(parent)
-    local v = { pools = { lines = {}, bands = {}, texts = {}, icons = {} }, used = {} }
+    local v = { pools = { lines = {}, bands = {}, texts = {}, icons = {}, hatches = {} }, used = {} }
     v.holder = CreateFrame("Frame", nil, parent)
     v.holder:EnableMouse(false)
     v.track = CreateFrame("Frame", nil, v.holder)

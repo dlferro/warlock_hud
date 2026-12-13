@@ -331,7 +331,7 @@ local function Overlay(bar)
     pcall(frame.SetFrameStrata, frame, bar:GetFrameStrata())
     local level = Num(bar:GetFrameLevel())
     if level then frame:SetFrameLevel(level + 10) end
-    frame.lines, frame.bands, frame.texts, frame.used = {}, {}, {}, {}
+    frame.lines, frame.bands, frame.texts, frame.hatches, frame.used = {}, {}, {}, {}, {}
     frame.stub = frame:CreateTexture(nil, "ARTWORK", nil, 3)
     frame.stub:SetColorTexture(0.08, 0.06, 0.1, 0.85)
     frame.nfBorder = frame:CreateTexture(nil, "OVERLAY", nil, 1)
@@ -364,6 +364,25 @@ end
 local function Band(frame)
     return Take(frame, "bands", function() return frame:CreateTexture(nil, "ARTWORK", nil, 1) end)
 end
+
+-- The windows' criss-cross hatching: a small tile repeated over the band,
+-- tinted, so a window reads at a glance on any fill. (Textures/WrackHatch.tga)
+local HATCH = "Interface\\AddOns\\Warlock_Hud\\Textures\\WrackHatch.tga"
+local HATCH_TILE = 32
+function M.HatchOn()
+    local p = Profile()
+    return not p or p.wrackHatch ~= false
+end
+function M.Hatch(tex, width, height, r, g, b, a)
+    tex:SetTexture(HATCH, "REPEAT", "REPEAT")
+    if tex.SetHorizTile then tex:SetHorizTile(true) end
+    if tex.SetVertTile then tex:SetVertTile(true) end
+    tex:SetTexCoord(0, math.max(0.01, width / HATCH_TILE), 0, math.max(0.01, height / HATCH_TILE))
+    tex:SetVertexColor(r, g, b, a)
+end
+local function Hatch(frame)
+    return Take(frame, "hatches", function() return frame:CreateTexture(nil, "ARTWORK", nil, 2) end)
+end
 local function Text(frame)
     return Take(frame, "texts", function()
         local text = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -373,7 +392,7 @@ local function Text(frame)
 end
 
 local function Clear(frame)
-    for _, pool in ipairs({ "lines", "bands", "texts" }) do
+    for _, pool in ipairs({ "lines", "bands", "texts", "hatches" }) do
         for _, item in ipairs(frame[pool]) do item:Hide() end
         frame.used[pool] = 0
     end
@@ -540,6 +559,13 @@ local function Draw(frame, bar, state, now)
                 local x1, x2 = X(a), X(b)
                 band:SetPoint("TOPLEFT", frame, "TOPLEFT", math.min(x1, x2), 0)
                 band:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", math.max(x1, x2), 0)
+                if M.HatchOn() and math.abs(x1 - x2) >= 2 then
+                    local hatch = Hatch(frame)
+                    hatch:ClearAllPoints()
+                    hatch:SetPoint("TOPLEFT", frame, "TOPLEFT", math.min(x1, x2), 0)
+                    hatch:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", math.max(x1, x2), 0)
+                    M.Hatch(hatch, math.abs(x1 - x2), h, math.min(1, r + 0.25), math.min(1, g + 0.25), math.min(1, bl + 0.25), 0.55)
+                end
                 if math.abs(x1 - x2) > 22 then
                     local text = Text(frame)
                     text:SetText(string.format("%.1f", b - math.max(a, now)))

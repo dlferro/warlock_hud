@@ -233,6 +233,11 @@ function WarlockHudOptionsCastBar.Build(context)
         { type = "color", text = "Window colour", key = "cbGapColor", fallback = "9e6bff", onChange = function() Restyle(); Timeline() end,
           hidden = function() return Profile().wrackGaps == false end,
           tooltip = "The shaded windows. Right-click the square for the default violet." })
+    b:Row(
+        { type = "toggle", text = "Hatched windows", key = "wrackHatch", default = true, onChange = Both,
+          hidden = function() return Profile().wrackGaps == false end,
+          tooltip = "Criss-cross lines over each window, so it stands out from the rest of the bar at a glance." },
+        { type = "spacer" })
     local onBar = b:Under(OnCastBar)
     onBar:Row(
         { type = "toggle", text = "Bonus tick lines", key = "wrackBonus", default = true, onChange = Saved,
@@ -437,7 +442,7 @@ function WarlockHudOptionsCastBar.Build(context)
         UI.ResetButton("Wrack", function()
             local p = Profile()
             for _, key in ipairs({ "wrackWhere", "wrackBonus", "wrackGaps", "wrackNightfall", "wrackCount",
-                    "wrackAgonyStages", "wrackTimeline", "cbGapColor", "cbGapAuto", "wtTicks", "wtNightfallSound",
+                    "wrackAgonyStages", "wrackTimeline", "wrackHatch", "cbGapColor", "cbGapAuto", "wtTicks", "wtNightfallSound",
                     "wtPushback", "wtCountdown", "wtReverse", "wtIcons", "wtBorder", "wtMatchCastBar", "wtWidth",
                     "wtHeight", "wtIconSize", "wtLookahead" }) do
                 p[key] = nil

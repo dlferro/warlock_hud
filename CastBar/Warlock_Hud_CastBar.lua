@@ -588,6 +588,17 @@ function CB.Apply()
     CB.ApplyHiding()
 end
 
+-- The cast bar frame while it is in use (the Wrack timeline stacks on it).
+function CB.Frame()
+    if holder and CB.Enabled() then return holder end
+end
+
+-- The Wrack timeline covers the cast bar while you channel Wrack: the bar
+-- keeps running underneath, unseen, and shows again after.
+function CB.SetCovered(on)
+    if holder then holder:SetAlpha(on and 0 or 1) end
+end
+
 -- The StatusBar the tick marks go on, while this bar is in use.
 function CB.TickBar()
     if holder and CB.Enabled() then return holder.bar end

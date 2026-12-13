@@ -73,9 +73,22 @@ local function Enabled()
     return p and (not (CT and CT.Where) or CT.Where() ~= "castbar")
         and (not (WarlockHudAPI and WarlockHudAPI.IsAddonEnabled) or WarlockHudAPI.IsAddonEnabled())
 end
--- The bar's width: the cast bar's (less room for Wrack's icon) while
--- "Match the cast bar's width" is on, so the two line up; otherwise its own.
+-- Stacked on Grimoire's cast bar: while it is on, the timeline takes the
+-- cast bar's exact place (its bar, and Wrack's icon over its spell icon)
+-- and the cast bar hides while the timeline shows. Returns the cast bar.
+local function Stack()
+    local cb = WarlockHudCastBar
+    local f = cb and cb.Frame and cb.Frame()
+    if f and f.bar and f.barW and f.barH and f.barW > 20 then return f end
+end
+W.Stack = Stack
+
+-- The bar's width: the cast bar's bar while stacked on it; otherwise the
+-- cast bar's width (less room for Wrack's icon) while "Match the cast
+-- bar's width" is on, or its own.
 function W.Width()
+    local stack = Stack()
+    if stack then return stack.barW end
     local p = Profile()
     if p and p.wtMatchCastBar ~= false then
         local cast = math.max(60, math.min(600, tonumber(p.cbWidth) or 240))
@@ -83,7 +96,11 @@ function W.Width()
     end
     return Num("wtWidth", 300, 160, 600)
 end
-function W.Height() return Num("wtHeight", 16, 8, 32) end
+function W.Height()
+    local stack = Stack()
+    if stack then return stack.barH end
+    return Num("wtHeight", 16, 8, 32)
+end
 function W.IconSize() return Num("wtIconSize", 18, 10, 32) end
 function W.Lookahead() return Num("wtLookahead", 1.5, 0, 3) end
 local function IconSide()
@@ -422,7 +439,13 @@ local function Draw(s, now, frozen)
     wrackIcon.edge:SetColorTexture(0, 0, 0, 1)
     wrackIcon.tex:SetTexture(W.WrackTexture())
     wrackIcon.label:SetText("")
-    if reversed then
+    local stack = Stack()
+    if stack and stack.iconFrame and stack.iconFrame:IsShown() then
+        -- Stacked: over the cast bar's spell icon.
+        wrackIcon:SetAllPoints(stack.iconFrame)
+    elseif stack then
+        wrackIcon:Hide()
+    elseif reversed then
         wrackIcon:SetPoint("LEFT", track, "RIGHT", 3, 0)
     else
         wrackIcon:SetPoint("RIGHT", track, "LEFT", -3, 0)
@@ -493,6 +516,20 @@ local function Layout()
     end
     local border = On("wtBorder")
     track.edge:SetShown(border)
+    -- Stacked: the bar sits exactly on the cast bar's bar.
+    local stack = Stack()
+    if stack then
+        holder:ClearAllPoints()
+        if side == "below" then
+            holder:SetPoint("TOPLEFT", stack.bar, "TOPLEFT", 0, 0)
+        else
+            holder:SetPoint("BOTTOMLEFT", stack.bar, "BOTTOMLEFT", 0, 0)
+        end
+        holder:SetFrameLevel(stack:GetFrameLevel() + 5)
+    elseif holder.stacked then
+        Place()
+    end
+    holder.stacked = stack and true or false
 end
 
 local function Make()
@@ -514,8 +551,8 @@ local function Make()
     top:SetAllPoints(holder)
     top:EnableMouse(false)
     top:SetFrameLevel(track:GetFrameLevel() + 3)
-    Layout()
     Place()
+    Layout()
     holder:Hide()
 
     mover = CreateFrame("Button", nil, UIParent)
@@ -555,50 +592,75 @@ local function TestState(now)
     return s
 end
 
-local function Update()
-    if not holder then return end
-    -- Sizes can change from other pages (the cast bar's width): lay out again.
-    if not InCombatLockdown() then
-        local sig = W.Width() .. ":" .. W.Height() .. ":" .. W.IconSize() .. ":" .. IconSide() .. ":" .. tostring(On("wtBorder"))
-        if sig ~= holder.sig then holder.sig = sig; Layout() end
+-- Another cast or channel on the go (the cast bar should show it).
+local function OtherCast()
+    for _, info in ipairs({ UnitCastingInfo, UnitChannelInfo }) do
+        if info then
+            local ok, name = pcall(info, "player")
+            if ok and name ~= nil then return true end
+        end
     end
-    local now = GetTime()
-    local CT = WarlockHudCastTicks
-    local editing = WarlockHudPlace and WarlockHudPlace.Editing and WarlockHudPlace.Editing()
-        and not InCombatLockdown()
-    mover:SetShown((editing and Enabled()) and true or false)
-    if not (Enabled() and CT and CT.BonusTicks) then holder:Hide() return end
+    return false
+end
 
+-- What the timeline shows now: true when it is up.
+local function Show(now, editing, stack)
+    local CT = WarlockHudCastTicks
+    if not (Enabled() and CT and CT.BonusTicks) then return false end
     local live = CT.Channel()
     if live and not live.wrack then live = nil end
     if live then
         state, stoppedAt, lastLive = live, nil, live
         Draw(live, now, false)
         holder:SetAlpha(1)
-        holder:Show()
-        return
+        return true
     end
     if lastLive then
-        -- Wrack just stopped: stay a moment, showing where it ended.
+        -- Wrack just stopped: stay a moment, showing where it ended (not
+        -- over another cast, when stacked on the cast bar).
         stoppedAt = stoppedAt or now
-        if now - stoppedAt < LINGER then
+        if now - stoppedAt < LINGER and not (stack and OtherCast()) then
             Draw(lastLive, math.min(stoppedAt, lastLive.finish), true)
             holder:SetAlpha(1 - (now - stoppedAt) / LINGER * 0.6)
-            holder:Show()
-            return
+            return true
         end
         lastLive, stoppedAt = nil, nil
         holder:SetAlpha(1)
     end
-    if (W.testing or editing) and not InCombatLockdown() then
+    -- The sample: the test, or move mode (stacked, the cast bar's handle
+    -- moves both, so the cast bar shows then).
+    if (W.testing or (editing and not stack)) and not InCombatLockdown() then
         local s = TestState(now)
         Draw(s, math.min(now, s.finish + W.Lookahead()), false)
         holder:SetAlpha(1)
-        holder:Show()
-        return
+        return true
     end
     testStart = nil
-    holder:Hide()
+    return false
+end
+
+local covered = false
+local function Update()
+    if not holder then return end
+    local stack = Stack()
+    -- Sizes can change from other pages (the cast bar's size): lay out again.
+    if not InCombatLockdown() then
+        local sig = W.Width() .. ":" .. W.Height() .. ":" .. W.IconSize() .. ":" .. IconSide() .. ":"
+            .. tostring(On("wtBorder")) .. ":" .. tostring(stack and true or false)
+        if sig ~= holder.sig then holder.sig = sig; Layout() end
+    end
+    local editing = WarlockHudPlace and WarlockHudPlace.Editing and WarlockHudPlace.Editing()
+        and not InCombatLockdown()
+    mover:SetShown((editing and Enabled() and not stack) and true or false)
+    local shown = Show(GetTime(), editing, stack)
+    holder:SetShown(shown)
+    -- Stacked: the cast bar steps aside while the timeline is up.
+    local cover = shown and stack and true or false
+    if cover ~= covered then
+        covered = cover
+        local cb = WarlockHudCastBar
+        if cb and cb.SetCovered then cb.SetCovered(cover) end
+    end
 end
 
 local function Run()
@@ -622,7 +684,7 @@ end
 function W.ResetPosition()
     local p = Profile()
     if p then p.wtX, p.wtY = nil, nil end
-    if holder and not InCombatLockdown() then Place() end
+    if holder and not InCombatLockdown() then Place(); Layout() end
 end
 
 function W.SetTesting(on)

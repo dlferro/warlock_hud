@@ -377,6 +377,12 @@ function WarlockHudOptionsCastBar.Build(context)
     b:Section("Wrack timeline", "A bar of its own while you channel Wrack: the channel left to right, each bonus tick with its DoT's icon, the windows to spend a global cooldown in, and what comes just after Wrack ends. What it marks is set under Wrack guide, above.")
     b:Note("Bonus ticks show as a mark in the DoT's colour with its icon above; landed ones dim. The window you are in brightens and counts down. Past the white end line, dimmed, are the ticks due just after Wrack ends: recast straight away to keep them. Ember shading is time pushback took off. The numbers: bonus ticks landed / due, then -lost to pushback and +due after the end.", 2)
     local wt = b:Under(OnTimeline)
+    -- Stacked on Grimoire's cast bar while it is on: same place and size.
+    local function Stacked()
+        return WarlockHudCastBar and WarlockHudCastBar.Enabled and WarlockHudCastBar.Enabled() and true or false
+    end
+    b:Under(function() return OnTimeline() and Stacked() end):Note("With Grimoire's cast bar on, the timeline takes the cast bar's place while you channel Wrack: same spot, width and height, Wrack's icon over the spell icon, and the cast bar comes back after. Move and size the cast bar to place it.", 2)
+    local free = b:Under(function() return OnTimeline() and not Stacked() end)
     b:Under(function() return not OnTimeline() end):Note("The timeline is off: set Show the Wrack guide on, above, to the timeline or both.", 2)
     wt:Row(
         { type = "toggle", text = "Wrack's own ticks", key = "wtTicks", default = true, onChange = TimelineSaved,
@@ -397,15 +403,18 @@ function WarlockHudOptionsCastBar.Build(context)
           tooltip = "Where each bonus tick's DoT icon sits. Icons of ticks close together sit side by side." },
         { type = "toggle", text = "Right to left", key = "wtReverse", default = false, onChange = TimelineSaved,
           tooltip = "Run the timeline from right to left." })
-    wt:Row(
+    free:Row(
         { type = "toggle", text = "Match the cast bar's width", key = "wtMatchCastBar", default = true, onChange = TimelineSaved,
           tooltip = "The timeline, with Wrack's icon, is as wide as Grimoire's cast bar (Width, above), so the two line up. Turn off to set its own width." },
         { type = "slider", text = "Width", key = "wtWidth", default = 300, min = 160, max = 600, onChange = TimelineSaved,
           hidden = function() return Profile().wtMatchCastBar ~= false end })
-    wt:Row(
+    free:Row(
         { type = "slider", text = "Bar height", key = "wtHeight", default = 16, min = 8, max = 32, onChange = TimelineSaved },
+        { type = "spacer" })
+    wt:Row(
         { type = "toggle", text = "Border", key = "wtBorder", default = true, onChange = TimelineSaved,
-          tooltip = "A thin dark edge round the bar." })
+          tooltip = "A thin dark edge round the bar." },
+        { type = "spacer" })
     wt:Row(
         { type = "slider", text = "Icon size", key = "wtIconSize", default = 18, min = 10, max = 32, onChange = TimelineSaved,
           hidden = function() return Profile().wtIcons == "none" end },

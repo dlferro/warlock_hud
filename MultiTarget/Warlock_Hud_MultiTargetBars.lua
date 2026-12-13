@@ -662,9 +662,7 @@ end
 
 local function ApplyShown(p)
     local want = Enabled(p) and true or false
-    -- Combat only, no setting. The preview and the move handle are
-    -- UIParent's own, so they still show out of combat in move mode.
-    local wantDriver = want
+    local wantDriver = want and p.multiDotHideOutOfCombat == true
     if wantDriver ~= driverOn and RegisterStateDriver then
         if wantDriver then
             driverOn = pcall(RegisterStateDriver, holder, "visibility", "[combat]show;hide")

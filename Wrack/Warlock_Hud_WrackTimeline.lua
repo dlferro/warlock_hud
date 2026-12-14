@@ -209,6 +209,8 @@ local function Icon()
     end)
     icon:ClearAllPoints()
     icon:SetAlpha(1)
+    icon.label:SetFontObject(GameFontHighlightSmall)
+    icon.tex:SetVertexColor(1, 1, 1, 1)
     return icon
 end
 
@@ -283,15 +285,23 @@ local function Draw(s, now, frozen)
         band:SetColorTexture(0.5, 0.5, 0.6, 0.12)
         Span(band, s.firstFinish, t1)
     end
-    -- The channel so far.
+    -- The fill: by default the time left, draining from the end of Wrack
+    -- toward the playhead, so its length is how long Wrack has to go.
+    -- (wtFill = "gone": the channel so far instead.)
+    local drain = (Profile() or {}).wtFill ~= "gone"
     local fill = Band()
     fill:SetDrawLayer("ARTWORK", 0)
-    if reversed then
-        Gradient(fill, FILL[1], FILL[2], FILL[3], 0.95, 0.55)
+    if drain then
+        Gradient(fill, FILL[1], FILL[2], FILL[3], reversed and 0.6 or 1, reversed and 1 or 0.6)
+        if not frozen then Span(fill, playT, finish) else fill:Hide() end
     else
-        Gradient(fill, FILL[1], FILL[2], FILL[3], 0.55, 0.95)
+        if reversed then
+            Gradient(fill, FILL[1], FILL[2], FILL[3], 0.95, 0.55)
+        else
+            Gradient(fill, FILL[1], FILL[2], FILL[3], 0.55, 0.95)
+        end
+        Span(fill, t0, playT)
     end
-    Span(fill, t0, playT)
     -- Time pushback took off.
     if On("wtPushback") and finish < s.firstFinish - 0.05 then
         local lost = Band()
@@ -467,21 +477,39 @@ local function Draw(s, now, frozen)
     else
         wrackIcon:SetPoint("RIGHT", track, "LEFT", -3, 0)
     end
+    local countText -- the countdown, when it sits past the far end
     if On("wtCountdown") then
-        local left = finish - now
-        local text = Text(fontSize)
+        -- Seconds left, big, in one fixed place: on Wrack's icon when it
+        -- shows, else just past the bar's far end.
+        local left = math.max(0, finish - now)
+        local onIcon = wrackIcon:IsShown() and wrackIcon:GetNumPoints() > 0
+        local size = math.max(12, math.min(20, (onIcon and wrackIcon:GetHeight() or h) - 2))
+        local text
+        if onIcon then
+            -- On the icon itself (above its art), the art dimmed behind it.
+            text = wrackIcon.label
+            text:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", size, "OUTLINE")
+            wrackIcon.tex:SetVertexColor(0.55, 0.55, 0.55, 1)
+        else
+            text = Text(size)
+        end
         if frozen then
-            text:SetText(now < finish - 0.1 and "stopped" or "done")
+            text:SetText(now < finish - 0.1 and "stop" or "done")
             text:SetTextColor(0.8, 0.8, 0.85, 0.9)
+            text:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", math.max(9, size - 6), "OUTLINE")
         else
-            text:SetText(string.format("%.1f / %.1fs", math.max(0, left), finish - s.start))
-            text:SetTextColor(1, 0.95, 0.82, 1)
+            text:SetText(left >= 10 and string.format("%d", left) or string.format("%.1f", left))
+            if left <= (WarlockHudCastTicks.GCD or 1.5) then text:SetTextColor(1, 0.35, 0.3, 1) else text:SetTextColor(1, 1, 1, 1) end
         end
-        if reversed then
-            text:SetPoint("LEFT", track, "LEFT", 4, 0)
+        if onIcon then
+            text:ClearAllPoints()
+            text:SetPoint("CENTER", wrackIcon, "CENTER", 0, 0)
+        elseif reversed then
+            text:SetPoint("RIGHT", track, "LEFT", -5, 0)
         else
-            text:SetPoint("RIGHT", track, "RIGHT", -4, 0)
+            text:SetPoint("LEFT", track, "RIGHT", 5, 0)
         end
+        countText = not onIcon and text or nil
     end
     if On("wrackCount") then
         local text = Text(fontSize)
@@ -490,7 +518,9 @@ local function Draw(s, now, frozen)
         if after > 0 then line = line .. " |cffffbf40+" .. after .. "|r" end
         text:SetText(line)
         text:SetTextColor(1, 1, 1, 1)
-        if reversed then
+        if countText then
+            text:SetPoint(reversed and "RIGHT" or "LEFT", countText, reversed and "LEFT" or "RIGHT", reversed and -8 or 8, 0)
+        elseif reversed then
             text:SetPoint("RIGHT", track, "LEFT", -5, 0)
         else
             text:SetPoint("LEFT", track, "RIGHT", 5, 0)

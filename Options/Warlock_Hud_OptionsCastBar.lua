@@ -399,8 +399,15 @@ function WarlockHudOptionsCastBar.Build(context)
         { type = "toggle", text = "Pushback", key = "wtPushback", default = true, onChange = TimelineSaved,
           tooltip = "Ember shading over the time a hit took off the channel." })
     wt:Row(
+        { type = "dropdown", text = "Fill shows", onChange = TimelineSaved,
+          values = { { key = "left", label = "Time left (drains)" }, { key = "gone", label = "Time gone (fills)" } },
+          get = function() return Profile().wtFill == "gone" and "gone" or "left" end,
+          set = function(value) Profile().wtFill = value end,
+          tooltip = "Time left: the bright fill runs from the playhead to Wrack's end and shrinks as you channel, so its length is how long Wrack has to go. Time gone: the fill grows from the start." },
+        { type = "spacer" })
+    wt:Row(
         { type = "toggle", text = "Countdown", key = "wtCountdown", default = true, onChange = TimelineSaved,
-          tooltip = "Time left in Wrack, inside the bar's far end." },
+          tooltip = "Seconds left in Wrack, big, on Wrack's icon (or just past the bar's end). Turns red in the last global cooldown." },
         { type = "toggle", text = "Nightfall sound", key = "wtNightfallSound", default = false, onChange = TimelineSaved,
           hidden = function() return Profile().wrackGaps == false or Profile().wrackNightfall == false end,
           tooltip = "A sound as a gold Nightfall window opens: cast the instant Shadow Bolt now." })
@@ -443,7 +450,7 @@ function WarlockHudOptionsCastBar.Build(context)
             local p = Profile()
             for _, key in ipairs({ "wrackWhere", "wrackBonus", "wrackGaps", "wrackNightfall", "wrackCount",
                     "wrackAgonyStages", "wrackTimeline", "cbGapColor", "cbGapAuto", "wtTicks", "wtNightfallSound",
-                    "wtPushback", "wtCountdown", "wtReverse", "wtIcons", "wtBorder", "wtMatchCastBar", "wtWidth",
+                    "wtPushback", "wtCountdown", "wtFill", "wtReverse", "wtIcons", "wtBorder", "wtMatchCastBar", "wtWidth",
                     "wtHeight", "wtIconSize", "wtLookahead" }) do
                 p[key] = nil
             end

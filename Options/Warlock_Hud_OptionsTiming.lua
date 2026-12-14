@@ -212,7 +212,7 @@ local function DrawScene(s, state, p)
     local hex = p and p.manaBarColor
     local fallback = WarlockHudBars and WarlockHudBars.DefaultManaColor or "2a6fd6"
     local finish = state.finish
-    Kit.StyleBar(s.mana, textureKey, hex, fallback, finish and 0.1 or 0.42)
+    Kit.StyleBar(s.mana, textureKey, hex, fallback, state.mana or (finish and 0.1 or 0.42))
     local rowW = 5 * ICON_W + 4 * GAP
     local rule = WarlockHudTiming and WarlockHudTiming.TapRule(p) or "fixed"
     local line = rule == "wrack" and (WarlockHudTiming.WRACK_LINE / 100)
@@ -220,11 +220,18 @@ local function DrawScene(s, state, p)
     s.tick:ClearAllPoints()
     s.tick:SetPoint("CENTER", s.mana.bar, "LEFT", (rowW - 2) * line, 0)
     s.tick:SetShown(rule ~= "gaps")
+    -- Animated states pass icon indexes (flashIcon, earlyIcon, amberIcon)
+    -- and texts; static ones use the fixed sample.
+    local flashAt = state.flashIcon or (state.flash and 1)
+    local earlyAt = state.earlyIcon or (state.early and 5)
+    local amberAt = state.amberIcon or (state.amber and 3)
     for i, icon in ipairs(s.icons) do
-        icon.flash:SetShown(state.flash and i == 1 or false)
-        icon.early:SetShown(state.early and i == 5 or false)
-        icon.amber:SetShown(state.amber and i == 3 or false)
-        icon.text:SetTextColor(1, state.amber and i == 3 and 0.62 or 1, state.amber and i == 3 and 0.15 or 1)
+        icon.flash:SetShown(flashAt == i)
+        icon.early:SetShown(earlyAt == i)
+        icon.amber:SetShown(amberAt == i)
+        if state.texts then icon.text:SetText(state.texts[i] or "") end
+        icon.art:SetDesaturated(state.texts and state.texts[i] == "" or false)
+        icon.text:SetTextColor(1, amberAt == i and 0.62 or 1, amberAt == i and 0.15 or 1)
     end
     local size = 24
     Kit.PlaceIcon(s.tap, size, size, Kit.SpellTexture("Life Tap", 136126))
@@ -232,14 +239,17 @@ local function DrawScene(s, state, p)
     local c = finish and { 1, 0.55, 0.12 } or (state.badge == 1 and { 1, 0.62, 0.15 }) or { 0.28, 0.95, 0.35 }
     s.tapEdge:SetColorTexture(c[1], c[2], c[3], 1)
     s.badge:SetText(state.badge and ("x" .. state.badge) or "")
+    s.tap:SetAlpha(state.tapAlpha or 1)
+    s.tapEdge:SetAlpha(state.tapAlpha or 1)
     s.badge:SetTextColor(c[1], c[2], c[3])
-    s.endTag:SetShown(finish and true or false)
+    s.endTag:SetShown((finish or state.endTag) and true or false)
     s.cost:SetShown(finish and true or false)
     if state.chip then
         local text, kind, icons = "1.5 s fits: Life Tap or Immolate", "tap",
             { Kit.SpellTexture("Life Tap", 136126), Kit.SpellTexture("Immolate", 135817) }
+        if state.chipText then text, kind, icons = state.chipText, state.chipKind, state.chipIcons end
         if WarlockHudTiming and WarlockHudTiming.PaintChip then
-            WarlockHudTiming.PaintChip(s.chip, text, kind, icons, 1.6, 18)
+            WarlockHudTiming.PaintChip(s.chip, text, kind, icons or {}, state.chipDue or 1.6, 18)
         end
         s.chip:ClearAllPoints()
         s.chip:SetPoint("LEFT", s.tap, "RIGHT", 8, 0)
@@ -248,7 +258,13 @@ local function DrawScene(s, state, p)
         s.chip:Hide()
     end
     s.ring:SetShown(state.ring and true or false)
-    s.ring.text:SetText("2.0")
+    local ringLeft = state.ringLeft or 2
+    s.ring.text:SetText(ringLeft > 0 and string.format("%.1f", ringLeft) or "")
+    -- The dark part shrinks as regen comes back; full ring = regen on.
+    s.ring.half:SetWidth(math.max(0.01, 16 * ringLeft / 5))
+    s.ring.half:SetShown(ringLeft > 0)
+    s.ring.disc:SetAlpha(ringLeft > 0 and 0.6 or 1)
+    if s.caption then s.caption:SetText(state.caption or "") end
     if state.rule then
         local _, label = "fixed", "Your own line"
         if WarlockHudTiming then _, label = WarlockHudTiming.TapRule(p) end
@@ -357,24 +373,129 @@ function WarlockHudOptionsTiming.BuildAdvanced(context)
     return panel
 end
 
+---------------------------------------------------------------------------
+-- The Advanced features preview plays a made-up 16 s fight on a loop, and
+-- each cue shows only while its switch is on:
+--   0-3 s   Corruption runs out: the chip counts down, then GO flashes
+--   4 s     Corruption recast; Smart Life Tap counts taps (x2, x1 amber)
+--   6.5-8 s Immolate cast lands just as it ends
+--   9 s     the curse is recast with time left: EARLY
+--   12-16 s the boss is under 15%: END, the tap waits, "!" when you
+--           can't afford a spell
+-- The 5-second ring empties at every mana-costing cast and refills.
+---------------------------------------------------------------------------
+local LOOP = 16
+local DOTS = { -- name, first end, recast at (or nil), duration after the recast
+    { "Corruption", 3, 4, 18 }, { "Bane of Agony", 20 }, { "Immolate", 8, 8, 15 },
+    { "Siphon Life", 15 }, { "Curse of the Elements", 88, 9, 300 },
+}
+local SPENDS = { 0.5, 4, 8, 9 }
+local TAPS = { 1.5, 5.5 }
+
+function WarlockHudOptionsTiming.AnimState(t, p)
+    local state = { texts = {}, rule = On("buildTaps") }
+    local ends = {}
+    for i, dot in ipairs(DOTS) do
+        local stop = dot[2]
+        if dot[3] and t >= dot[3] then stop = dot[3] + dot[4] end
+        ends[i] = stop
+        local left = stop - t
+        state.texts[i] = left <= 0 and "" or left >= 10 and tostring(math.floor(left))
+            or string.format("%.1f", left)
+    end
+    local finish = t >= 12 and On("endFight")
+    -- Refresh flash: Corruption ran out at 3 s (shown from 3.25 s for 0.6 s).
+    if On("flash") then
+        if t >= 3.25 and t < 3.85 then state.flashIcon = 1 end
+        if t >= 9 and t < 11 then state.earlyIcon = 5 end
+    end
+    -- Due: seconds until each refresh must start (Immolate has a 1.5 s cast).
+    local gcd, dueBest, dueIndex = 1.5, nil, nil
+    for i, stop in ipairs(ends) do
+        local due = stop - t - (DOTS[i][1] == "Immolate" and 1.5 or 0)
+        if stop > t and (not dueBest or due < dueBest) then dueBest, dueIndex = due, i end
+    end
+    -- Mana: drains with each cast, a tap gives some back.
+    local mana = 0.5 - t * 0.022
+    for _, at in ipairs(TAPS) do if t >= at then mana = mana + 0.12 end end
+    if t >= 12 then mana = 0.06 end
+    state.mana = math.max(0.03, math.min(1, mana))
+    local fit = dueBest and math.min(3, math.floor(math.max(0, dueBest) / gcd)) or nil
+    if On("smartTap") and fit and not finish then
+        state.badge = fit
+        if fit <= 1 then state.amberIcon = dueIndex end
+    end
+    local line = (WarlockHudTiming and WarlockHudTiming.TapRule(p) == "wrack" and 40 or (p.tapwiseCombatManaBelow or 50)) / 100
+    local wants = state.mana < line
+    if On("smartTap") and fit == 0 then wants = false end
+    state.tapAlpha = wants and 1 or 0.25
+    if finish then
+        state.finish = state.mana < 0.1
+        state.tapAlpha = state.finish and 1 or 0.25
+    end
+    if On("endFight") and t >= 12 then state.endTag = true end
+    -- Filler chip: the next refresh is close.
+    if On("filler") and dueBest and dueBest > 0 and dueBest <= 4 and not finish then
+        local text, kind, icons = nil, nil, nil
+        if WarlockHudTiming and WarlockHudTiming.FillerAdvice then
+            text, kind, icons = WarlockHudTiming.FillerAdvice(t, { due = dueBest, trance = false, wrack = false })
+        end
+        if text then
+            state.chip, state.chipText, state.chipKind, state.chipIcons, state.chipDue = true, text, kind, icons, dueBest
+        end
+    end
+    -- 5-second ring.
+    if On("fiveSecond") then
+        local last
+        for _, at in ipairs(SPENDS) do if t >= at then last = at end end
+        state.ring = true
+        state.ringLeft = last and math.max(0, 5 - (t - last)) or 0
+    end
+    -- What is happening now.
+    if t >= 12 then
+        state.caption = On("endFight") and (state.finish and "Boss under 15% and you can't afford a spell: tap now"
+            or "Boss under 15%: taps wait (END)") or "Boss under 15%"
+    elseif t >= 9 and t < 11 and On("flash") then
+        state.caption = "Curse recast with 88 s left: EARLY"
+    elseif t >= 3.25 and t < 4 and On("flash") then
+        state.caption = "Corruption fell off: GO, recast now"
+    elseif state.chip then
+        state.caption = string.format("Next refresh in %.1f s: %s", dueBest, state.chipText)
+    elseif state.badge then
+        state.caption = state.badge == 0 and "No tap fits: refresh first"
+            or (state.badge .. (state.badge == 1 and " tap fits, then refresh the amber DoT" or " taps fit before a DoT is due"))
+    else
+        state.caption = ""
+    end
+    return state
+end
+
 if Window and Window.SetPreview and Kit then
     Window.SetPreview("advanced", { height = 140,
         build = function(frame)
             frame.canvas = Kit.NewCanvas(frame)
             frame.scene = BuildScene(frame.canvas)
-            frame.labels = {}
+            frame.scene.caption = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            frame.scene.caption:SetPoint("BOTTOM", frame, "BOTTOM", 0, 8)
+            frame.scene.caption:SetTextColor(1, 0.82, 0.2)
+            frame.label = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+            frame.label:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -8)
+            frame.label:SetText("Live example (a made-up fight, on a loop)")
+            -- Plays while the page is open.
+            local elapsed = 0
+            frame:SetScript("OnUpdate", function(self, dt)
+                elapsed = elapsed + dt
+                if elapsed < 0.05 then return end
+                elapsed = 0
+                local p = Profile()
+                if p then DrawScene(self.scene, WarlockHudOptionsTiming.AnimState(GetTime() % LOOP, p), p) end
+            end)
         end,
         update = function(frame)
             local p = Profile()
             if not p then return end
             Kit.FitCanvas(frame.canvas, frame, SCENE_W, SCENE_H, 140)
-            DrawScene(frame.scene, {
-                flash = On("flash"), early = On("flash"), amber = On("smartTap"),
-                badge = On("smartTap") and 1 or nil, chip = On("filler"), ring = On("fiveSecond"),
-                rule = On("buildTaps"), finish = false,
-            }, p)
-            -- End-of-fight mode shows as the END tag over the tap icon.
-            frame.scene.endTag:SetShown(On("endFight"))
+            DrawScene(frame.scene, WarlockHudOptionsTiming.AnimState(GetTime() % LOOP, p), p)
         end })
 end
 

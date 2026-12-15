@@ -329,9 +329,9 @@ default the warning shows only in combat and in a group.
 
 Banish and Fear timers show a bar for your current Banish and Fear target with
 its raid marker. The bar turns red, pulses, and plays a local warning before it
-ends. Timers use your spell rank's duration. When the client lets addons read
-the combat log, resists and early breaks are shown too. Otherwise the bar shows
-when the effect should end. **Test timers** or `/whud cctest` shows sample bars;
+ends. Timers use your spell rank's duration. Forever gives addons no combat log,
+so resists and early breaks are not detected: the bar shows when the effect
+should end. **Test timers** or `/whud cctest` shows sample bars;
 `/whud ccstatus` reports what the tools can see.
 </details>
 

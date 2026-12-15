@@ -68,7 +68,7 @@ function WarlockHudOptionsRaidTools.Build(context)
     local function TimersOn() return Profile().ccEnabled ~= false end
     local timers = b:Under(TimersOn)
     b:Row(Toggle("Banish / Fear timers", "ccEnabled",
-            "Starts a timer when your Banish or Fear lands a cast. Uses your rank's duration. If the client lets addons read the combat log, resists and early breaks are shown too."),
+            "Starts a timer when your Banish or Fear lands a cast. Uses your rank's duration. Forever gives addons no combat log, so a resist or an early break isn't detected: the bar runs to its normal end."),
         { type = "toggle", text = "Lock position", key = "ccLocked", default = false, onChange = Refresh,
             hidden = function() return not TimersOn() end,
             tooltip = "When unlocked, drag the timer window to move it (out of combat)." })
@@ -90,7 +90,7 @@ function WarlockHudOptionsRaidTools.Build(context)
     timers:Status(function()
         return raid and raid.Status and ("Durations: " .. raid.Status()) or ""
     end, 2)
-    timers:Note("|cff9a9aa0Fear can break early from damage. Without combat log access the bar shows when it should end, not when it broke.|r")
+    timers:Note("|cff9a9aa0Fear can break early from damage. The bar shows when it should end, not when it broke.|r")
 
     local adv = WarlockHudOptionsAdvanced(panel, b, "Advanced: curse warning", function()
         return AssignOn() and Profile().raidCurseWarn ~= false

@@ -290,7 +290,6 @@ local entries = {}          -- kind.key -> active timer
 local pendingCasts = {}     -- castGUID -> { guid, name, marker }
 local testUntil
 local root, bars, built
-local combatLogReadable
 
 local function LearnDurations()
     if InCombatLockdown() then return end
@@ -420,30 +419,6 @@ local function ScanUnits()
             end
             wanted[guid] = nil
         end
-    end
-end
-
-local function OnCombatLog()
-    if not CombatLogGetCurrentEventInfo then return end
-    local ok, _, subevent, _, sourceGUID, _, _, _, destGUID, _, _, _, spellID, spellName
-        = pcall(CombatLogGetCurrentEventInfo)
-    if not ok or not Plain(subevent) or not Plain(sourceGUID) then return end
-    combatLogReadable = true
-    if sourceGUID ~= Read(UnitGUID, "player") then return end
-    local kind = (Plain(spellName) and KIND_BY_NAME[spellName])
-        or (Plain(spellID) and KIND_BY_ID[spellID])
-    if not kind then return end
-    local entry = entries[kind.key]
-    if not entry or entry.finished then return end
-    if entry.guid and Plain(destGUID) and destGUID ~= entry.guid then return end
-    local remaining = entry.start + entry.dur - GetTime()
-    if subevent == "SPELL_MISSED" then
-        Finish(entry, "resisted")
-    elseif subevent == "SPELL_AURA_APPLIED" or subevent == "SPELL_AURA_REFRESH" then
-        entry.confirmed = true
-    elseif subevent == "SPELL_AURA_REMOVED" or subevent == "SPELL_AURA_BROKEN"
-        or subevent == "SPELL_AURA_BROKEN_SPELL" then
-        Finish(entry, remaining > 1 and "broke" or "expired")
     end
 end
 
@@ -683,8 +658,7 @@ function raid.Status()
     for _, kind in ipairs(KINDS) do
         parts[#parts + 1] = kind.name .. " " .. (kind.learned or kind.fallback) .. "s"
     end
-    local log = combatLogReadable and "combat log readable (resists and early breaks shown)"
-        or "combat log not seen yet (timers run full length)"
+    local log = "no combat log on this client (timers run full length)"
     return table.concat(parts, ", ") .. "; " .. log .. "."
 end
 
@@ -700,14 +674,10 @@ events:RegisterUnitEvent("UNIT_SPELLCAST_SENT", "player")
 events:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 events:RegisterUnitEvent("UNIT_SPELLCAST_FAILED", "player")
 events:RegisterUnitEvent("UNIT_SPELLCAST_INTERRUPTED", "player")
--- Some clients refuse the combat log to addons; the timers work without it.
-pcall(events.RegisterEvent, events, "COMBAT_LOG_EVENT_UNFILTERED")
+-- No combat log: Forever forbids registering COMBAT_LOG_EVENT_UNFILTERED
+-- (ADDON_ACTION_FORBIDDEN even inside pcall), so timers run full length.
 
 events:SetScript("OnEvent", function(_, event, ...)
-    if event == "COMBAT_LOG_EVENT_UNFILTERED" then
-        if built and next(entries) then OnCombatLog() end
-        return
-    end
     if event == "UNIT_SPELLCAST_SENT" then
         local _, targetName, castGUID, spellID = ...
         if Plain(castGUID) and Plain(spellID) and KindFor(spellID) then

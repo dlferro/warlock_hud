@@ -443,7 +443,7 @@ local function Draw(s, now, frozen)
     end
     -- A DoT that runs out before Wrack ends: never let it drop to finish the
     -- channel. Its expiry gets a red line, and the last window it can be
-    -- recast in (or now, if none is left) a red outline and its icon.
+    -- recast in (or now, if none is left) its icon in a red frame.
     if On("wtExpiring") and not frozen then
         local gcd = CT.GCD or 1.5
         local gaps = CT.Gaps(s, ticks)
@@ -463,7 +463,6 @@ local function Draw(s, now, frozen)
                 end
                 local x
                 if at then
-                    CT.Outline(EdgePiece, track, X(math.max(at[1], now)), X(at[2]), h, 1, 0.25, 0.2, 1)
                     x = (X(math.max(at[1], now)) + X(at[2])) / 2
                 else
                     x = X(now)

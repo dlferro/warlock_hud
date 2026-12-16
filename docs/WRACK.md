@@ -49,7 +49,7 @@ Checked against a December 2026 combat log of 87 Wrack channels:
 | Bonus tick | A line in the DoT's colour | Violet for Corruption, green for Siphon Life, yellow-green for Bane of Agony. Landed ticks dim. With *Bonus tick icons* on, each also gets its DoT's icon above, Agony's stage number and a ! for a close call (off by default). |
 | Window | A dark block cut through the fill, in the window colour, with an outline and a countdown | No bonus tick lands here for at least one global cooldown. Stop, cast one other spell, restart Wrack inside it: you lose nothing. The window you are in brightens. |
 | Gold window | The next window in gold, with a big Shadow Bolt icon over it | Shadow Bolt is instant (Nightfall / Shadow Trance): cast the free Shadow Bolt here. *Nightfall sound* plays a sound as it opens. |
-| DoT running out | A red line where the DoT drops, and its icon over the last window to recast it in, outlined red | That DoT runs out before Wrack ends. Recast it in that window (or right away, when its icon sits at the playhead), then restart Wrack. |
+| DoT running out | A red line where the DoT drops, and its icon, in a red frame, over the last window to recast it in | That DoT runs out before Wrack ends. Recast it in that window (or right away, when its icon sits at the playhead), then restart Wrack. |
 | Pushback | Ember shading | Channel time a hit took off. |
 | Count | `3/7 -1 +1` after the countdown | Bonus ticks landed / due, then in ember the ticks pushback cost, and in amber the ticks due just after the end. |
 
@@ -85,7 +85,7 @@ spent channelling Wrack, or on something else?**
    running out, Life Tap, your curse), and restart Wrack before the window's
    number runs out. Nothing to cast? Keep channelling.
 4. **A DoT running out: break Wrack for it.** Never let a DoT drop to finish
-   the channel. Recast it in the red-outlined window, or right away if none is
+   the channel. Recast it in the window under its red-framed icon, or right away if none is
    left, then restart Wrack. The chip beside Life Tap says the same: a red
    *Break Wrack: recast Corruption*.
 5. **Gold window: the free Shadow Bolt.** Cast the instant Shadow Bolt there and

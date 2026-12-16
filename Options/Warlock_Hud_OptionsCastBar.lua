@@ -21,7 +21,7 @@ local LEGEND = {
     { "nightfall", "Gold window: Nightfall",
       "While Shadow Bolt is instant (Nightfall / Shadow Trance), the next window turns gold with a big Shadow Bolt icon over it: cast the free Shadow Bolt there, then restart Wrack." },
     { "expiring", "DoT running out",
-      "A red line where a DoT drops before Wrack ends, and its icon over the last window to recast it in, outlined red (at the playhead: recast now). Never let a DoT drop to finish the channel: stopping Wrack never costs a DoT's usual ticks, only bonus ticks." },
+      "A red line where a DoT drops before Wrack ends, and its icon, in a red frame, over the last window to recast it in (at the playhead: recast now). Never let a DoT drop to finish the channel: stopping Wrack never costs a DoT's usual ticks, only bonus ticks." },
     { "count", "Count",
       "After the countdown: bonus ticks landed / due by Wrack's end, then in orange with a minus how many pushback cost, and in amber with a plus those due just after the end. Ember shading on the bar is the time pushback took off." },
     { "stage", "Bane of Agony stage",
@@ -46,7 +46,7 @@ local HOWTO = {
     { "Window: room for one other spell",
       "No bonus tick lands in a window. Stop, cast one other spell (Life Tap, your curse, a DoT that's running out), and restart Wrack before its number runs out: you lose nothing. Nothing else to cast? Keep channelling." },
     { "A DoT running out: break Wrack for it",
-      "Stopping Wrack never costs a DoT's usual ticks: each keeps its own timing. It only costs the bonus ticks you would have had, and none in a window. So never let a DoT drop to finish the channel: recast it in the window its icon sits over, outlined red (or at once, if the icon sits at the playhead), then restart Wrack. The chip beside Life Tap says Break Wrack: recast ... too." },
+      "Stopping Wrack never costs a DoT's usual ticks: each keeps its own timing. It only costs the bonus ticks you would have had, and none in a window. So never let a DoT drop to finish the channel: recast it in the window its red-framed icon sits over (or at once, if the icon sits at the playhead), then restart Wrack. The chip beside Life Tap says Break Wrack: recast ... too." },
     { "Gold window: cast the free Shadow Bolt there",
       "With Nightfall up, the next window turns gold with a big Shadow Bolt icon over it. Stop, cast the instant Shadow Bolt, and restart Wrack straight away: it costs no bonus ticks." },
     { "Red strip: let Wrack finish, then recast at once",
@@ -314,11 +314,15 @@ function WarlockHudOptionsCastBar.Build(context)
             fs:SetPoint("CENTER", box, "CENTER")
             fs:SetText("2.8")
         elseif kind == "expiring" then
+            local r, g, bl = 0.62, 0.42, 1
+            if WarlockHudCastBar and Profile() then r, g, bl = WarlockHudCastBar.Color(Profile().cbGapColor, "9e6bff") end
             Fill(0, 56, 0.46, 0.27, 0.78, 1)
             Fill(8, 34, 0.03, 0.02, 0.05, 0.95)
-            Fill(8, 34, 1, 0.25, 0.2, 0.35)
-            Fill(8, 34, 1, 0.25, 0.2, 1, 0, -2, "OVERLAY")
-            Fill(8, 34, 1, 0.25, 0.2, 1, -16, 0, "OVERLAY")
+            Fill(8, 34, r, g, bl, 0.4)
+            Fill(8, 34, r, g, bl, 1, 0, -2, "OVERLAY")
+            Fill(8, 34, r, g, bl, 1, -16, 0, "OVERLAY")
+            Fill(15, 27, 1, 0.2, 0.15, 1, 14, 20, "OVERLAY") -- the DoT's icon in its red frame
+            Fill(17, 25, 0.36, 0.88, 0.52, 1, 12, 22, "OVERLAY")
             Line(44, 1, 0.2, 0.15, 1, 2, 3, -3)
         elseif kind == "tick" then
             Line(14, 1, 1, 1, 0.45)
@@ -473,7 +477,7 @@ function WarlockHudOptionsCastBar.Build(context)
           hidden = function() return Profile().wtCountdown == false end })
     wt:Row(
         { type = "toggle", text = "DoT running out", key = "wtExpiring", default = true, onChange = TimelineSaved,
-          tooltip = "A DoT that runs out before Wrack ends gets a red line where it drops, and its icon over the last gap to recast it in, outlined red (at the playhead when no gap is left: recast now). Never let a DoT drop to finish the channel." },
+          tooltip = "A DoT that runs out before Wrack ends gets a red line where it drops, and its icon, in a red frame, over the last window to recast it in (at the playhead when no window is left: recast now). Never let a DoT drop to finish the channel." },
         { type = "spacer" })
     wt:Row(
         { type = "toggle", text = "Countdown", key = "wtCountdown", default = true, onChange = TimelineSaved,

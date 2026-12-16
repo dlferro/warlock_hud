@@ -633,7 +633,14 @@ function WarlockHudProfile.CreateNormalizer(keys)
         -- the channel it used to resolve to: Soulstone to group chat, the
         -- others to the old Send to group chat choice.
         if p.announceSummonChannel == nil or p.announceSummonChannel == "AUTO" then
-            p.announceSummonChannel = p.notificationChannel
+            p.announceSummonChannel = "GROUP"
+        end
+        -- Summons now announce to group chat at the start of the cast. Profiles
+        -- that were only printing it to their own chat (the old default) move
+        -- to group chat once; a choice made after this is kept.
+        if not p.summonAnnounceGroupMigrated then
+            if p.announceSummonChannel == "SELF" then p.announceSummonChannel = "GROUP" end
+            p.summonAnnounceGroupMigrated = true
         end
         if p.announceHealthstoneChannel == nil or p.announceHealthstoneChannel == "AUTO" then
             p.announceHealthstoneChannel = p.notificationChannel

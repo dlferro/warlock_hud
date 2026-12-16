@@ -69,6 +69,12 @@ function WarlockHudOptionsNotifications.Build(context)
     end
     Custom("summon", "Ritual of Summoning", "notifySummon", "Announce summons",
         "Summoning {name}. Please click the portal. {shards} Soul Shards left.")
+    b:Row({ type = "dropdown", text = "When", menuWidth = 160, rebuild = false,
+        values = { { key = "START", label = "When the cast starts" }, { key = "END", label = "When the cast ends" } },
+        tooltip = "Starts: the line goes out as you begin Ritual of Summoning, so people know to click. Ends: only once the cast has gone through.",
+        hidden = function() return Profile().enabled.notifySummon == false end,
+        get = function() return Profile().announceSummonWhen == "END" and "END" or "START" end,
+        set = function(value) Profile().announceSummonWhen = value ~= "START" and value or nil end })
     Custom("soulstone", "Soulstone", "notifySoulstone", "Announce Soulstones", "Soulstone cast on {name}.")
 
     b:Section("Healthstone trades")
@@ -83,7 +89,8 @@ function WarlockHudOptionsNotifications.Build(context)
         end
         p.notificationChannel = "SELF"
         p.announceSummonText, p.announceSoulstoneText = nil, nil
-        p.announceSummonChannel, p.announceHealthstoneChannel = "SELF", "SELF"
+        p.announceSummonChannel, p.announceHealthstoneChannel = "GROUP", "SELF"
+        p.announceSummonWhen = nil
         p.announceSoulstoneChannel = "GROUP"
         MarkChanged(false)
     end) })

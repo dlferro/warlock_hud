@@ -792,6 +792,40 @@ local function CurrentTargetLabel()
     end
 end
 
+-- Ritual of Summoning: announced as the cast starts (default) or when it
+-- finishes (profile.announceSummonWhen = "END"). Once per cast.
+local announcedSummons = {}
+local function SummonAnnounceWhen()
+    local profile = api.GetProfile()
+    return profile and profile.announceSummonWhen == "END" and "END" or "START"
+end
+
+local lastSummonAnnounceAt = 0
+local function AnnounceSummon(castGUID, phase)
+    -- A cast can report both a start and a channel start: one line only.
+    if GetTime() - lastSummonAnnounceAt < 2 then return end
+    if Public(castGUID) then
+        if announcedSummons[castGUID] then return end
+        announcedSummons[castGUID] = true
+    end
+    lastSummonAnnounceAt = GetTime()
+    local label = Public(castGUID) and pendingCasts[castGUID] or "your target"
+    local queueClicked = WarlockHudConsumeSummonQueueRecipient
+        and WarlockHudConsumeSummonQueueRecipient()
+    if label == "your target" then
+        label = queueClicked or CurrentTargetLabel() or label
+    end
+    WarlockHudTraceSummon("ANNOUNCEMENT", "recipient=" .. label
+        .. " phase=" .. phase
+        .. " source=" .. (queueClicked and "queue click" or "cast event/fallback"))
+    local count = api.GetSoulShardCount and api.GetSoulShardCount()
+    local shardText = count and (" " .. count .. " Soul Shard"
+        .. (count == 1 and "" or "s") .. " left.") or ""
+    Notify("notifySummon", CustomText("summon", { name = label, shards = count or "?" })
+        or ("Summoning " .. label .. ". Please click the portal." .. shardText),
+        nil, "summon", label)
+end
+
 local function AnnounceSoulstone(target)
     local now = GetTime()
     if now - lastSoulstoneAt < 2 then return end
@@ -959,6 +993,8 @@ local function ScheduleAutoPlace(generation, attempt)
 end
 
 events:RegisterEvent("UNIT_SPELLCAST_SENT")
+events:RegisterEvent("UNIT_SPELLCAST_START")
+events:RegisterEvent("UNIT_SPELLCAST_CHANNEL_START")
 events:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
 events:RegisterEvent("UNIT_SPELLCAST_FAILED")
 events:RegisterEvent("UNIT_SPELLCAST_INTERRUPTED")
@@ -1025,6 +1061,12 @@ events:SetScript("OnEvent", function(_, event, ...)
                     .. " cast=" .. (Public(castGUID) and castGUID or "unknown"))
             end
         end
+    elseif event == "UNIT_SPELLCAST_START" or event == "UNIT_SPELLCAST_CHANNEL_START" then
+        local unit, castGUID, spellID = ...
+        if unit == "player" and Public(spellID) and spellID == 698
+            and SummonAnnounceWhen() == "START" then
+            AnnounceSummon(castGUID, "start")
+        end
     elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
         local unit, castGUID, spellID = ...
         if unit ~= "player" or not Public(spellID) then return end
@@ -1032,22 +1074,8 @@ events:SetScript("OnEvent", function(_, event, ...)
             and GetTime() - lastPlayerDeathAt < 60 then
             TraceSoulstone("POST_DEATH_CAST", "spell=" .. spellID)
         end
-        if spellID == 698 then
-            local label = Public(castGUID) and pendingCasts[castGUID] or "your target"
-            local queueClicked = WarlockHudConsumeSummonQueueRecipient
-                and WarlockHudConsumeSummonQueueRecipient()
-            if label == "your target" then
-                label = queueClicked or CurrentTargetLabel() or label
-            end
-            WarlockHudTraceSummon("ANNOUNCEMENT", "recipient=" .. label
-                .. " source=" .. (queueClicked and "queue click"
-                    or "cast event/fallback"))
-            local count = api.GetSoulShardCount and api.GetSoulShardCount()
-            local shardText = count and (" " .. count .. " Soul Shard"
-                .. (count == 1 and "" or "s") .. " left.") or ""
-            Notify("notifySummon", CustomText("summon", { name = label, shards = count or "?" })
-                or ("Summoning " .. label .. ". Please click the portal." .. shardText),
-                nil, "summon", label)
+        if spellID == 698 and SummonAnnounceWhen() == "END" then
+            AnnounceSummon(castGUID, "end")
         end
         if IsSoulstoneCast(spellID) then
             local label = Public(castGUID) and pendingCasts[castGUID] or "your target"

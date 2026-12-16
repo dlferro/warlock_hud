@@ -434,7 +434,9 @@ local function Draw(s, now, frozen)
         mark:SetWidth(2)
         mark:SetPoint("TOP", track, "TOPLEFT", x, 1)
         mark:SetPoint("BOTTOM", track, "BOTTOMLEFT", x, -1)
-        if side ~= "none" then
+        -- Each bonus tick's DoT icon: off unless turned on (Bonus tick icons);
+        -- the mark's colour already says which DoT it is.
+        if side ~= "none" and (Profile() or {}).wtTickIcons == true then
             icons[#icons + 1] = { x = x, color = c, alpha = alpha, texture = DotIcon(tick.dot),
                 label = close and "!" or (tick.stage and On("wrackAgonyStages") and tostring(tick.stage)) or "" }
         end

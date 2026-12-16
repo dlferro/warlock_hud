@@ -386,7 +386,7 @@ function WarlockHudOptionsCastBar.Build(context)
     -- The Wrack channel bar (Wrack/Warlock_Hud_WrackTimeline.lua).
     -- What it marks is set in the Wrack guide section above; this is its look.
     b:Section("Wrack channel bar", "A bar just for Wrack, shown while you channel it: the channel left to right, each bonus tick with its DoT's icon, the windows to spend a global cooldown in, and what comes just after Wrack ends.")
-    b:Under(OnTimeline):Note("Bonus ticks show as a mark in the DoT's colour with its icon above; landed ones dim. The window you are in brightens and counts down. Past the white end line, dimmed, are the ticks due just after Wrack ends: recast straight away to keep them. Ember shading is time pushback took off. The numbers: bonus ticks landed / due, then -lost to pushback and +due after the end.", 2)
+    b:Under(OnTimeline):Note("Bonus ticks show as a mark in the DoT's colour (with its icon above, if Bonus tick icons is on); landed ones dim. The window you are in brightens and counts down. Past the white end line, dimmed, are the ticks due just after Wrack ends: recast straight away to keep them. Ember shading is time pushback took off. The numbers: bonus ticks landed / due, then -lost to pushback and +due after the end.", 2)
     local wt = b:Under(OnTimeline)
     -- In the cast bar's place while Grimoire's cast bar is on: same spot and size.
     local function Stacked()
@@ -428,11 +428,15 @@ function WarlockHudOptionsCastBar.Build(context)
           hidden = function() return Profile().wrackGaps == false or Profile().wrackNightfall == false end,
           tooltip = "A sound as a gold Nightfall window opens: cast the instant Shadow Bolt now." })
     wt:Row(
+        { type = "toggle", text = "Bonus tick icons", key = "wtTickIcons", default = false, onChange = TimelineSaved,
+          tooltip = "Each bonus tick's DoT icon over its mark, with Agony's stage and a ! for a close call. Off, the mark's colour tells the DoTs apart and the bar stays clear; the Nightfall Shadow Bolt and DoT-running-out icons show either way." },
+        { type = "spacer" })
+    wt:Row(
         { type = "dropdown", text = "Icons", onChange = TimelineSaved,
           values = { { key = "above", label = "Above the bar" }, { key = "below", label = "Below the bar" }, { key = "none", label = "None" } },
           get = function() local v = Profile().wtIcons return (v == "below" or v == "none") and v or "above" end,
           set = function(value) Profile().wtIcons = value end,
-          tooltip = "Where each bonus tick's DoT icon sits. Icons of ticks close together sit side by side." },
+          tooltip = "Where the icons sit: the Nightfall Shadow Bolt, a DoT running out, and bonus tick icons if on. Icons close together sit side by side. None: no icons at all." },
         { type = "toggle", text = "Right to left", key = "wtReverse", default = false, onChange = TimelineSaved,
           tooltip = "Run the Wrack channel bar from right to left." })
     free:Row(
@@ -466,7 +470,7 @@ function WarlockHudOptionsCastBar.Build(context)
             local p = Profile()
             for _, key in ipairs({ "wrackWhere", "wrackBonus", "wrackGaps", "wrackNightfall", "wrackCount",
                     "wrackAgonyStages", "wrackTimeline", "cbGapColor", "cbGapAuto", "wtTicks", "wtNightfallSound",
-                    "wtPushback", "wtCountdown", "wtExpiring", "wtCountdownAt", "wtCountdownSize", "wtLeftStrip", "wtFill", "wtReverse", "wtIcons", "wtBorder", "wtMatchCastBar", "wtWidth",
+                    "wtPushback", "wtCountdown", "wtExpiring", "wtTickIcons", "wtCountdownAt", "wtCountdownSize", "wtLeftStrip", "wtFill", "wtReverse", "wtIcons", "wtBorder", "wtMatchCastBar", "wtWidth",
                     "wtHeight", "wtIconSize", "wtLookahead" }) do
                 p[key] = nil
             end

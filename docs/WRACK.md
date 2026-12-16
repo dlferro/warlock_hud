@@ -1,128 +1,107 @@
-# The Wrack guide
+# Wrack in Grimoire
 
-Wrack is a WoW: Forever warlock channel. While you channel it on a mob, your
-own Corruption, Siphon Life and Bane of Agony on that mob tick once more
-halfway between their usual ticks. Those extra hits are Wrack's **bonus
-ticks**, and most of Wrack's value is in them.
+Wrack is a WoW: Forever warlock channel: 6 seconds, 6 ticks. While you channel
+it on a mob, your own Corruption, Siphon Life and Bane of Agony on that mob get
+one extra tick halfway between each pair of their usual ticks. Those extra hits
+are Wrack's **bonus ticks**, and most of Wrack's value is in them.
 
-The bonus ticks are easy to waste. If Wrack ends just before a bonus tick, or
-pushback cuts it short, the tick never happens. If you recast Wrack too early,
-you cut off the ticks you were waiting for. Grimoire's Wrack guide draws every
-bonus tick on the cast bar while you channel, so you can see when to keep
-channelling, when to recast and when you have time for something else.
+Grimoire shows Wrack in one of two places (Grimoire settings, page **Wrack**,
+*Wrack shows on*):
 
-The guide is on Grimoire's own cast bar. If you turn that bar off, the same
-marks go on EllesmereUI's cast bar or the game's. Settings: Grimoire settings,
-page **Cast Bar**, sections *Channel ticks* and *Wrack guide*.
+- **The Wrack channel bar** (the default). A bar just for Wrack. While you
+  channel Wrack it takes the cast bar's place (same spot, width and height,
+  with Wrack's icon where the spell icon goes), and the cast bar comes back
+  when you stop.
+- **The cast bar.** No channel bar; Wrack stays on the cast bar with the bonus
+  ticks, windows and count marked over it.
 
-## Reading the bar
+The Wrack page has a live preview at the top: two Wrack channel bars running a
+sample Wrack, one with no interruptions and one with a pushback hit 3.5 seconds
+in. It redraws with your settings as you change them. **Test Wrack** (or
+`/grimwrack`) runs the sample on the real bar; click again to stop. Combat or
+closing settings also stops it.
 
-Wrack is a channel, so the bar drains from right to left. A mark sits where the
-bar's moving edge will be when that tick happens. Everything to the left of
-the edge is still to come.
+## What your combat log shows
+
+Checked against a December 2026 combat log of 87 Wrack channels:
+
+- Each DoT keeps its usual tick timing, counted from your cast of it.
+- While Wrack runs, one extra tick lands exactly halfway between two usual
+  ticks: every 1.5 sec for Corruption and Siphon Life, every 1 sec for Agony.
+- When Wrack ends or you stop it, the usual timing just carries on. Stopping
+  Wrack never costs a DoT's usual ticks; it only costs the halfway ticks you
+  are no longer channelling for.
+- Recasting Bane of Agony resets its damage to its first stage (for example
+  192 a tick back to 128), so an early Agony recast throws away its strongest
+  ticks.
+
+## Reading the Wrack channel bar
 
 | Mark | Looks like | Meaning |
 | --- | --- | --- |
-| Wrack's own ticks | Faint white lines | Wrack's 6 ticks over its 6 seconds; ticks already passed drop off. With *Gold last tick* on, the last tick before the end is wider and gold. Once you are past it, stopping or recasting loses nothing from Wrack itself. |
-| Bonus ticks | A line in the DoT's colour | One line per bonus tick: violet for Corruption, green for Siphon Life, yellow-green for Bane of Agony. Each one disappears once it has landed, so every line you see is still to come. |
-| Bane of Agony stage | A small 1, 2 or 3 over a yellow-green line | Bane of Agony hits harder as it runs. The number is the stage of that bonus tick, so a 3 is worth the most. |
-| Close call | A yellow line with **!** | A bonus tick within 0.1 seconds of Wrack's end, before or after. The server's timing decides whether it lands, so don't count on it. |
-| +N at the end | An amber `+N` in a dark tag at the bar's end edge | N bonus ticks are due in the second after Wrack ends. They are lost unless you are channelling Wrack again by then. |
-| Shaded gap | A shaded band with a number (violet unless you pick another colour) | No bonus tick lands here for at least one global cooldown (the 1.5 sec lockout after a spell). You can stop channelling, cast one other spell, and restart Wrack without losing a bonus tick. The number is how many seconds the window has left, and the band fades towards the tick that closes it. Wrack's own first global cooldown never counts as a gap. |
-| Gold gap | The next gap turns gold, with the Nightfall icon above it | Shadow Bolt is instant (Nightfall / Shadow Trance). That gold gap is where to cast the free Shadow Bolt. |
+| Fill | Bright violet, from now to Wrack's end | The time you have left. It shrinks as you channel. (*Fill shows: Time gone* fills from the start instead.) |
+| Time left strip | White strip along the bottom edge | Also the time left, plain on any fill. |
+| Playhead | White line | Now. |
+| End line | Thick white line | Where Wrack ends. The bar's dark back stops here. |
+| Lookahead | Thin grey line past the end | The 1.5 sec just after Wrack ends (*Lookahead*). Bonus ticks due there only count if you are channelling again by then. |
+| Last global cooldown | Red strip along the top edge | The last 1.5 sec of Wrack. Brighter once you are in it: there is no room left for another spell. |
+| Countdown | Big number past the bar's end | Seconds left in Wrack; red in the last 1.5 sec. *Countdown on* can put it in the middle of the bar or on Wrack's icon instead. |
+| Bonus tick | A line in the DoT's colour | Violet for Corruption, green for Siphon Life, yellow-green for Bane of Agony. Landed ticks dim. With *Bonus tick icons* on, each also gets its DoT's icon above, Agony's stage number and a ! for a close call (off by default). |
+| Window | A dark block cut through the fill, in the window colour, with an outline and a countdown | No bonus tick lands here for at least one global cooldown. Stop, cast one other spell, restart Wrack inside it: you lose nothing. The window you are in brightens. |
+| Gold window | The next window in gold, with a big Shadow Bolt icon over it | Shadow Bolt is instant (Nightfall / Shadow Trance): cast the free Shadow Bolt here. *Nightfall sound* plays a sound as it opens. |
+| DoT running out | A red line where the DoT drops, and its icon over the last window to recast it in, outlined red | That DoT runs out before Wrack ends. Recast it in that window (or right away, when its icon sits at the playhead), then restart Wrack. |
+| Pushback | Ember shading | Channel time a hit took off. |
+| Count | `3/7 -1 +1` after the countdown | Bonus ticks landed / due, then in ember the ticks pushback cost, and in amber the ticks due just after the end. |
 
-**On a purple cast bar:** the gap colour is a setting (*Gap colour*, Wrack
-guide section). With *Stand out on a similar bar* on (the default), a gap
-whose colour is close to the bar's fill switches by itself to whichever of
-cyan, white, orange or green stands out most, so violet gaps never vanish on a
-violet bar. Bonus tick marks also get a thin dark edge, so a violet
-Corruption mark still shows on a violet fill.
-| Count | `3/7` to the right of the bar, maybe with an orange `-1` | Bonus ticks landed / bonus ticks due by Wrack's end. The orange number is how many pushback has cost this channel. |
+## Reading the cast bar marks
 
-The settings page shows all of this in its preview, a still Wrack 2.4 seconds
-in. **Test Wrack** (or `/grimticks`) runs a live 6 second sample on the cast
-bar with a pushback hit 3.5 seconds in, so you can watch the marks move and the
-count lose a tick.
+With *Wrack shows on* set to the cast bar, the same guide draws over the cast
+bar (Grimoire's, or EllesmereUI's or the game's when Grimoire's is off). The
+bar drains from right to left; a mark sits where the moving edge will be when
+that tick happens.
+
+| Mark | Looks like | Meaning |
+| --- | --- | --- |
+| Wrack's own ticks | Faint white lines | Wrack's 6 ticks. With *Gold last tick* on, the last is gold. |
+| Bonus tick lines | A line in the DoT's colour | One per bonus tick still to come. |
+| Bane of Agony stage | 1, 2 or 3 over a yellow-green line | The stage of that tick; 3 is worth the most. |
+| Close call | Yellow line with **!** | A bonus tick within 0.1 sec of Wrack's end. Don't count on it. |
+| +N at the end | Amber `+N` at the end edge | N bonus ticks due in the second after Wrack ends. |
+| Window | Shaded, outlined band with a number | As on the channel bar. *Stand out on a similar bar* switches its colour when the bar's fill is close to it. |
+| Gold window | Gold band with the Nightfall icon | As on the channel bar. |
+| Count | `3/7 -1` right of the bar | Landed / due, and ticks lost to pushback. |
 
 ## How to use it
 
-The marks answer one question over and over: **is the next second better spent
-channelling Wrack, or on something else?** Wrack doubles how fast your three
-DoTs tick, and each of those DoTs also makes Wrack itself hit harder (Soul
-Siphon, 12% per DoT in the Wrack build). So Wrack is worth the most when all
-three DoTs are up and bonus ticks are coming. Shadow Bolt, a DoT refresh or a
-Life Tap are worth more when nothing is coming.
+The marks answer one question over and over: **is the next second better
+spent channelling Wrack, or on something else?**
 
-### 1. Before you start Wrack
+1. **Before Wrack: all three DoTs up.** Wrack speeds up Agony, Corruption and
+   Siphon Life and hits harder for each one. A low count at the start (0 to 2
+   bonus ticks) means a DoT is missing or running out: refresh it first.
+2. **Marks ahead: keep channelling.** Each bonus tick is free damage that only
+   happens while Wrack runs.
+3. **A window: room for one other spell.** Stop, cast one thing (a DoT that's
+   running out, Life Tap, your curse), and restart Wrack before the window's
+   number runs out. Nothing to cast? Keep channelling.
+4. **A DoT running out: break Wrack for it.** Never let a DoT drop to finish
+   the channel. Recast it in the red-outlined window, or right away if none is
+   left, then restart Wrack. The chip beside Life Tap says the same: a red
+   *Break Wrack: recast Corruption*.
+5. **Gold window: the free Shadow Bolt.** Cast the instant Shadow Bolt there and
+   restart Wrack straight away; it costs no bonus ticks.
+6. **The end: recast at once.** Bonus ticks due just after the end (`+N`, or
+   past the end line) only count if you are channelling again by then.
+7. **Pushback** moves the end in; ticks that fall off it are lost and show in
+   the count. Taking many hits, short channels lose less.
 
-- Get Bane of Agony, Corruption and Siphon Life on the mob first. With one
-  DoT up, Wrack has little to speed up; with all three it has the most.
-- Start Wrack on the mob that has your DoTs. Bonus ticks only happen on the
-  channel's target, and Grimoire only draws them for that mob.
-- Check the count the moment Wrack starts: `+7` means 7 bonus ticks are due
-  in this channel. A low number (0 to 2) means a DoT is missing or about to
-  run out: you are usually better off refreshing it first.
-- Don't start Wrack on a mob that will die in the next few seconds, or while
-  you'll have to move: the bonus ticks you see won't happen.
-
-### 2. While you channel
-
-- **Bright marks still ahead (left of the edge): keep channelling.** Each one
-  is free damage that only happens while Wrack is running.
-- **A shaded gap ahead: room for one other spell.** No bonus tick lands in
-  that stretch. You can stop channelling, cast one other spell (Shadow Bolt,
-  a DoT that's running out, Life Tap, your curse), and restart Wrack before
-  the number in the band runs out, without losing a bonus tick. Nothing else
-  to cast? Just keep channelling: Wrack's own ticks still hit.
-- **The gap turns gold with the Nightfall icon:** you have an instant Shadow
-  Bolt. Stop channelling inside the gold gap, cast it, and restart Wrack
-  straight away. It costs you no bonus ticks.
-- **Wrack's gold last tick:** once the edge has passed it, Wrack itself has
-  nothing left to give. Only bonus marks still ahead keep it worth holding.
-
-### 3. Near the end
-
-- **An amber `+N` at the end edge** means N bonus ticks are due in the
-  second after Wrack ends. Recast Wrack as soon as it ends (or a moment before) and you keep
-  them. If you do something else instead, they're gone.
-- **A yellow `!` mark** lands within 0.1 sec of the end. It's a coin flip. If
-  it's the only thing left, recasting Wrack right away turns it into a sure
-  tick in the new channel.
-- **No marks left and no `+N`:** the channel has nothing more to give.
-  Refresh DoTs, use procs or tap, then start the next Wrack.
-
-### 4. Pushback and the count
-
-- Getting hit moves Wrack's end in. Marks that fall off the end are lost, and
-  the count shows them in orange (`5/7 -2`).
-- If you're taking a lot of hits, short channels lose less: recast after the
-  last bonus tick you can still reach instead of hoping to finish.
-- At the end of a channel, `landed/due` equal means you got every bonus tick
-  that channel offered.
-
-### A Wrack cycle, step by step
-
-1. Agony, Corruption and Siphon Life up on the target (curse too).
-2. Start Wrack. The count shows how many bonus ticks are coming.
-3. Channel through bright marks. In a shaded gap, cast one other spell if
-   something needs it (gold gap: the Nightfall Shadow Bolt), then restart
-   Wrack before the gap's number runs out.
-4. As the end nears, look for a `+N` or a `!`: recast at once to keep them.
-5. When a DoT is about to run out, refresh it in a gap or between channels,
-   not by cutting off bright marks.
-6. Mana low: Life Tap at the end of a channel or in a gap, not mid-marks.
-
-Guides for Forever describe cutting a Wrack short as cheap, and say a recast
-keeps the DoTs' remaining ticks. The marks show what a cut costs on top of
-that: the bonus ticks you skip. See for example the
-[Warcraft Tavern](https://www.warcrafttavern.com/forever/guides/affliction-warlock/)
-and [ConquestCapped](https://conquestcapped.com/guides/wow-forever/wow-forever-affliction-warlock-guide/)
-Affliction guides.
+Don't recast Bane of Agony early: each recast starts its damage over at the
+first stage.
 
 ## How Grimoire knows the timing
 
-WoW: Forever hides a mob's auras in a fight, so Grimoire can't read your DoTs
-off the mob. It times each DoT from **your own cast** of it instead:
+WoW: Forever hides a mob's auras in a fight, so Grimoire times each DoT from
+**your own cast** of it:
 
 | DoT | Ticks every | Lasts |
 | --- | --- | --- |
@@ -130,49 +109,51 @@ off the mob. It times each DoT from **your own cast** of it instead:
 | Corruption | 3 sec | 18 sec (rank 1: 12 sec, rank 2: 15 sec) |
 | Siphon Life | 3 sec | 30 sec |
 
-A DoT ticks every *n* seconds from the moment your cast lands, and Wrack's
-bonus tick comes halfway between two of those ticks. Casting the DoT again
-starts its timing over. DoTs are kept per mob (by its GUID), so switching
-targets and coming back still shows the right marks. Wrack itself has 6 ticks
-over 6 seconds, and pushback takes time off its end.
+DoTs are kept per mob (by its GUID), so switching targets and coming back
+still shows the right marks.
 
 ### Limits
 
 - A resisted, dispelled or immune DoT still shows marks until it would have
   run out, because Grimoire only sees your cast.
 - Bane of Agony's stages assume the usual 12 ticks (4 per stage).
-- Close calls use a fixed 0.1 second margin. Your latency and the server's
-  tick timing can move a tick across Wrack's end either way.
+- Close calls use a fixed 0.1 second margin; latency and the server's tick
+  timing can move a tick across Wrack's end.
 - Nightfall is spotted from Shadow Bolt turning instant and from the proc
   glow, since the buff itself is hidden in a fight.
-- Tick counts and timings come from Forever's spell data as known in December
-  2026. A patch can change them.
+- Timings come from Forever's spell data and combat logs as of December 2026.
+  A patch can change them.
 
-## Settings
+## Settings (page Wrack)
 
 | Setting | Profile key | Default |
 | --- | --- | --- |
-| Channel tick marks (and its colour) | `castTicks` (`cbTickColor`) | on |
-| Gold last tick (and its colour) | `castTicksGold` (`cbLastTickColor`) | on |
-| Wrack bonus ticks | `wrackBonus` | on |
-| Wrack gaps | `wrackGaps` | on |
-| Gap colour | `cbGapColor` | violet (`9e6bff`) |
-| Stand out on a similar bar | `cbGapAuto` | on |
-| Nightfall over next gap | `wrackNightfall` | on |
+| Wrack shows on | `wrackWhere` (`timeline` = channel bar, `castbar`) | channel bar |
 | Bonus tick count | `wrackCount` | on |
+| Windows (gaps) | `wrackGaps` | on |
+| Nightfall over next window | `wrackNightfall` | on |
 | Bane of Agony stages | `wrackAgonyStages` | on |
+| Window colour | `cbGapColor` | violet (`9e6bff`) |
+| Bonus tick lines (cast bar) | `wrackBonus` | on |
+| Stand out on a similar bar (cast bar) | `cbGapAuto` | on |
+| Wrack's own ticks (channel bar) | `wtTicks` | on |
+| Pushback | `wtPushback` | on |
+| Fill shows | `wtFill` (`left`, `gone`) | time left |
+| Time left strip | `wtLeftStrip` | on |
+| Countdown on / Countdown size | `wtCountdownAt` (`end`, `bar`, `icon`) / `wtCountdownSize` | past the end / 22 |
+| DoT running out | `wtExpiring` | on |
+| Countdown | `wtCountdown` | on |
+| Nightfall sound | `wtNightfallSound` | off |
+| Bonus tick icons | `wtTickIcons` | off |
+| Icons (above, below, none) | `wtIcons` | above |
+| Right to left | `wtReverse` | off |
+| Border, Icon size, Lookahead | `wtBorder`, `wtIconSize`, `wtLookahead` | on, 18, 1.5 sec |
+| Width and height (only with Grimoire's cast bar off) | `wtMatchCastBar`, `wtWidth`, `wtHeight` | match the cast bar |
 
-The code is in `SpellFeedback/Warlock_Hud_CastTicks.lua`. The cast bar it
-draws on is `CastBar/Warlock_Hud_CastBar.lua`.
+Channel tick marks and the gold last tick are on the Cast Bar page
+(`castTicks`, `castTicksGold`).
 
-## The Wrack channel bar
-
-Grimoire has a Wrack channel bar: a bar just for Wrack. While you channel Wrack it takes the cast bar's place, then the cast bar comes back. Set it up in Grimoire settings, Wrack. "Wrack shows on" picks the Wrack channel bar (the default) or marks on the cast bar instead. It is placed and sized with the cast bar; with Grimoire's cast bar off, move it with `/grim move` or Edit Mode. `/grimwrack` runs a sample over and over, with a pushback hit 3.5 sec in. `/grimwrack reset` puts it back in its default place.
-
-- The fill runs from Wrack's start to now. The white playhead is now, and the white end line is where Wrack ends.
-- Each bonus tick is a mark in its DoT's colour, with the DoT's icon above it. Bane of Agony's icon shows its stage. Ticks that have landed dim. Ticks close together take a second row of icons.
-- A shaded window is a stretch of at least one global cooldown with no bonus tick. Stop, cast one thing and restart Wrack inside it, and you lose nothing. The window you are in gets brighter and counts down.
-- With Nightfall up, the next window turns gold and the Shadow Bolt icon marks where it opens. The Nightfall sound setting plays a sound as that window opens.
-- Past the end line, dimmed, the bar runs on for the lookahead (1.5 sec by default). The ticks there are due just after Wrack ends, and only count if you are channelling again by then.
-- Ember shading is channel time a pushback hit took away.
-- The numbers next to the bar are bonus ticks landed / due, then in ember the ticks pushback cost, and in amber the ticks due after the end.
+The code: `Wrack/Warlock_Hud_WrackTimeline.lua` (the channel bar),
+`SpellFeedback/Warlock_Hud_CastTicks.lua` (timing and the cast bar marks),
+`CastBar/Warlock_Hud_CastBar.lua` (the cast bar). Slash commands: `/grimwrack`
+(test), `/grimwrack reset` (default place), `/grimticks` (cast bar test).

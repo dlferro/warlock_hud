@@ -5,43 +5,54 @@
 WarlockHudOptionsCastBar = {}
 
 -- What each Wrack mark means: the legend on the page, and the tooltip text.
--- { sample kind, title, text }
+-- { sample kind, title, text }, in the order you meet them on the Wrack
+-- channel bar; the cast-bar-only marks come last.
 local LEGEND = {
-    { "tick", "Wrack's own ticks",
-      "Faint white lines: Wrack's own ticks still to come. With Gold last tick on, the last tick before the end is wider and gold: stop or recast after it and you lose nothing." },
+    { "fill", "Time left",
+      "The bright fill runs from the playhead (the white line: now) to Wrack's end, with a white strip along the bottom: the time you have left. It shrinks as you channel. (Fill shows: Time gone fills from the start instead.)" },
+    { "end", "Wrack's end and its last 1.5 sec",
+      "A thick white line where Wrack ends; the bar's dark back stops there. The red strip along the top is the last 1.5 sec (one global cooldown), brighter once you are in it: no room left for another spell. Past the end, a thin grey line is the lookahead: bonus ticks due there only count if you are channelling again by then." },
+    { "countdown", "Countdown",
+      "The big number past the bar's end: seconds left in Wrack, red in the last 1.5 sec. Countdown on can move it into the bar or onto Wrack's icon." },
     { "bonus", "Bonus ticks",
-      "A line in a DoT's colour for each extra tick Wrack makes it deal: violet Corruption, green Siphon Life, yellow-green Bane of Agony. Each one disappears once it has landed, so what you see is still to come." },
-    { "stage", "Bane of Agony stage",
-      "The small number at the top of the bar, by a Bane of Agony bonus tick: 1, 2 or 3. Agony hits harder as it runs, so stage 3 ticks are worth the most." },
-    { "close", "Close call (!)",
-      "A yellow line with ! is a bonus tick within 0.1 sec of Wrack's end. The server's timing decides whether it lands; don't count on it." },
-    { "stub", "+N at the end",
-      "An amber +N in a dark tag at the bar's end edge: N bonus ticks are due in the second after Wrack ends. They are lost unless you are channelling Wrack again by then, so recast straight away." },
-    { "gap", "Shaded gap",
-      "A shaded band (violet unless you pick another colour) where no bonus tick lands for at least one global cooldown, the 1.5 sec lockout after a spell. You can stop channelling, cast one other spell, and restart Wrack without losing a bonus tick. The number is the seconds the window has left. On a bar of a similar colour the band switches to one that stands out." },
-    { "nightfall", "Gold gap: Nightfall",
-      "While Shadow Bolt is instant (Nightfall / Shadow Trance), its icon sits over the next shaded gap and that gap turns gold: that is where to cast the free Shadow Bolt." },
+      "A line in a DoT's colour for each extra tick Wrack makes it deal: violet Corruption, green Siphon Life, yellow-green Bane of Agony. On the Wrack channel bar landed ones dim; on the cast bar they disappear. Bonus tick icons adds each DoT's icon above its line." },
+    { "gap", "Window",
+      "A dark block in the window colour, outlined, cut through the fill: no bonus tick lands there for at least one global cooldown (1.5 sec). Stop, cast one other spell and restart Wrack inside it, and you lose nothing. The number is the seconds it has left; the one you are in brightens." },
+    { "nightfall", "Gold window: Nightfall",
+      "While Shadow Bolt is instant (Nightfall / Shadow Trance), the next window turns gold with a big Shadow Bolt icon over it: cast the free Shadow Bolt there, then restart Wrack." },
+    { "expiring", "DoT running out",
+      "A red line where a DoT drops before Wrack ends, and its icon over the last window to recast it in, outlined red (at the playhead: recast now). Never let a DoT drop to finish the channel: stopping Wrack never costs a DoT's usual ticks, only bonus ticks." },
     { "count", "Count",
-      "Right of the bar: bonus ticks landed / due by the end. In orange with a minus, how many pushback has cost you." },
+      "After the countdown: bonus ticks landed / due by Wrack's end, then in orange with a minus how many pushback cost, and in amber with a plus those due just after the end. Ember shading on the bar is the time pushback took off." },
+    { "stage", "Bane of Agony stage",
+      "A 1, 2 or 3 by a Bane of Agony bonus tick (on the cast bar, or with Bonus tick icons on). Agony hits harder as it runs, so stage 3 ticks are worth the most. A recast starts it over at stage 1." },
+    { "close", "Close call (!)",
+      "A yellow line with ! (on the cast bar, or with Bonus tick icons on) is a bonus tick within 0.1 sec of Wrack's end. The server's timing decides whether it lands; don't count on it." },
+    { "tick", "Wrack's own ticks",
+      "Faint white lines: Wrack's own ticks still to come. On the cast bar, with Gold last tick on, the last tick before the end is wider and gold: stop or recast after it and you lose nothing from Wrack itself." },
+    { "stub", "+N at the end (cast bar)",
+      "An amber +N in a dark tag at the cast bar's end edge: N bonus ticks are due in the second after Wrack ends. They are lost unless you are channelling Wrack again by then, so recast straight away." },
 }
+local LEGEND_TEXT = {}
+for _, entry in ipairs(LEGEND) do LEGEND_TEXT[entry[1]] = entry[3] end
 WarlockHudOptionsCastBar.Legend = LEGEND
 
 -- How to play with the marks: { title, text }, in the order you meet them.
 local HOWTO = {
     { "Before Wrack: all three DoTs up",
-      "Get Bane of Agony, Corruption and Siphon Life on the mob first: Wrack doubles their tick speed and hits harder for each one. The count shows +N bonus ticks at the start; 0 to 2 means a DoT is missing or running out, so refresh it first." },
-    { "Bright marks ahead: keep channelling",
-      "Every bright mark left of the bar's edge is a free hit that only happens while Wrack runs. Don't cut the channel while they are coming." },
-    { "Shaded gap: room for one other spell",
-      "No bonus tick lands in the shaded stretch. You can stop channelling, cast one other spell (Shadow Bolt, a DoT that is running out, Life Tap, your curse), and restart Wrack before the number runs out, without losing a bonus tick. Nothing else to cast? Just keep channelling." },
+      "Get Bane of Agony, Corruption and Siphon Life on the mob first: Wrack speeds up all three and hits harder for each one. A low count at the start (0 to 2 bonus ticks due) means a DoT is missing or running out, so refresh it first." },
+    { "Bonus ticks ahead: keep channelling",
+      "Every coloured line still ahead of the playhead is a free hit that only happens while Wrack runs. Don't stop the channel while they are coming. The countdown past the bar's end says how long Wrack has left." },
+    { "Window: room for one other spell",
+      "No bonus tick lands in a window. Stop, cast one other spell (Life Tap, your curse, a DoT that's running out), and restart Wrack before its number runs out: you lose nothing. Nothing else to cast? Keep channelling." },
     { "A DoT running out: break Wrack for it",
-      "Stopping Wrack never costs a DoT's normal ticks: each keeps its own timing. It only costs the bonus ticks you would have had, and none in a shaded gap. So never let a DoT drop to finish the channel. On the Wrack channel bar, a DoT that runs out before Wrack ends gets a red line where it drops, and its icon over the last gap to recast it in, outlined red (or at the playhead: recast now). Recast it, then restart Wrack." },
-    { "Gold gap: cast the free Shadow Bolt there",
-      "With Nightfall up, the next gap turns gold with the Shadow Bolt icon over it. Stop channelling, cast the instant Shadow Bolt, and restart Wrack straight away: it costs no bonus ticks." },
-    { "+N or ! at the end: recast at once",
-      "An amber +N at the bar's end edge counts bonus ticks due just after Wrack ends, and a yellow ! is a tick right at the end (a coin flip). Start the next Wrack the moment this one ends to keep them." },
-    { "Nothing left: do the rest",
-      "No marks ahead, no +N: the channel has nothing more to give. Refresh DoTs, use procs or Life Tap, then start the next Wrack. An orange -N on the count is what pushback cost you." },
+      "Stopping Wrack never costs a DoT's usual ticks: each keeps its own timing. It only costs the bonus ticks you would have had, and none in a window. So never let a DoT drop to finish the channel: recast it in the window its icon sits over, outlined red (or at once, if the icon sits at the playhead), then restart Wrack. The chip beside Life Tap says Break Wrack: recast ... too." },
+    { "Gold window: cast the free Shadow Bolt there",
+      "With Nightfall up, the next window turns gold with a big Shadow Bolt icon over it. Stop, cast the instant Shadow Bolt, and restart Wrack straight away: it costs no bonus ticks." },
+    { "Red strip: let Wrack finish, then recast at once",
+      "In the last 1.5 sec (the red strip along the top) there is no room for another spell. Bonus ticks due just after the end (the amber +N in the count) only count if you are channelling again by then, so start the next Wrack the moment this one ends." },
+    { "Pushback and Agony",
+      "A hit moves Wrack's end in; ticks that fall off show in orange in the count. Taking many hits, short channels lose less. Don't recast Bane of Agony early: each recast starts its damage over at stage 1." },
 }
 WarlockHudOptionsCastBar.HowTo = HOWTO
 
@@ -211,7 +222,7 @@ function WarlockHudOptionsCastBar.Build(context)
     local function TimelineSaved() MarkChanged(false); Timeline() end
     local function Both() Saved(); Timeline() end
     b:Section("Wrack", "While you channel Wrack, your Corruption, Siphon Life and Bane of Agony on that mob tick again halfway between their usual ticks. Grimoire shows those bonus ticks on the Wrack channel bar, a bar just for Wrack.")
-    b:Note("While you channel Wrack, your Corruption, Siphon Life and Bane of Agony on that mob tick twice as fast: one extra tick halfway between their usual ones. The Wrack channel bar marks those bonus ticks, so you can see when to keep channelling and when to spend a global cooldown on something else. It takes the cast bar's place while you channel Wrack, then the cast bar comes back. Bonus ticks are timed from your own casts of each DoT (the mob's auras are hidden in a fight), so a resisted DoT still shows them.", 2)
+    b:Note("While you channel Wrack, your Corruption, Siphon Life and Bane of Agony on that mob get one extra tick halfway between their usual ones. Those bonus ticks are most of Wrack's worth. The Wrack channel bar shows them, the windows where you can cast something else for free, the time you have left, and any DoT that will run out first. It takes the cast bar's place while you channel Wrack, then the cast bar comes back. Timing comes from your own casts of each DoT (the mob's auras are hidden in a fight), so a resisted DoT still shows ticks.", 2)
     b:Row(
         { type = "dropdown", text = "Wrack shows on", onChange = function()
               local p = Profile()
@@ -223,29 +234,29 @@ function WarlockHudOptionsCastBar.Build(context)
           set = function(value) Profile().wrackWhere = value end,
           tooltip = "The Wrack channel bar: a bar just for Wrack, with each bonus tick's icon, that takes the cast bar's place while you channel. The cast bar: no Wrack channel bar; Wrack stays on the cast bar with the bonus ticks, windows and count marked over it." },
         { type = "toggle", text = "Bonus tick count", key = "wrackCount", default = true, onChange = Both,
-          tooltip = LEGEND[8][3] })
+          tooltip = LEGEND_TEXT.count })
     b:Row(
         { type = "toggle", text = "Windows (gaps)", key = "wrackGaps", default = true, onChange = Both,
-          tooltip = LEGEND[6][3] },
+          tooltip = LEGEND_TEXT.gap },
         { type = "toggle", text = "Nightfall over next window", key = "wrackNightfall", default = true, onChange = Both,
-          hidden = function() return Profile().wrackGaps == false end, tooltip = LEGEND[7][3] })
+          hidden = function() return Profile().wrackGaps == false end, tooltip = LEGEND_TEXT.nightfall })
     b:Row(
         { type = "toggle", text = "Bane of Agony stages", key = "wrackAgonyStages", default = true, onChange = Both,
-          tooltip = LEGEND[3][3] },
+          tooltip = LEGEND_TEXT.stage },
         { type = "color", text = "Window colour", key = "cbGapColor", fallback = "9e6bff", onChange = function() Restyle(); Timeline() end,
           hidden = function() return Profile().wrackGaps == false end,
           tooltip = "The shaded windows. Right-click the square for the default violet." })
     local onBar = b:Under(OnCastBar)
     onBar:Row(
         { type = "toggle", text = "Bonus tick lines", key = "wrackBonus", default = true, onChange = Saved,
-          tooltip = LEGEND[2][3] .. " " .. LEGEND[4][3] .. " " .. LEGEND[5][3] },
+          tooltip = LEGEND_TEXT.bonus .. " " .. LEGEND_TEXT.close .. " " .. LEGEND_TEXT.stub },
         { type = "toggle", text = "Stand out on a similar bar", key = "cbGapAuto", default = true, onChange = Saved,
           hidden = function() return Profile().wrackGaps == false end,
           tooltip = "When the cast bar is filled in a colour close to the window colour (a violet bar and violet windows), the windows on it switch to a colour that stands out against it: cyan, white, orange or green." })
 
     -- The legend: a small sample of each mark, its name and what it means.
-    b:Card("What the marks mean", "Every mark the Wrack guide draws. docs/WRACK.md in the addon folder has the long version.")
-    local ROW = 64
+    b:Card("What the marks mean", "Every mark on the Wrack channel bar, then the few only the cast bar shows. docs/WRACK.md in the addon folder has the long version.")
+    local ROW = 76
     local legend = b:Custom(#LEGEND * ROW)
     local DOTS = WarlockHudCastTicks and WarlockHudCastTicks.Dots or {}
     local function DotColor(key)
@@ -274,7 +285,42 @@ function WarlockHudOptionsCastBar.Build(context)
             fs:SetText(text)
             fs:SetTextColor(r, g, bl)
         end
-        if kind == "tick" then
+        local function Fill(x1, x2, r, g, bl, a, top, bottom, layer)
+            local t = box:CreateTexture(nil, layer or "ARTWORK")
+            t:SetColorTexture(r, g, bl, a)
+            t:SetPoint("TOPLEFT", box, "TOPLEFT", x1, top or 0)
+            t:SetPoint("BOTTOMRIGHT", box, "BOTTOMLEFT", x2, bottom or 0)
+            return t
+        end
+        if kind == "fill" or kind == "end" or kind == "countdown" or kind == "gap" or kind == "nightfall" or kind == "expiring" then
+            back:SetColorTexture(0.04, 0.03, 0.06, 0.9) -- the channel bar's dark back
+        end
+        if kind == "fill" then
+            Fill(16, 56, 0.46, 0.27, 0.78, 1)
+            Fill(16, 56, 1, 1, 1, 0.95, -14, 0, "OVERLAY")
+            Line(16, 1, 1, 1, 1, 2, 3, -3)
+        elseif kind == "end" then
+            back:ClearAllPoints()
+            back:SetPoint("TOPLEFT", box, "TOPLEFT", 0, 0)
+            back:SetPoint("BOTTOMRIGHT", box, "BOTTOMLEFT", 36, 0)
+            Fill(0, 36, 0.46, 0.27, 0.78, 1)
+            Fill(16, 36, 1, 0.22, 0.18, 1, 0, -4, "OVERLAY")
+            Line(36, 1, 1, 1, 1, 3, 5, -5)
+            Fill(36, 56, 0.45, 0.45, 0.5, 0.6, -8, 8)
+        elseif kind == "countdown" then
+            back:SetColorTexture(0, 0, 0, 0)
+            local fs = box:CreateFontString(nil, "OVERLAY")
+            fs:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 18, "THICKOUTLINE")
+            fs:SetPoint("CENTER", box, "CENTER")
+            fs:SetText("2.8")
+        elseif kind == "expiring" then
+            Fill(0, 56, 0.46, 0.27, 0.78, 1)
+            Fill(8, 34, 0.03, 0.02, 0.05, 0.95)
+            Fill(8, 34, 1, 0.25, 0.2, 0.35)
+            Fill(8, 34, 1, 0.25, 0.2, 1, 0, -2, "OVERLAY")
+            Fill(8, 34, 1, 0.25, 0.2, 1, -16, 0, "OVERLAY")
+            Line(44, 1, 0.2, 0.15, 1, 2, 3, -3)
+        elseif kind == "tick" then
             Line(14, 1, 1, 1, 0.45)
             Line(28, 1, 1, 1, 0.45)
             Line(42, 1, 0.82, 0.2, 1, 3)
@@ -310,12 +356,20 @@ function WarlockHudOptionsCastBar.Build(context)
                 if WarlockHudCastBar and Profile() then r, g, bl = WarlockHudCastBar.Color(Profile().cbGapColor, "9e6bff") end
                 band:SetColorTexture(r, g, bl, 0.5)
             else band:SetColorTexture(1, 0.82, 0.2, 0.55) end
+            -- Cut through the fill: violet either side, outlined in its colour.
+            Fill(0, 6, 0.46, 0.27, 0.78, 1)
+            Fill(50, 56, 0.46, 0.27, 0.78, 1)
+            local er, eg, eb = 0.62, 0.42, 1
+            if kind == "nightfall" then er, eg, eb = 1, 0.82, 0.2
+            elseif WarlockHudCastBar and Profile() then er, eg, eb = WarlockHudCastBar.Color(Profile().cbGapColor, "9e6bff") end
+            Fill(6, 50, er, eg, eb, 1, 0, -2, "OVERLAY")
+            Fill(6, 50, er, eg, eb, 1, -16, 0, "OVERLAY")
             local fs = box:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
             fs:SetPoint("CENTER", box, "CENTER")
             fs:SetText("1.8")
             if kind == "nightfall" then
                 local icon = box:CreateTexture(nil, "OVERLAY", nil, 2)
-                icon:SetSize(14, 14)
+                icon:SetSize(20, 20)
                 icon:SetPoint("BOTTOM", box, "TOP", 0, 1)
                 icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
                 local tex = "Interface\\Icons\\Spell_Shadow_Twilight"
@@ -351,8 +405,8 @@ function WarlockHudOptionsCastBar.Build(context)
     end
     b:EndCard()
     -- How to play with the marks: the short version of docs/WRACK.md.
-    b:Card("How to use it", "What to do with what the marks show. docs/WRACK.md has the long version, with a full Wrack cycle.")
-    local STEP = 68
+    b:Card("How to use it", "What to do with what the marks show, in the order you meet them. Your own combat log backs this: Wrack adds a tick halfway between each pair of usual DoT ticks, and stopping it never moves the usual ones.")
+    local STEP = 80
     local steps = b:Custom(#HOWTO * STEP)
     for index, entry in ipairs(HOWTO) do
         local y = -(index - 1) * STEP - 8
@@ -385,8 +439,8 @@ function WarlockHudOptionsCastBar.Build(context)
 
     -- The Wrack channel bar (Wrack/Warlock_Hud_WrackTimeline.lua).
     -- What it marks is set in the Wrack guide section above; this is its look.
-    b:Section("Wrack channel bar", "A bar just for Wrack, shown while you channel it: the channel left to right, each bonus tick with its DoT's icon, the windows to spend a global cooldown in, and what comes just after Wrack ends.")
-    b:Under(OnTimeline):Note("Bonus ticks show as a mark in the DoT's colour (with its icon above, if Bonus tick icons is on); landed ones dim. The window you are in brightens and counts down. Past the white end line, dimmed, are the ticks due just after Wrack ends: recast straight away to keep them. Ember shading is time pushback took off. The numbers: bonus ticks landed / due, then -lost to pushback and +due after the end.", 2)
+    b:Section("Wrack channel bar", "A bar just for Wrack, shown while you channel it: the time left, the bonus ticks, the windows to spend a global cooldown in, a DoT running out, and what comes just after Wrack ends. The preview at the top shows it with these settings.")
+    b:Under(OnTimeline):Note("The fill and the white strip under it are the time left; the countdown past the end says it in seconds, red in the last 1.5 sec (the red strip on top). Bonus ticks are lines in their DoT's colour; landed ones dim. Windows are dark blocks cut through the fill, gold with Shadow Bolt for Nightfall. A red line and outline mark a DoT running out. Past the end line, the thin grey line is the lookahead. Ember shading is time pushback took off. The count: landed / due, -lost to pushback, +due after the end.", 2)
     local wt = b:Under(OnTimeline)
     -- In the cast bar's place while Grimoire's cast bar is on: same spot and size.
     local function Stacked()
@@ -456,7 +510,7 @@ function WarlockHudOptionsCastBar.Build(context)
           hidden = function() return Profile().wtIcons == "none" end },
         { type = "slider", text = "Lookahead (sec)", key = "wtLookahead", default = 1.5, min = 0, max = 3, step = 0.5,
           onChange = TimelineSaved,
-          tooltip = "How far past Wrack's end the Wrack channel bar runs, to show the bonus ticks due just after it." })
+          tooltip = "How far past Wrack's end the thin grey line runs, to show the bonus ticks due just after it (they count only if you are channelling again by then)." })
     wt:Buttons({
         { text = "Move everything", width = 140, tooltip = "Move mode: drag the Wrack channel bar (and the rest of the HUD). Also /grim move.",
           onClick = function() if WarlockHudPlace then WarlockHudPlace.SetActive(true) end end },

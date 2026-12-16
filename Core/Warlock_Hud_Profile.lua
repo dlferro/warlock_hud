@@ -277,6 +277,13 @@ function WarlockHudProfile.CreateNormalizer(keys)
             if type(p[key]) ~= "boolean" then p[key] = true end
         end
         if p.advTapRule ~= "fixed" then p.advTapRule = "auto" end
+        -- Low mana warning (LowMana/Warlock_Hud_LowMana.lua).
+        for key, default in pairs({ lowManaWarn = true, lowManaSound = true, lowManaFlash = true,
+            lowManaCombatOnly = true }) do
+            if type(p[key]) ~= "boolean" then p[key] = default end
+        end
+        p.lowManaPercent = math.max(5, math.min(90, math.floor((tonumber(p.lowManaPercent) or 20) + 0.5)))
+        if type(p.lowManaSoundKey) ~= "string" then p.lowManaSoundKey = "raidwarning" end
         p.advEndFightHealth = math.max(5, math.min(50, math.floor((tonumber(p.advEndFightHealth) or 15) + 0.5)))
         -- TapWise text went from 11 to 10 px by default; move the old default.
         if not p.tapwiseFontV2 then

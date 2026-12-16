@@ -4801,6 +4801,14 @@ SlashCmdList.WARLOCKHUD = function(message)
         for _, line in ipairs(WarlockHudTiming.Debug()) do Report("Timing " .. line) end
         return
     end
+    if message == "lowmana" and WarlockHudLowMana then
+        WarlockHudLowMana.Debug()
+        return
+    end
+    if message == "lowmanatest" and WarlockHudLowMana then
+        WarlockHudLowMana.Test()
+        return
+    end
     if message == "tips" and WarlockHudSettingsWindow then
         WarlockHudSettingsWindow.Open("tips")
         return

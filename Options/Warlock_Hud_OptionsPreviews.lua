@@ -391,9 +391,10 @@ Window.SetPreview("shards", { height = 90,
     end })
 
 ---------------------------------------------------------------------------
--- TapWise: the mana bar in its two states (tap now / health too low)
+-- TapWise: the mana bar in its two states (tap now / health too low), and
+-- under them the low mana warning pulsing red.
 ---------------------------------------------------------------------------
-Window.SetPreview("tapwise", { height = 120,
+Window.SetPreview("tapwise", { height = 150,
     build = function(frame)
         frame.canvas = NewCanvas(frame)
         frame.rows = {}
@@ -416,6 +417,35 @@ Window.SetPreview("tapwise", { height = 120,
             row.labelText = spec[5]
             frame.rows[index] = row
         end
+        -- Low mana warning row: a red tint and outline that pulse.
+        local warn = NewBar(frame.canvas)
+        warn.pulse = CreateFrame("Frame", nil, warn)
+        warn.pulse:SetAllPoints(warn)
+        warn.pulse:SetFrameLevel(warn.overlay:GetFrameLevel() + 1)
+        local tint = warn.pulse:CreateTexture(nil, "ARTWORK")
+        tint:SetAllPoints(warn.bar)
+        tint:SetColorTexture(1, 0.1, 0.05, 0.55)
+        for _, e in ipairs({
+            { "TOPLEFT", -2, 2, "TOPRIGHT", 2, 0 }, { "BOTTOMLEFT", -2, 0, "BOTTOMRIGHT", 2, -2 },
+            { "TOPLEFT", -2, 0, "BOTTOMLEFT", 0, 0 }, { "TOPRIGHT", 0, 0, "BOTTOMRIGHT", 2, 0 },
+        }) do
+            local edge = warn.pulse:CreateTexture(nil, "OVERLAY")
+            edge:SetColorTexture(1, 0.15, 0.1, 1)
+            edge:SetPoint("TOPLEFT", warn, e[1], e[2], e[3])
+            edge:SetPoint("BOTTOMRIGHT", warn, e[4], e[5], e[6])
+        end
+        local anim = warn.pulse:CreateAnimationGroup()
+        anim:SetLooping("BOUNCE")
+        local fade = anim:CreateAnimation("Alpha")
+        fade:SetFromAlpha(1)
+        fade:SetToAlpha(0.2)
+        fade:SetDuration(0.45)
+        warn.anim = anim
+        warn.tick = warn.overlay:CreateTexture(nil, "OVERLAY")
+        warn.tick:SetColorTexture(1, 0.4, 0.35, 1)
+        warn.label = frame.canvas:CreateFontString(nil, "OVERLAY")
+        warn.label:SetTextColor(1, 0.35, 0.3)
+        frame.warn = warn
     end,
     update = function(frame)
         local p = Profile()
@@ -425,7 +455,7 @@ Window.SetPreview("tapwise", { height = 120,
         local fontSize = p.tapwiseFontSize or 10
         local rowH = math.max(height, size) + fontSize + 10
         local total = width + 8 + size
-        FitCanvas(frame.canvas, frame, total + 4, rowH * 2, 120)
+        FitCanvas(frame.canvas, frame, total + 4, rowH * 3, 150)
         local fill, gain = 0.3, 0.2
         local line = (p.tapwiseCombatManaBelow or 50) / 100
         for index, row in ipairs(frame.rows) do
@@ -454,6 +484,38 @@ Window.SetPreview("tapwise", { height = 120,
             local alpha = p.tapwiseEnabled == false and 0.35 or 1
             row:SetAlpha(alpha)
             row.icon:SetAlpha(alpha)
+        end
+        local warn = frame.warn
+        if warn then
+            local y = -2 * rowH - math.max(0, (size - height) / 2) - 2
+            warn:ClearAllPoints()
+            warn:SetPoint("TOPLEFT", frame.canvas, "TOPLEFT", 2, y)
+            warn:SetSize(width, height)
+            local warnLine = (p.lowManaPercent or 20) / 100
+            StyleBar(warn, p.manaBarTexture, p.manaBarColor,
+                WarlockHudBars and WarlockHudBars.DefaultManaColor or "2a6fd6", math.max(0.03, warnLine * 0.6))
+            local inner = width - 2
+            warn.tick:ClearAllPoints()
+            warn.tick:SetWidth(2)
+            warn.tick:SetPoint("TOP", warn.bar, "TOPLEFT", inner * warnLine, 3)
+            warn.tick:SetPoint("BOTTOM", warn.bar, "BOTTOMLEFT", inner * warnLine, -3)
+            local on = p.lowManaWarn ~= false
+            local flashOn = on and p.lowManaFlash ~= false
+            if flashOn then
+                warn.pulse:Show()
+                if not warn.anim:IsPlaying() then warn.anim:Play() end
+            else
+                warn.anim:Stop()
+                warn.pulse:Hide()
+            end
+            SetFont(warn.label, fontSize, "tapwiseFontFace", "OUTLINE")
+            warn.label:ClearAllPoints()
+            warn.label:SetPoint("LEFT", warn, "RIGHT", 6, 0)
+            local sound = p.lowManaSound ~= false and " + sound" or ""
+            warn.label:SetText(not on and "Low mana: off"
+                or ((flashOn and "Low mana" or "Low mana (no flash)") .. sound))
+            warn:SetAlpha(on and 1 or 0.35)
+            warn.label:SetAlpha(on and 1 or 0.6)
         end
     end })
 

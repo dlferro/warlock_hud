@@ -61,6 +61,43 @@ function WarlockHudOptionsTapWise.Build(context)
             "Out of combat, the signal shows when your mana is under this."),
         { type = "spacer" })
 
+    -- Low mana warning: works with TapWise off too.
+    local function LowRefresh()
+        MarkChanged(false)
+        if WarlockHudLowMana then WarlockHudLowMana.Refresh() end
+    end
+    local function LowOff() return Profile().lowManaWarn == false end
+    local function LowToggle(text, key, tooltip, hidden)
+        return { type = "toggle", text = text, key = key, tooltip = tooltip, onChange = LowRefresh, hidden = hidden }
+    end
+    b:Section("Low mana warning", "Warns you once your mana drops under a line you pick. Works with the Life Tap signal off.")
+    b:Row(LowToggle("Warn on low mana", "lowManaWarn",
+            "Turn the low mana warning on or off."),
+        { type = "slider", text = "Warn below mana %", key = "lowManaPercent", default = 20,
+          min = 5, max = 90, step = 5, onChange = LowRefresh, hidden = LowOff,
+          tooltip = "The warning starts once your mana is under this." })
+    local soundValues = {}
+    for _, s in ipairs(WarlockHudLowMana and WarlockHudLowMana.SOUNDS or {}) do
+        soundValues[#soundValues + 1] = { key = s.key, label = s.label }
+    end
+    b:Row(LowToggle("Flash the mana bar", "lowManaFlash",
+            "The mana bar pulses red while you are under the line. Exact in combat too: the game compares your hidden mana for Grimoire. Needs the mana bar (HUD Block page).", LowOff),
+        LowToggle("Play a sound", "lowManaSound",
+            "One sound each time you drop under the line. It plays again after your mana climbs 5% back over it. In combat the game hides your mana, so the sound goes off Grimoire's estimate from the spells you cast and your Life Taps. It can be a moment early or late; the flash is always exact.", LowOff))
+    b:Row({ type = "dropdown", text = "Sound", key = "lowManaSoundKey", menuWidth = 160, rebuild = false,
+            values = soundValues, hidden = function() return LowOff() or Profile().lowManaSound == false end,
+            onChange = function()
+                LowRefresh()
+                if WarlockHudLowMana then WarlockHudLowMana.PlaySound() end
+            end },
+        LowToggle("Only in combat", "lowManaCombatOnly",
+            "Stay quiet between pulls, when you'd drink or tap anyway. If you start a pull already under the line, it warns as the fight starts.", LowOff))
+    b:Under(function() return not LowOff() and Profile().manaBarEnabled == false and Profile().lowManaFlash ~= false end)
+        :Note("|cffff7a7aThe mana bar is off (HUD Block page), so there is nothing to flash. The sound still works.|r")
+    b:Buttons({ { text = "Test warning", width = 120, onClick = function()
+        if WarlockHudLowMana then WarlockHudLowMana.Test() end
+    end, tooltip = "Plays the sound and flashes the mana bar for 3 seconds. Also /grim lowmanatest." } })
+
     b:Section("Lifetime stats", "The chat summary after each fight is on the Fight Review page.")
     local statsText = b:Note(" ")
     b:Buttons({ { text = "Reset stats", width = 120, onClick = function()

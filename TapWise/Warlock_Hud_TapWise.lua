@@ -679,6 +679,8 @@ function tapwise.Refresh()
 end
 
 function tapwise.Stats() return Stats() end
+-- Mana one Life Tap gives (from its tooltip), or nil.
+function tapwise.TapMana() return lifeTapMana or lifeTapHealth end
 
 function tapwise.ResetStats()
     if WarlockHudDB then WarlockHudDB.tapwiseStats = nil end

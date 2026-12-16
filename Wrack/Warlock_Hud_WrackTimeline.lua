@@ -324,10 +324,12 @@ local function Draw(s, now, frozen)
     if not frozen and finish > now then
         local gcd = CT.GCD or 1.5
         local last = Band()
-        last:SetDrawLayer("ARTWORK", 1)
+        last:SetDrawLayer("OVERLAY", 1)
         local inLast = now >= finish - gcd
-        last:SetColorTexture(1, 0.22, 0.18, inLast and 0.75 or 0.4)
-        Span(last, math.max(now, finish - gcd), finish)
+        last:SetColorTexture(1, 0.22, 0.18, inLast and 1 or 0.7)
+        -- A red strip along the top edge (the white time-left strip runs along
+        -- the bottom), so windows under it keep their own colour.
+        Span(last, math.max(now, finish - gcd), finish, 0, h - math.max(3, math.floor(h / 4)))
     end
     -- Time pushback took off.
     if On("wtPushback") and finish < s.firstFinish - 0.05 then
@@ -355,13 +357,14 @@ local function Draw(s, now, frozen)
                     c = { cb.Color(Profile().cbGapColor, "9e6bff") }
                 end
                 local band = Band()
+                -- The window cuts through the fill: a dark base, then its own
+                -- colour, solid (on a violet fill a faint violet band vanished).
+                local base = Band()
+                base:SetDrawLayer("ARTWORK", 1)
+                base:SetColorTexture(0.03, 0.02, 0.05, 0.95)
+                Span(base, math.max(gap[1], now), gap[2])
                 band:SetDrawLayer("ARTWORK", 2)
-                local strong = inside and 0.6 or 0.35
-                if reversed then
-                    Gradient(band, c[1], c[2], c[3], 0.08, strong)
-                else
-                    Gradient(band, c[1], c[2], c[3], strong, 0.08)
-                end
+                band:SetColorTexture(c[1], c[2], c[3], inside and 0.6 or 0.4)
                 Span(band, math.max(gap[1], now), gap[2])
                 -- Outlined, so a window reads at a glance.
                 local CTk = WarlockHudCastTicks

@@ -30,11 +30,11 @@ Tips.LIST = {
       callouts = { "Green GO: recast now", "EARLY: recast with time left" },
       show = { "dots" }, scene = { flash = true, early = true } },
     { title = "Fill the gaps",
-      summary = "Immolate or Life Tap fit 1.5 s, Shadow Bolt fits 2.5 s. Wrack: keep channeling.",
+      summary = "Immolate or Life Tap fit 1.5 s, Shadow Bolt fits 2.5 s. Wrack: keep channeling unless a DoT is dropping.",
       bullets = {
           "When the next refresh is a few seconds away, the chip beside the Life Tap icon says what fits.",
           "1.5 s: Life Tap or Immolate. 2.5 s: Shadow Bolt. Under one GCD: wait for the flash.",
-          "Shadow Trance up: the instant Shadow Bolt beats a tap. Wrack build: keep channeling Wrack.",
+          "Shadow Trance up: the instant Shadow Bolt beats a tap. Wrack build: keep channeling Wrack, but when a DoT runs out before it ends the chip turns red: break Wrack, recast it, go back to Wrack.",
       },
       callouts = { "Chip: what fits before the next refresh" },
       show = { "chip" }, scene = { chip = true } },
@@ -312,7 +312,7 @@ end
 local TOOLTIPS = {
     advSmartTap = "Before the Life Tap icon lights, TapWise checks that every DoT and your curse on your target outlasts the taps (Immolate gets its 1.5 s cast added). The icon shows how many taps fit: x2 green, x1 amber (one tap, then refresh the amber DoT). None fit: the icon stays off.",
     advRefreshFlash = "A 0.6 s green GO on a Target DoTs icon when that DoT falls off your target: recast now. A recast with time still left gets a small red EARLY tag for 2 s and counts in Fight Review.",
-    advGapFiller = "When a refresh is a few seconds away, a chip beside the Life Tap icon says which filler fits first: Life Tap or Immolate in 1.5 s, Shadow Bolt in 2.5 s, the instant Shadow Bolt with Shadow Trance, or keep channeling Wrack.",
+    advGapFiller = "When a refresh is a few seconds away, a chip beside the Life Tap icon says which filler fits first: Life Tap or Immolate in 1.5 s, Shadow Bolt in 2.5 s, the instant Shadow Bolt with Shadow Trance, or keep channeling Wrack (red \"Break Wrack: recast ...\" when a DoT runs out before Wrack ends).",
     advEndFight = "On a boss or elite under the health below, TapWise stops asking for taps: health you pay then never turns into damage. It lights again (orange) only when you can't afford your next spell.",
     advFiveSecond = "A ring at the mana bar's left end fills over the 5 s after you last spent mana; full and glowing means spirit regen is on. Life Tap costs no mana and doesn't reset it. Forever is said to keep spirit regen with a 5-second rule (beta reports); check the ring matches what you see.",
     advBuildTaps = "TapWise picks its tap rule from your talents (read through C_Traits): Wrack builds tap under about 40% and never break a Wrack channel; Shadow Mastery & Ruin has no line and taps while moving or in a 1.5 s gap.",

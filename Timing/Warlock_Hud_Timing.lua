@@ -239,6 +239,14 @@ function T.ChannelingWrack()
     return Plain(name) and name == "Wrack" or false
 end
 
+-- Seconds left in your Wrack channel, or nil when you are not channelling it.
+function T.WrackLeft(now)
+    if not T.ChannelingWrack() then return nil end
+    local ok, _, _, _, _, endMS = pcall(UnitChannelInfo, "player")
+    if not ok or not Plain(endMS) or type(endMS) ~= "number" then return nil end
+    return endMS / 1000 - (now or GetTime())
+end
+
 ---------------------------------------------------------------------------
 -- DoT timers from your own casts
 ---------------------------------------------------------------------------
@@ -462,7 +470,7 @@ end
 
 local CHIP_COLORS = {
     tap = { 0.3, 0.95, 0.4 }, bolt = { 0.72, 0.5, 1 }, trance = { 0.82, 0.6, 1 },
-    wait = { 0.75, 0.75, 0.75 }, wrack = { 0.65, 0.55, 1 },
+    wait = { 0.75, 0.75, 0.75 }, wrack = { 0.65, 0.55, 1 }, ["break"] = { 1, 0.3, 0.25 },
 }
 
 -- What fits before the next refresh: text, kind, icon textures.
@@ -481,6 +489,15 @@ function T.FillerAdvice(now, state)
     if wracking == nil then wracking = T.ChannelingWrack() end
     if due <= 0 then return nil end
     if wracking then
+        -- A DoT that drops before Wrack ends: break the channel for it as it
+        -- runs out (never let it drop to finish Wrack). Stopping Wrack keeps
+        -- every DoT's own tick timing; it only costs bonus ticks.
+        local name = state.name
+        local left = state.wrackLeft
+        if left == nil then left = T.WrackLeft(now) end
+        if name and left and due < left and due <= 1 then
+            return "Break Wrack: recast " .. name, "break", { Texture(name, 136197) }
+        end
         return "Keep channeling Wrack", "wrack", { Texture("Wrack", 136197) }
     end
     if trance and due >= gcd then
@@ -743,12 +760,12 @@ local function UpdateChip(now, inCombat, p, mana)
         if chip then chip:Hide() end
         return
     end
-    local due = T.NextRefresh(now)
+    local due, dueName = T.NextRefresh(now)
     if not due or due <= 0 or due > CHIP_WINDOW then
         if chip then chip:Hide() end
         return
     end
-    local text, kind, icons = T.FillerAdvice(now, { due = due })
+    local text, kind, icons = T.FillerAdvice(now, { due = due, name = dueName })
     if not text then
         if chip then chip:Hide() end
         return

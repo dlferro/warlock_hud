@@ -1817,6 +1817,13 @@ function missingBar.BuildDemonIcon(holder)
     groupBuffIcons.demonBar = { icon = icon, glow = glow }
 end
 
+-- Where to change the demon the button summons. This button has no hover
+-- menu (removed in bars22: clicks only); the per-tree pick comes from the
+-- utility bar's Summon demon list. The Sacrifice plan picks its own demons
+-- and ignores that pick, so it gets no hint.
+missingBar.DEMON_PICK_HINT = "To summon a different demon, right-click the utility bar's"
+    .. " Summon demon button and pick one."
+
 local function MissingBarAction(key)
     if key == "healthstone" or key == "soulstone" then
         local stone = StoneData(key)
@@ -1846,7 +1853,7 @@ local function MissingBarAction(key)
         if not missingBar.ScopeAllows("demon") then
             local name = ChosenDemon(false, false)
             return name and { type = "spell", spell = "Summon " .. name,
-                label = "Summon " .. name .. " (hover to pick another)" }
+                label = "Summon " .. name, hint = missingBar.DEMON_PICK_HINT }
         end
         local stage = groupBuffIcons.demonStage
         if stage == "sacrifice" then
@@ -1861,8 +1868,8 @@ local function MissingBarAction(key)
             and not missingBar.KeepsDemonAfterSacrifice())
         local name = ChosenDemon(forSacrifice, plan == "sacrifice")
         return name and { type = "spell", spell = "Summon " .. name,
-            label = "Summon " .. name .. (forSacrifice and " to sacrifice" or "")
-                .. " (hover to pick another)" }
+            label = "Summon " .. name .. (forSacrifice and " to sacrifice" or ""),
+            hint = plan ~= "sacrifice" and missingBar.DEMON_PICK_HINT or nil }
     end
     if key == "wellfed" then
         local itemID, name = FindBestFood()
@@ -1918,6 +1925,7 @@ local function RefreshMissingBarActions()
         button:SetAttribute("item", action and action.item or nil)
         button:SetAttribute("macrotext", action and action.macrotext or nil)
         button.actionLabel = action and action.label
+        button.actionHint = action and action.hint
         button.actionItemID = action and action.itemID
         button.actionSpellID = nil
         if action and action.spell and C_Spell and C_Spell.GetSpellIDForSpellIdentifier then
@@ -1994,6 +2002,7 @@ local function MakeMissingBarButton(holder, key)
         end
         GameTooltip:AddLine(self.actionLabel and ("Click: " .. self.actionLabel)
             or "Nothing to click: not learned or none in your bags.", 0.4, 1, 0.4, true)
+        if self.actionHint then GameTooltip:AddLine(self.actionHint, 1, 1, 1, true) end
         GameTooltip:Show()
     end)
     button:SetScript("OnLeave", function() GameTooltip:Hide() end)

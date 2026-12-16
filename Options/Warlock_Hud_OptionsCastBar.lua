@@ -404,10 +404,20 @@ function WarlockHudOptionsCastBar.Build(context)
           get = function() return Profile().wtFill == "gone" and "gone" or "left" end,
           set = function(value) Profile().wtFill = value end,
           tooltip = "Time left: the bright fill runs from the playhead to Wrack's end and shrinks as you channel, so its length is how long Wrack has to go. Time gone: the fill grows from the start." },
-        { type = "spacer" })
+        { type = "toggle", text = "Time left strip", key = "wtLeftStrip", default = true, onChange = TimelineSaved,
+          tooltip = "A bright white strip along the bar's bottom edge, from now to Wrack's end: the time you have left, plain on any fill." })
+    wt:Row(
+        { type = "dropdown", text = "Countdown on", onChange = TimelineSaved,
+          hidden = function() return Profile().wtCountdown == false end,
+          values = { { key = "bar", label = "Middle of the bar" }, { key = "icon", label = "Wrack's icon" }, { key = "end", label = "Past the bar's end" } },
+          get = function() local v = Profile().wtCountdownAt return (v == "icon" or v == "end") and v or "bar" end,
+          set = function(value) Profile().wtCountdownAt = value end,
+          tooltip = "Where the big seconds-left number sits." },
+        { type = "slider", text = "Countdown size", key = "wtCountdownSize", default = 22, min = 10, max = 40, onChange = TimelineSaved,
+          hidden = function() return Profile().wtCountdown == false end })
     wt:Row(
         { type = "toggle", text = "Countdown", key = "wtCountdown", default = true, onChange = TimelineSaved,
-          tooltip = "Seconds left in Wrack, big, on Wrack's icon (or just past the bar's end). Turns red in the last global cooldown." },
+          tooltip = "Seconds left in Wrack, in big type (Countdown on and Countdown size, above). Turns red in the last global cooldown." },
         { type = "toggle", text = "Nightfall sound", key = "wtNightfallSound", default = false, onChange = TimelineSaved,
           hidden = function() return Profile().wrackGaps == false or Profile().wrackNightfall == false end,
           tooltip = "A sound as a gold Nightfall window opens: cast the instant Shadow Bolt now." })
@@ -450,7 +460,7 @@ function WarlockHudOptionsCastBar.Build(context)
             local p = Profile()
             for _, key in ipairs({ "wrackWhere", "wrackBonus", "wrackGaps", "wrackNightfall", "wrackCount",
                     "wrackAgonyStages", "wrackTimeline", "cbGapColor", "cbGapAuto", "wtTicks", "wtNightfallSound",
-                    "wtPushback", "wtCountdown", "wtFill", "wtReverse", "wtIcons", "wtBorder", "wtMatchCastBar", "wtWidth",
+                    "wtPushback", "wtCountdown", "wtCountdownAt", "wtCountdownSize", "wtLeftStrip", "wtFill", "wtReverse", "wtIcons", "wtBorder", "wtMatchCastBar", "wtWidth",
                     "wtHeight", "wtIconSize", "wtLookahead" }) do
                 p[key] = nil
             end

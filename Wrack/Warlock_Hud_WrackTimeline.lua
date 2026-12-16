@@ -45,6 +45,7 @@ local ICONS = {
 }
 
 local holder, track, top, mover, poll
+local big -- above everything: the big time-left number
 local state, stoppedAt, lastLive -- what is drawn, and when it stopped
 local testStart                  -- the test sample, while it runs
 local testNightfall = false      -- every other test run has Nightfall up
@@ -477,39 +478,49 @@ local function Draw(s, now, frozen)
     else
         wrackIcon:SetPoint("RIGHT", track, "LEFT", -3, 0)
     end
+    -- Time left, made plain: a bright strip along the bar's bottom edge from
+    -- the playhead to Wrack's end, and the seconds left in big type.
+    if On("wtLeftStrip") and not frozen and finish > now then
+        local strip = Band()
+        strip:SetDrawLayer("OVERLAY", 1)
+        strip:SetColorTexture(1, 1, 1, 0.95)
+        Span(strip, now, finish, -(h - math.max(2, math.floor(h / 5))), 0)
+    end
+    big.text:Hide()
     local countText -- the countdown, when it sits past the far end
     if On("wtCountdown") then
-        -- Seconds left, big, in one fixed place: on Wrack's icon when it
-        -- shows, else just past the bar's far end.
+        local p = Profile() or {}
+        local at = p.wtCountdownAt
+        if at ~= "icon" and at ~= "end" then at = "bar" end
+        local onIcon = at == "icon" and wrackIcon:IsShown() and wrackIcon:GetNumPoints() > 0
+        if at == "icon" and not onIcon then at = "end" end
+        local size = Num("wtCountdownSize", 22, 10, 40)
         local left = math.max(0, finish - now)
-        local onIcon = wrackIcon:IsShown() and wrackIcon:GetNumPoints() > 0
-        local size = math.max(12, math.min(20, (onIcon and wrackIcon:GetHeight() or h) - 2))
-        local text
-        if onIcon then
-            -- On the icon itself (above its art), the art dimmed behind it.
-            text = wrackIcon.label
-            text:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", size, "OUTLINE")
-            wrackIcon.tex:SetVertexColor(0.55, 0.55, 0.55, 1)
-        else
-            text = Text(size)
-        end
+        local text = big.text
+        text:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", size, "THICKOUTLINE")
+        text:ClearAllPoints()
         if frozen then
-            text:SetText(now < finish - 0.1 and "stop" or "done")
+            text:SetText(now < finish - 0.1 and "stopped" or "done")
             text:SetTextColor(0.8, 0.8, 0.85, 0.9)
-            text:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", math.max(9, size - 6), "OUTLINE")
+            text:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", math.max(9, math.floor(size * 0.6)), "OUTLINE")
         else
             text:SetText(left >= 10 and string.format("%d", left) or string.format("%.1f", left))
-            if left <= (WarlockHudCastTicks.GCD or 1.5) then text:SetTextColor(1, 0.35, 0.3, 1) else text:SetTextColor(1, 1, 1, 1) end
+            if left <= (WarlockHudCastTicks.GCD or 1.5) then text:SetTextColor(1, 0.3, 0.25, 1)
+            else text:SetTextColor(1, 1, 1, 1) end
         end
-        if onIcon then
-            text:ClearAllPoints()
+        if at == "icon" then
+            wrackIcon.tex:SetVertexColor(0.45, 0.45, 0.45, 1)
             text:SetPoint("CENTER", wrackIcon, "CENTER", 0, 0)
+        elseif at == "bar" then
+            text:SetPoint("CENTER", track, "CENTER", 0, 0)
         elseif reversed then
-            text:SetPoint("RIGHT", track, "LEFT", -5, 0)
+            text:SetPoint("RIGHT", track, "LEFT", -6, 0)
+            countText = text
         else
-            text:SetPoint("LEFT", track, "RIGHT", 5, 0)
+            text:SetPoint("LEFT", track, "RIGHT", 6, 0)
+            countText = text
         end
-        countText = not onIcon and text or nil
+        text:Show()
     end
     if On("wrackCount") then
         local text = Text(fontSize)
@@ -579,6 +590,18 @@ local function Layout()
     holder.stacked = stack and true or false
 end
 
+local function MakeBig(parent, base)
+    local f = CreateFrame("Frame", nil, parent)
+    f:SetAllPoints(parent)
+    f:EnableMouse(false)
+    f:SetFrameLevel(base + 8)
+    f.text = f:CreateFontString(nil, "OVERLAY")
+    f.text:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", 20, "THICKOUTLINE")
+    f.text:SetShadowOffset(2, -2)
+    f.text:SetShadowColor(0, 0, 0, 1)
+    f.text:Hide()
+    return f
+end
 local function Make()
     holder = CreateFrame("Frame", "WarlockHudWrackTimeline", UIParent)
     holder:SetFrameStrata("MEDIUM")
@@ -598,6 +621,7 @@ local function Make()
     top:SetAllPoints(holder)
     top:EnableMouse(false)
     top:SetFrameLevel(track:GetFrameLevel() + 3)
+    big = MakeBig(holder, track:GetFrameLevel())
     Place()
     Layout()
     holder:Hide()
@@ -801,6 +825,7 @@ function W.NewPreview(parent)
     v.top:SetAllPoints(v.holder)
     v.top:EnableMouse(false)
     v.top:SetFrameLevel(v.track:GetFrameLevel() + 3)
+    v.big = MakeBig(v.holder, v.track:GetFrameLevel())
     -- Runs while shown.
     local wait = 0
     v.holder:SetScript("OnUpdate", function(_, elapsed)
@@ -815,8 +840,8 @@ end
 -- Lay out and draw one moment of the sample on a preview, with the live
 -- settings. Drawing borrows the module's frames for the call.
 function W.DrawPreview(v)
-    local saved = { holder, track, top, pools, used }
-    holder, track, top, pools, used = v.holder, v.track, v.top, v.pools, v.used
+    local saved = { holder, track, top, pools, used, big }
+    holder, track, top, pools, used, big = v.holder, v.track, v.top, v.pools, v.used, v.big
     previewing = true
     local ok, err = pcall(function()
         local w, h, size = W.Width(), W.Height(), W.IconSize()
@@ -842,7 +867,7 @@ function W.DrawPreview(v)
         Draw(s, math.min(now, s.finish + W.Lookahead()), false)
     end)
     previewing = false
-    holder, track, top, pools, used = saved[1], saved[2], saved[3], saved[4], saved[5]
+    holder, track, top, pools, used, big = saved[1], saved[2], saved[3], saved[4], saved[5], saved[6]
     if not ok and not v.warned then
         v.warned = true
         geterrorhandler()(err)

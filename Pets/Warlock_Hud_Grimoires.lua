@@ -156,25 +156,49 @@ local function MerchantName(index)
     end
 end
 
+-- A plain string addon code may compare; the game can hand out secret
+-- strings (vendor names) that must not be compared or used as keys.
+local function PlainString(value)
+    if type(value) ~= "string" then return nil end
+    if issecretvalue and issecretvalue(value) then return nil end
+    if value == "" then return nil end
+    return value
+end
+
+-- Without a readable vendor name: does any item on sale read "Grimoire of"?
+local function SellsGrimoires()
+    local ok, count = pcall(GetMerchantNumItems)
+    if not ok or type(count) ~= "number" or (issecretvalue and issecretvalue(count)) then return nil end
+    for index = 1, count do
+        local found, name = pcall(MerchantName, index)
+        name = found and PlainString(name)
+        if name and name:match("^[Gg]rimoire of ") then return true end
+    end
+    return count > 0 and false or nil
+end
+
 local function MerchantHasGrimoires()
     if merchantHasGrimoires ~= nil then return merchantHasGrimoires end
     local vendorName
     if MerchantNameText and MerchantNameText.GetText then
-        vendorName = MerchantNameText:GetText()
+        vendorName = PlainString(MerchantNameText:GetText())
     end
-    if type(vendorName) ~= "string" or vendorName == "" then
+    if not vendorName then
         local ok, name = pcall(UnitName, "npc")
-        if ok then vendorName = name end
+        if ok then vendorName = PlainString(name) end
     end
-    if type(vendorName) ~= "string" or vendorName == "" then return nil end
-    merchantHasGrimoires = type(vendorName) == "string"
-        and grimoireVendorNames[vendorName] == true or false
+    if not vendorName then
+        merchantHasGrimoires = SellsGrimoires()
+        return merchantHasGrimoires
+    end
+    merchantHasGrimoires = grimoireVendorNames[vendorName] == true
+        or SellsGrimoires() == true
     return merchantHasGrimoires
 end
 
 local function GrimoireInfo(index)
-    local itemName = MerchantName(index)
-    if type(itemName) ~= "string" then return nil end
+    local itemName = PlainString(MerchantName(index))
+    if not itemName then return nil end
     local spellName = itemName:match(
         "^[Gg]rimoire of (.-)%s*%([Rr]ank%s*%d+%)$")
     local rank = Rank(itemName)
@@ -206,8 +230,8 @@ local function GrimoireInfo(index)
     end
     for line = 1, tooltip:NumLines() do
         local textRegion = _G[tooltip:GetName() .. "TextLeft" .. line]
-        local text = textRegion and textRegion:GetText()
-        if type(text) == "string" then
+        local text = textRegion and PlainString(textRegion:GetText())
+        if text then
             local lower = text:lower()
             for family, info in pairs(families) do
                 if lower:find("%f[%a]" .. family .. "%f[%A]") then
@@ -220,8 +244,8 @@ local function GrimoireInfo(index)
         local tooltipLines = {}
         for line = 1, tooltip:NumLines() do
             local textRegion = _G[tooltip:GetName() .. "TextLeft" .. line]
-            local text = textRegion and textRegion:GetText()
-            if type(text) == "string" and text ~= "" then
+            local text = textRegion and PlainString(textRegion:GetText())
+            if text then
                 tooltipLines[#tooltipLines + 1] = text
             end
         end

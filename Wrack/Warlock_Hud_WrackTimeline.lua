@@ -46,6 +46,7 @@ local ICONS = {
 
 local holder, track, top, mover, poll
 local big -- above everything: the big time-left number
+local win -- the windows, over the bar's marks (below the icons and the countdown)
 local state, stoppedAt, lastLive -- what is drawn, and when it stopped
 local testStart                  -- the test sample, while it runs
 local testNightfall = false      -- every other test run has Nightfall up
@@ -149,7 +150,7 @@ end
 ---------------------------------------------------------------------------
 -- Pools: textures, texts and icons, reused each frame.
 ---------------------------------------------------------------------------
-local pools = { lines = {}, bands = {}, texts = {}, icons = {}, hatches = {} }
+local pools = { lines = {}, bands = {}, texts = {}, icons = {}, hatches = {}, wins = {}, wintexts = {} }
 local used = {}
 
 local function Take(kind, make)
@@ -183,6 +184,25 @@ local function EdgePiece()
     local tex = Take("hatches", function() return track:CreateTexture(nil, "ARTWORK", nil, 3) end)
     tex:ClearAllPoints()
     return tex
+end
+-- On the windows' layer, over the tick lines, fill and strips.
+local function WinTex(layer, sub)
+    local tex = Take("wins", function() return win:CreateTexture(nil, "ARTWORK") end)
+    tex:SetDrawLayer(layer or "ARTWORK", sub or 0)
+    tex:ClearAllPoints()
+    return tex
+end
+local function WinEdge() return WinTex("OVERLAY", 1) end
+local function WinText(size)
+    local text = Take("wintexts", function()
+        local fs = win:CreateFontString(nil, "OVERLAY")
+        fs:SetShadowOffset(1, -1)
+        fs:SetShadowColor(0, 0, 0, 1)
+        return fs
+    end)
+    text:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", size or 10, "THICKOUTLINE")
+    text:ClearAllPoints()
+    return text
 end
 local function Text(size)
     local text = Take("texts", function()
@@ -356,25 +376,36 @@ local function Draw(s, now, frozen)
                 if not gold and cb and cb.Color and Profile() then
                     c = { cb.Color(Profile().cbGapColor, "9e6bff") }
                 end
-                local band = Band()
-                -- The window cuts through the fill: a dark base, then its own
-                -- colour, solid (on a violet fill a faint violet band vanished).
-                local base = Band()
-                base:SetDrawLayer("ARTWORK", 1)
+                -- The window sits over everything on the bar (fill, tick
+                -- lines, strips): a dark base, its own colour, an outline and
+                -- FREE, so it can't be missed.
+                local from = math.max(gap[1], now)
+                local base = WinTex("BACKGROUND", 0)
                 base:SetColorTexture(0.03, 0.02, 0.05, 0.95)
-                Span(base, math.max(gap[1], now), gap[2])
-                band:SetDrawLayer("ARTWORK", 2)
-                band:SetColorTexture(c[1], c[2], c[3], inside and 0.6 or 0.4)
-                Span(band, math.max(gap[1], now), gap[2])
-                -- Outlined, so a window reads at a glance.
-                local CTk = WarlockHudCastTicks
-                CTk.Outline(EdgePiece, track, X(math.max(gap[1], now)), X(gap[2]), h, math.min(1, c[1] + 0.2),
-                    math.min(1, c[2] + 0.2), math.min(1, c[3] + 0.2), inside and 1 or 0.7)
-                if math.abs(X(gap[2]) - X(math.max(gap[1], now))) > 24 then
-                    local text = Text(math.max(9, math.min(12, h - 4)))
-                    text:SetText(string.format("%.1f", gap[2] - math.max(gap[1], now)))
-                    text:SetTextColor(1, 1, 1, inside and 1 or 0.75)
-                    text:SetPoint("CENTER", track, "LEFT", (X(math.max(gap[1], now)) + X(gap[2])) / 2, 0)
+                Span(base, from, gap[2])
+                local band = WinTex("ARTWORK", 0)
+                band:SetColorTexture(c[1], c[2], c[3], inside and 0.7 or 0.5)
+                Span(band, from, gap[2])
+                CT.Outline(WinEdge, track, X(from), X(gap[2]), h, math.min(1, c[1] + 0.2),
+                    math.min(1, c[2] + 0.2), math.min(1, c[3] + 0.2), 1)
+                local width = math.abs(X(gap[2]) - X(from))
+                if width > 22 then
+                    local text = WinText(math.max(9, math.min(14, h - 2)))
+                    if width > 58 then
+                        text:SetText(string.format("FREE %.1f", gap[2] - from))
+                    else
+                        text:SetText("FREE")
+                    end
+                    text:SetTextColor(1, 1, 1, 1)
+                    text:SetPoint("CENTER", track, "LEFT", (X(from) + X(gap[2])) / 2, 0)
+                end
+                -- The playhead stays visible inside the window.
+                if inside then
+                    local head = WinTex("OVERLAY", 2)
+                    head:SetColorTexture(1, 1, 1, 1)
+                    head:SetWidth(2)
+                    head:SetPoint("TOP", track, "TOPLEFT", X(now), 4)
+                    head:SetPoint("BOTTOM", track, "BOTTOMLEFT", X(now), -4)
                 end
                 -- The Nightfall sound, once, as its window opens.
                 if gold and inside and Profile().wtNightfallSound == true
@@ -689,6 +720,10 @@ local function Make()
     top:EnableMouse(false)
     top:SetFrameLevel(track:GetFrameLevel() + 3)
     big = MakeBig(holder, track:GetFrameLevel())
+    win = CreateFrame("Frame", nil, holder)
+    win:SetAllPoints(holder)
+    win:EnableMouse(false)
+    win:SetFrameLevel(track:GetFrameLevel() + 5)
     Place()
     Layout()
     holder:Hide()
@@ -878,7 +913,7 @@ end
 -- settings, so a change shows at once.
 ---------------------------------------------------------------------------
 function W.NewPreview(parent)
-    local v = { pools = { lines = {}, bands = {}, texts = {}, icons = {}, hatches = {} }, used = {} }
+    local v = { pools = { lines = {}, bands = {}, texts = {}, icons = {}, hatches = {}, wins = {}, wintexts = {} }, used = {} }
     v.holder = CreateFrame("Frame", nil, parent)
     v.holder:EnableMouse(false)
     v.track = CreateFrame("Frame", nil, v.holder)
@@ -895,6 +930,10 @@ function W.NewPreview(parent)
     v.top:EnableMouse(false)
     v.top:SetFrameLevel(v.track:GetFrameLevel() + 3)
     v.big = MakeBig(v.holder, v.track:GetFrameLevel())
+    v.win = CreateFrame("Frame", nil, v.holder)
+    v.win:SetAllPoints(v.holder)
+    v.win:EnableMouse(false)
+    v.win:SetFrameLevel(v.track:GetFrameLevel() + 5)
     -- Runs while shown.
     local wait = 0
     v.holder:SetScript("OnUpdate", function(_, elapsed)
@@ -909,8 +948,8 @@ end
 -- Lay out and draw one moment of the sample on a preview, with the live
 -- settings. Drawing borrows the module's frames for the call.
 function W.DrawPreview(v)
-    local saved = { holder, track, top, pools, used, big }
-    holder, track, top, pools, used, big = v.holder, v.track, v.top, v.pools, v.used, v.big
+    local saved = { holder, track, top, pools, used, big, win }
+    holder, track, top, pools, used, big, win = v.holder, v.track, v.top, v.pools, v.used, v.big, v.win
     previewing = true
     local ok, err = pcall(function()
         local w, h, size = W.Width(), W.Height(), W.IconSize()
@@ -937,7 +976,7 @@ function W.DrawPreview(v)
         Draw(s, math.min(now, s.finish + W.Lookahead()), false)
     end)
     previewing = false
-    holder, track, top, pools, used, big = saved[1], saved[2], saved[3], saved[4], saved[5], saved[6]
+    holder, track, top, pools, used, big, win = saved[1], saved[2], saved[3], saved[4], saved[5], saved[6], saved[7]
     if not ok and not v.warned then
         v.warned = true
         geterrorhandler()(err)

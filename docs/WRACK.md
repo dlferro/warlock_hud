@@ -47,7 +47,7 @@ Checked against a December 2026 combat log of 87 Wrack channels:
 | Last global cooldown | Red strip along the top edge | The last 1.5 sec of Wrack. Brighter once you are in it: there is no room left for another spell. |
 | Countdown | Big number past the bar's end | Seconds left in Wrack; red in the last 1.5 sec. *Countdown on* can put it in the middle of the bar or on Wrack's icon instead. |
 | Bonus tick | A line in the DoT's colour | Violet for Corruption, green for Siphon Life, yellow-green for Bane of Agony. Landed ticks dim. With *Bonus tick icons* on, each also gets its DoT's icon above, Agony's stage number and a ! for a close call (off by default). |
-| Window | A dark block cut through the fill, in the window colour, with an outline and a countdown | No bonus tick lands here for at least one global cooldown. Stop, cast one other spell, restart Wrack inside it: you lose nothing. The window you are in brightens. |
+| Window | A block in the window colour marked FREE (with its seconds left when wide), outlined, drawn over everything else on the bar | No bonus tick lands here for at least one global cooldown. Stop, cast one other spell, restart Wrack inside it: you lose nothing. The window you are in brightens. |
 | Gold window | The next window in gold, with a big Shadow Bolt icon over it | Shadow Bolt is instant (Nightfall / Shadow Trance): cast the free Shadow Bolt here. *Nightfall sound* plays a sound as it opens. |
 | DoT running out | A red line where the DoT drops, and its icon, in a red frame, over the last window to recast it in | That DoT runs out before Wrack ends. Recast it in that window (or right away, when its icon sits at the playhead), then restart Wrack. |
 | Pushback | Ember shading | Channel time a hit took off. |

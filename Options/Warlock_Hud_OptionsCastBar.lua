@@ -17,7 +17,7 @@ local LEGEND = {
     { "bonus", "Bonus ticks",
       "A line in a DoT's colour for each extra tick Wrack makes it deal: violet Corruption, green Siphon Life, yellow-green Bane of Agony. On the Wrack channel bar landed ones dim; on the cast bar they disappear. Bonus tick icons adds each DoT's icon above its line." },
     { "gap", "Window",
-      "A dark block in the window colour, outlined, cut through the fill: no bonus tick lands there for at least one global cooldown (1.5 sec). Stop, cast one other spell and restart Wrack inside it, and you lose nothing. The number is the seconds it has left; the one you are in brightens." },
+      "A block in the window colour marked FREE, outlined and drawn over everything else on the bar: no bonus tick lands there for at least one global cooldown (1.5 sec). Stop, cast one other spell and restart Wrack inside it, and you lose nothing. On a wide window FREE has the seconds it has left beside it; the one you are in brightens." },
     { "nightfall", "Gold window: Nightfall",
       "While Shadow Bolt is instant (Nightfall / Shadow Trance), the next window turns gold with a big Shadow Bolt icon over it: cast the free Shadow Bolt there, then restart Wrack." },
     { "expiring", "DoT running out",
@@ -384,7 +384,7 @@ function WarlockHudOptionsCastBar.Build(context)
             if kind == "gap" then Tint(top, 1); Tint(bottom, 1) end
             local fs = box:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
             fs:SetPoint("CENTER", box, "CENTER")
-            fs:SetText("1.8")
+            fs:SetText("FREE")
             if kind == "nightfall" then
                 local icon = box:CreateTexture(nil, "OVERLAY", nil, 2)
                 icon:SetSize(20, 20)

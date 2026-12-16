@@ -82,7 +82,7 @@ local ICON_HELP = {
     soothingkiss = "Shows the active Succubus or Incubus's Soothing Kiss ability and its cooldown when known.",
     devourmagic = "Shows the active Felhunter's Devour Magic ability and its cooldown when known.",
     spelllock = "Shows the active Felhunter's Spell Lock ability and its cooldown when known.",
-    demon = "Flash a warning when no demon is summoned and no active Demonic Sacrifice is detected.",
+    demon = "Reminds you to summon or sacrifice a demon, following your Demon plan for your talent tree and group (Buffs & Consumes page). One click fixes it.",
     burningshadow = "Imp Demonic Sacrifice: increases Shadow damage. Tracks its native aura duration.",
     felstamina = "Voidwalker Demonic Sacrifice: restores health over time. Tracks its native aura duration.",
     touchoffire = "Succubus or Incubus Demonic Sacrifice: increases Fire damage. Tracks its native aura duration.",
@@ -90,8 +90,8 @@ local ICON_HELP = {
     soullink = "Remind you when Soul Link is known, a demon is summoned, and the buff is confirmed missing.",
     racial1 = "Shows an available racial ability and its cooldown.",
     racial2 = "Shows a second racial ability when available.",
-    armor = "Demon Armor or Demon Skin. Glows when missing.",
-    wellfed = "Well Fed. Glows when missing.",
+    armor = "Demon Armor or Demon Skin. Breathes a violet glow when missing.",
+    wellfed = "Well Fed. Breathes a violet glow when missing.",
     flask = "Flask of Supreme Power effect. Native aura countdown.",
     spelldamage = "Lesser, regular, or Greater Arcane Elixir effect. Native aura countdown.",
     shadow = "Shadow Power elixir effect. Native aura countdown.",
@@ -117,9 +117,9 @@ local ICON_HELP = {
     decimation = "Shows your active Decimation Soul Fire buff with its native countdown.",
     soulharvest = "Shows Soul Harvest for 10 seconds after a Drain Soul kill, with its native countdown.",
     ubshards = "Row style only (the ring uses the orb). Click: trim one shard above what you keep (Soul Shards page).",
-    ubdemon = "Click: summon your favorite demon. Right-click: the list of demons.",
-    ubbuffs = "Click: cast your favorite (your armor at first). Right-click: the list.",
-    ubstones = "Click: use or create your favorite (a Healthstone at first). Right-click: the list.",
+    ubdemon = "Click: summon your favorite demon. Right-click: the list of demons; Shift+click a name there to make it your favorite (gold star).",
+    ubbuffs = "Click: cast your favorite (your armor at first). Right-click: the list; Shift+click a name there to make it your favorite (gold star).",
+    ubstones = "Click: use or create your favorite (a Healthstone at first). Right-click: the list; Shift+click a name there to make it your favorite (gold star).",
     ubsacrifice = "Click: Demonic Sacrifice. Shows once it is talented.",
     ubsummon = "Click: Ritual of Summoning. Pulses while someone waits; right-click opens the summon queue.",
     ubwindows = "Row style only (the ring uses the orb). Click: summon queue. Right-click: show or hide DoT Bars.",
@@ -1376,7 +1376,7 @@ do
         refreshers = refreshers }, b)
     b:Space(6)
     b:Section("Utility Bar")
-    b:Note("Clickable warlock tools; all work in combat. Click a tool to cast your favorite. Right-click Demon, Buffs or Stones for the list, and Shift+click a name there to make it your favorite. Key bindings: Game Menu > Options > Keybindings > Grimoire.")
+    b:Note("Clickable warlock tools; all work in combat. Click a tool to cast your favorite. Right-click Demon, Buffs or Stones for the list, and Shift+click a name there to make it your favorite (it gets a gold star). Key bindings: Game Menu > Options > Keybindings > Grimoire.")
     local function RefreshBar()
         if WarlockHudLauncher and WarlockHudLauncher.Refresh then WarlockHudLauncher.Refresh() end
         if WarlockHudUtilityBar then WarlockHudUtilityBar.Refresh() end
@@ -1400,14 +1400,14 @@ do
     local bar = b:Under(BarOn)
     b:Under(function() return BarOn() and Profile().launcherEnabled ~= false end):Row({ type = "dropdown", text = "Style", menuWidth = 170,
             values = { { key = "orb", label = "Ring around the orb" }, { key = "row", label = "Row" } },
-            tooltip = "Ring around the orb (default): the buttons sit in a ring around the shard orb, which also stands in for the Shards and Windows buttons. Row: an always-visible row you move in Edit Mode.",
+            tooltip = "Ring around the orb (default): the buttons sit in a ring around the shard orb, which also stands in for the Shards and Windows buttons. Row: an always-visible row you move with Move everything or /grim move.",
             get = function() return Profile().utilityBarStyle or "orb" end,
             set = function(value) Profile().utilityBarStyle = value end,
             onChange = function() MarkChanged(); RefreshBar() end },
         { type = "toggle", text = "Keep the ring open", key = "orbRingAlwaysOpen", default = true,
             onChange = function() MarkChanged(); RefreshBar() end,
             hidden = function() return RowStyle() end,
-            tooltip = "On (default): the ring stays around the orb. Off: left-click the orb to open and close it, and more options appear at the bottom of this page." })
+            tooltip = "On (default): the ring stays around the orb. Off: left-click the orb to open and close it (it stays open or closed across logouts), and more options appear at the bottom of this page." })
     -- A row (style Row, or the orb off): where it sits.
     local rowOnly = b:Under(function() return BarOn() and RowStyle() end)
     rowOnly:Buttons({ { text = "Reset row position", width = 150,

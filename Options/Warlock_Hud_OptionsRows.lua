@@ -23,7 +23,7 @@ function WarlockHudOptionsRows.BuildBuffs(context)
     local buffLayout = Panel("Grimoire - Buffs & Consumes")
     local b = UI.Builder(buffLayout, -50)
     buffLayout.whudBuilder = b
-    b:Note("What's missing or running out pops out under the shard orb with a one-click fix. The check tracks an icon or not; click the word under it to choose where it counts (always, party or raid, raid only). Drag the grips to reorder.")
+    b:Note("What's missing or running out pops out under the shard orb with a one-click fix (with the orb's pop-outs off, in the missing buffs bar). The check tracks an icon or not; click the word under it to choose where it counts (always, party or raid, raid only). Drag the grips to reorder.")
 
     b:Section("Tracked buffs and consumes")
     Grid(context, b, buffLayout, 190, "missingBarOrder", api.MissingBarKeys,
@@ -42,7 +42,7 @@ function WarlockHudOptionsRows.BuildBuffs(context)
         { key = "off", label = "Off" },
     }
     local PLAN_TIP = "Either: a Demonic Sacrifice buff or any demon out is fine; it reminds you only when you have neither.\n"
-        .. "Sacrifice: reminds you to summon the demon you sacrifice (the Imp for Shadow, the Succubus or Incubus for Fire) and to sacrifice it, until the buff is up. Then it stays quiet, since summoning would end the buff. Without Demonic Sacrifice learned it works as Either.\n"
+        .. "Sacrifice: reminds you to summon the demon you sacrifice (the Imp for Shadow, the Succubus or Incubus for Fire) and to sacrifice it, until the buff is up. Then it stays quiet, since summoning would end the buff; with Demonic Pact, which keeps the buff, it reminds you to summon your demon after. Without Demonic Sacrifice learned it works as Either.\n"
         .. "Keep a demon out: reminds you whenever no demon is out; sacrifice buffs don't count. Any demon will do, unless you've picked one for this tree (Shift-click a demon in the Utility Bar's demon list): then it reminds you until that one is out.\n"
         .. "Off: no demon reminder."
     local function Refresh()
@@ -132,7 +132,7 @@ function WarlockHudOptionsRows.BuildProcs(context)
         end
     end, tooltip = "Plays each enabled proc in turn, as it will appear." } })
     b:Row({ type = "toggle", text = "Overlays around your character",
-            tooltip = "WeakAuras-style designs around your character, using ForeverAuras' Power Auras art. Each proc's graphic, colour, position and scale are in its Advanced section (Show advanced options, General page). Off: a row of proc icons, placed in Edit Mode.",
+            tooltip = "WeakAuras-style designs around your character, using ForeverAuras' Power Auras art. Each proc's graphic, colour, position and scale are in its Advanced section (Show advanced options, General page). Off: a row of proc icons, moved with /grim move or Edit Mode.",
             get = OverlayMode,
             set = function(value) Profile().procStyle = value and "overlay" or "icons" end },
         { type = "either", options = {
@@ -140,7 +140,7 @@ function WarlockHudOptionsRows.BuildProcs(context)
                 hidden = IconMode,
                 tooltip = "Uses each overlay graphic as a timer: full when the proc starts, gone when it ends." },
             { type = "slider", text = "Icon size", key = "procSize", min = 20, max = 64,
-                hidden = OverlayMode, tooltip = "Move the icon row in Edit Mode." },
+                hidden = OverlayMode, tooltip = "Move the icon row with /grim move or Edit Mode." },
         } })
 
     -- Overlay mode: each proc's graphic, colour, position and scale.

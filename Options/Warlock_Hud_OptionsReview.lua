@@ -7,7 +7,7 @@ function WarlockHudOptionsReview.Build(context)
 
     local panel = Panel("Grimoire - Fight Review")
     local b = UI.Builder(panel, -50)
-    b:Note("After each fight Grimoire grades how you played and lists the top things to fix. It works from your own casts (Forever hides the combat log from addons), so DoT uptime is an estimate.")
+    b:Note("After each fight Grimoire grades how you played and lists the top things to fix. It works from your own casts (Forever hides the combat log from addons), so DoT uptime is an estimate. For a timing scorecard (DoT refresh timing, Life Taps, gaps), turn it on on the Advanced features page.")
 
     b:Section("Fight review", nil, {
         { text = "Open last review", width = 140, onClick = function()

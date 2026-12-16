@@ -200,7 +200,7 @@ function WarlockHudOptionsTrackedAuras.Build(context)
 
     -- Icon order: Target DoTs and Cooldowns share one drag area.
     b:Section("Icon order")
-    b:Note("Drag the grips to reorder, or between the two rows. Which DoTs show is set above; on Cooldowns, the checkmark shows or hides an icon. Move the rows in Edit Mode.")
+    b:Note("Drag the grips to reorder, or between the two rows. Target DoTs shows only the slots you track (set above); on Cooldowns, the checkmark shows or hides an icon (more on the Cooldowns page). Move the rows with /grim move or Edit Mode.")
     b:Space(6)
     local orderTop = b.y
     local canvas = CreateFrame("Frame", nil, spells)

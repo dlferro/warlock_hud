@@ -96,7 +96,7 @@ function WarlockHudOptionsShards.Build(context)
         return api.FeatureSpellLearned and api.FeatureSpellLearned("soulshards") == true
     end
     local ib = b:Under(function() return not onUtilityBar() end)
-    ib:Card("Shard icon", "Used while the shard orb is off and the Utility Bar is not a row with its Shards button. Hidden until Drain Soul is learned by default; turn it on early to place it in Edit Mode.")
+    ib:Card("Shard icon", "Used while the shard orb is off and the Utility Bar is not a row with its Shards button. Hidden until Drain Soul is learned by default; turn it on early to place it with /grim move or Edit Mode.")
     ib:Row({ type = "toggle", text = "Show the shard icon", get = IconShown,
             set = function(value) Profile().enabled.soulshards = value and true or false end },
         { type = "slider", text = "Icon size", key = "shardSize", min = 16, max = 64,

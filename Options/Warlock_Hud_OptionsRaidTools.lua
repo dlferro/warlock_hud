@@ -73,7 +73,7 @@ function WarlockHudOptionsRaidTools.Build(context)
             hidden = function() return not TimersOn() end,
             tooltip = "When unlocked, drag the timer window to move it (out of combat)." })
     timers:Row(Toggle("Sound before it ends", "ccSound",
-            "Plays the raid warning sound at the warning time, and when a cast is resisted or breaks early."),
+            "Plays the raid warning sound at the warning time. (A resist or early break can't be detected without the combat log.)"),
         Toggle("Center-screen warning", "ccScreenWarning",
             "Shows a local raid-warning style message. Nothing is sent to chat."))
     timers:Row({ type = "slider", text = "Warn before end (sec)", key = "ccWarnSeconds", min = 1, max = 15,

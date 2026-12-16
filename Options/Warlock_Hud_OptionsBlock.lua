@@ -50,7 +50,7 @@ function WarlockHudOptionsBlock.Build(context)
     b:Section("Layout")
     b:Row(
         { type = "toggle", text = "Attach Cooldowns row", key = "hudBlockLinked", default = true,
-          tooltip = "On: the Cooldowns row sits right under Target DoTs and moves with it. Off: the Cooldowns row has its own Edit Mode position again." },
+          tooltip = "On: the Cooldowns row sits right under Target DoTs and moves with it. Off: the Cooldowns row has its own position again (move it with /grim move or Edit Mode)." },
         { type = "spacer" })
 
     b:Section("Icon sizes")

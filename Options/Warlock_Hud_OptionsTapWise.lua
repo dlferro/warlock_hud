@@ -20,7 +20,7 @@ function WarlockHudOptionsTapWise.Build(context)
             step = step, tooltip = tooltip, onChange = Refresh }
     end
 
-    b:Note("Shown on the HUD's mana bar. The white tick is your tap line. When your mana is under it, a block after your mana shows what one Life Tap gives, and the Life Tap icon appears at the end of the bar: green to tap, red when your health is too low. Nothing shows while your mana is fine. It never casts. Needs the mana bar (HUD Block page).")
+    b:Note("Shown on the HUD's mana bar. The white tick is your tap line. When your mana is under it, a block after your mana shows what one Life Tap gives, and the Life Tap icon appears at the end of the bar: green to tap, red when your health is too low. Nothing shows while your mana is fine. It never casts. Needs the mana bar (HUD Block page). Smart Life Tap and the other timing cues are on the Advanced features page.")
 
     -- Everything below needs TapWise on and the mana bar it draws on.
     local function On() return Profile().tapwiseEnabled ~= false and Profile().manaBarEnabled ~= false end

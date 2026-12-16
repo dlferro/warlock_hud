@@ -201,11 +201,11 @@ function raid.CurseStatus()
     if not spell then return "No curse chosen. Pick one above or in the Assignments window." end
     if not CurseKnown(spell) then return spell.name .. " is not in your spellbook." end
     if not CurseTracked(spell) then
-        return spell.name .. " is not tracked. Turn it on under Tracked Auras so the HUD can see it."
+        return spell.name .. " is not tracked. Turn it on on the Target DoTs page (Curses) so the HUD can see it."
     end
     if p.raidCurseWarn == false then return "Missing warning is off." end
     if not curse.overlay then
-        return "The HUD's Curse slot is hidden. Show it under Rows to see the warning."
+        return "The HUD's Curse slot is hidden. Show it on the Target DoTs page (Icon order) to see the warning."
     end
     return nil
 end

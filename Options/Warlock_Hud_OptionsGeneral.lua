@@ -29,7 +29,7 @@ function WarlockHudOptionsGeneral.Build(context)
         { type = "font", text = "Global font", key = "fontFace",
             tooltip = "Used by all addon text. Each section with text can pick its own font instead; those default to this one." })
     b:Row({ type = "toggle", text = "Show advanced options", rebuild = false,
-            tooltip = "Adds an Advanced section to some pages with fine-tuning most players never need: proc overlay placement, pet alert flashing, Bane pick timings, raid curse conditions and TapWise's fallback tap cost.",
+            tooltip = "Adds an Advanced section to some pages with fine-tuning most players never need: Target DoTs idle images and Bane pick timings, HUD Block icon heights, the DoT Bars window's opacity, proc overlay placement, Demon alert flashing, raid curse conditions, summon request sources and TapWise's fallback tap cost.",
             get = function() return WarlockHudOptionsModes.Advanced() end,
             set = function(value)
                 if type(WarlockHudDB) ~= "table" then return end
@@ -44,7 +44,7 @@ function WarlockHudOptionsGeneral.Build(context)
             end },
         { type = "spacer" })
 
-    b:Section("Display behavior", "Hidden rows still appear during combat and Edit Mode.")
+    b:Section("Display behavior", "Rows turned off here still show in combat, in move mode (/grim move) and in Edit Mode.")
     local rows = {
         { "main", "Target DoTs" }, { "utility", "Cooldowns" },
         { "procs", "Procs" },
@@ -54,7 +54,7 @@ function WarlockHudOptionsGeneral.Build(context)
     for _, option in ipairs(rows) do
         local key, label, hiddenWhen = option[1], option[2], option[3]
         cfgs[#cfgs + 1] = { type = "toggle", text = label .. " out of combat",
-            tooltip = "Show this HUD row outside combat. It remains visible in combat and Edit Mode.",
+            tooltip = "Show this HUD row outside combat. Off: it shows only in combat, in move mode and in Edit Mode.",
             hidden = hiddenWhen,
             get = function() return Profile().showOutOfCombat[key] ~= false end,
             set = function(value)
@@ -140,7 +140,7 @@ function WarlockHudOptionsGeneral.BuildOrb(context, b)
     local Profile, MarkChanged = context.Profile, context.MarkChanged
     local refreshers = context.refreshers
 
-    b:Section("Shard orb", "A round Soul Shard button you can put anywhere. It shows your shard count (red when low, amber when too many) and a trim badge. Left-click: open or close the ring (when Keep the ring open is off). Right-click: windows and settings. Drag: move (out of combat).",
+    b:Section("Shard orb", "A round Soul Shard button you can put anywhere. Its glowing border shows your shard count's state (red when low, amber when too many), with the count and a trim badge. Left-click: open or close the tool ring. Right-click: a menu of Grimoire's windows. Shift+right-click: settings. Drag: move (out of combat, unless locked).",
         { { text = "Reset position", width = 120, onClick = function()
             if WarlockHudLauncher then WarlockHudLauncher.ResetPosition() end
         end } })
@@ -163,7 +163,7 @@ function WarlockHudOptionsGeneral.BuildOrb(context, b)
             rebuild = false, onChange = function() Launcher() end })
     orb:Row({ type = "toggle", text = "Fix-it pop-outs", key = "orbFixits", default = true, rebuild = false,
             onChange = function() Launcher() end,
-            tooltip = "A row of buttons under the orb and its ring; one click fixes each: missing armor, demon, Healthstone, Soulstone, Soul Link or weapon stone, Unending Breath while you swim, Ritual of Summoning while someone waits, and missing consumes you carry (pick them on Buffs & Consumes). Buffs about to run out show in the same row with a gold ring that drains (Expiring soon, below). Other players' buffs are left out. Quiet while you're dead, mounted or on a flight. Pop-outs change out of combat only." },
+            tooltip = "A row of buttons under the orb and its ring; one click fixes each: missing armor, demon, Healthstone, Soulstone, Soul Link or weapon stone, Unending Breath while you swim, Ritual of Summoning while someone waits, and missing consumes you carry (pick them on Buffs & Consumes). Missing ones breathe a soft violet glow; buffs about to run out show in the same row with a violet ring that drains (Remind before buffs run out, below). Other players' buffs are left out. Quiet while you're dead, mounted or on a flight. Pop-outs change out of combat only." },
         { type = "spacer" })
     local fixitsOn = b:Under(function() return WarlockHudOptionsModes.OrbFixits() end)
     fixitsOn:Row({ type = "toggle", text = "Mute in inns and cities", key = "orbFixitsMuteResting", default = false,
@@ -177,7 +177,7 @@ function WarlockHudOptionsGeneral.BuildOrb(context, b)
     -- them, and each kind can have its own (or be off). They pop out under
     -- the orb, or with the orb's pop-outs off, in the missing buffs bar.
     local soon = b:Under(function() return WarlockHudOptionsModes.Combined() end)
-    soon:Card("Remind before buffs run out", "A few minutes before your own buffs and consumes run out, they show with the missing ones: under the shard orb with a gold ring that drains, or with the orb's pop-outs off, in the missing buffs bar marked Renew. One click renews it. Shown only when you can renew it: spell known, or the item in your bags.")
+    soon:Card("Remind before buffs run out", "A few minutes before your own buffs and consumes run out, they show with the missing ones: under the shard orb with a violet ring that drains, or with the orb's pop-outs off, in the missing buffs bar marked Renew. One click renews it. Shown only when you can renew it: spell known, or the item in your bags.")
     local function Expiry() if WarlockHudExpiring then WarlockHudExpiring.Check() end end
     local MINUTES = { 1, 2, 3, 5, 10, 15, 20, 30 }
     local function MinuteLabel(m) return m .. " min" end

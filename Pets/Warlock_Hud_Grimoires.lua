@@ -169,12 +169,21 @@ end
 local function SellsGrimoires()
     local ok, count = pcall(GetMerchantNumItems)
     if not ok or type(count) ~= "number" or (issecretvalue and issecretvalue(count)) then return nil end
+    -- Item names can still be loading when the window opens. Answer nil
+    -- (not false) until every name is readable, so the cached answer stays
+    -- open and GET_ITEM_INFO_RECEIVED / MERCHANT_UPDATE check again.
+    local pending = false
     for index = 1, count do
         local found, name = pcall(MerchantName, index)
         name = found and PlainString(name)
-        if name and name:match("^[Gg]rimoire of ") then return true end
+        if name then
+            if name:match("^[Gg]rimoire of ") then return true end
+        else
+            pending = true
+        end
     end
-    return count > 0 and false or nil
+    if pending or count == 0 then return nil end
+    return false
 end
 
 local function MerchantHasGrimoires()
@@ -191,8 +200,11 @@ local function MerchantHasGrimoires()
         merchantHasGrimoires = SellsGrimoires()
         return merchantHasGrimoires
     end
-    merchantHasGrimoires = grimoireVendorNames[vendorName] == true
-        or SellsGrimoires() == true
+    if grimoireVendorNames[vendorName] == true then
+        merchantHasGrimoires = true
+    else
+        merchantHasGrimoires = SellsGrimoires()
+    end
     return merchantHasGrimoires
 end
 

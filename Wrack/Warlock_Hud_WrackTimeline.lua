@@ -279,12 +279,28 @@ local function Draw(s, now, frozen)
     local icons = {}
     local playT = math.min(now, finish)
 
-    -- Lookahead past Wrack's first end: dimmed, projected time.
+    -- Wrack itself gets the bar's dark back; past its end (the lookahead)
+    -- is a thin grey strip only, so the bar plainly stops where Wrack ends.
+    track.back:ClearAllPoints()
+    do
+        local x1, x2 = X(t0), X(finish)
+        track.back:SetPoint("TOPLEFT", track, "TOPLEFT", math.min(x1, x2), 0)
+        track.back:SetPoint("BOTTOMRIGHT", track, "BOTTOMLEFT", math.max(math.max(x1, x2), math.min(x1, x2) + 1), 0)
+    end
+    track.edge:SetShown(false)
+    if On("wtBorder") then
+        track.edge:ClearAllPoints()
+        track.edge:SetPoint("TOPLEFT", track.back, "TOPLEFT", -1, 1)
+        track.edge:SetPoint("BOTTOMRIGHT", track.back, "BOTTOMRIGHT", 1, -1)
+        track.edge:Show()
+    end
     if look > 0 then
         local band = Band()
         band:SetDrawLayer("BACKGROUND", 2)
-        band:SetColorTexture(0.5, 0.5, 0.6, 0.12)
-        Span(band, s.firstFinish, t1)
+        band:SetColorTexture(0.45, 0.45, 0.5, 0.35)
+        local thin = math.max(2, math.floor(h / 4))
+        local mid = -math.floor((h - thin) / 2)
+        Span(band, finish, t1, mid, h + mid - thin)
     end
     -- The fill: by default the time left, draining from the end of Wrack
     -- toward the playhead, so its length is how long Wrack has to go.
@@ -302,6 +318,16 @@ local function Draw(s, now, frozen)
             Gradient(fill, FILL[1], FILL[2], FILL[3], 0.55, 0.95)
         end
         Span(fill, t0, playT)
+    end
+    -- The last global cooldown of Wrack in red: once the playhead is in it,
+    -- there is no time left for anything but letting Wrack finish.
+    if not frozen and finish > now then
+        local gcd = CT.GCD or 1.5
+        local last = Band()
+        last:SetDrawLayer("ARTWORK", 1)
+        local inLast = now >= finish - gcd
+        last:SetColorTexture(1, 0.22, 0.18, inLast and 0.75 or 0.4)
+        Span(last, math.max(now, finish - gcd), finish)
     end
     -- Time pushback took off.
     if On("wtPushback") and finish < s.firstFinish - 0.05 then
@@ -409,6 +435,40 @@ local function Draw(s, now, frozen)
                 label = close and "!" or (tick.stage and On("wrackAgonyStages") and tostring(tick.stage)) or "" }
         end
     end
+    -- A DoT that runs out before Wrack ends: never let it drop to finish the
+    -- channel. Its expiry gets a red line, and the last window it can be
+    -- recast in (or now, if none is left) a red outline and its icon.
+    if On("wtExpiring") and not frozen then
+        local gcd = CT.GCD or 1.5
+        local gaps = CT.Gaps(s, ticks)
+        for _, dot in ipairs(CT.Dots or {}) do
+            local entry = CT.DotsOf and CT.DotsOf(s)
+            entry = entry and entry[dot.key]
+            local ends = entry and entry.cast and entry.lasts and (entry.cast + entry.lasts)
+            if ends and ends > now and ends < finish then
+                local line = Line("OVERLAY", 2)
+                line:SetColorTexture(1, 0.2, 0.15, 1)
+                line:SetWidth(2)
+                line:SetPoint("TOP", track, "TOPLEFT", X(ends), 3)
+                line:SetPoint("BOTTOM", track, "BOTTOMLEFT", X(ends), -3)
+                local at
+                for _, gap in ipairs(gaps) do
+                    if gap[2] > now and math.max(gap[1], now) + gcd <= ends then at = gap end
+                end
+                local x
+                if at then
+                    CT.Outline(EdgePiece, track, X(math.max(at[1], now)), X(at[2]), h, 1, 0.25, 0.2, 1)
+                    x = (X(math.max(at[1], now)) + X(at[2])) / 2
+                else
+                    x = X(now)
+                end
+                if side ~= "none" then
+                    icons[#icons + 1] = { x = x, color = { 1, 0.2, 0.15 }, alpha = 1, texture = DotIcon(dot),
+                        label = "", nightfall = true }
+                end
+            end
+        end
+    end
     if side ~= "none" and #icons > 0 then
         local size = W.IconSize()
         W.Spread(icons, size + 2, size / 2, w - size / 2)
@@ -449,10 +509,10 @@ local function Draw(s, now, frozen)
 
     -- Wrack's end, the playhead and the numbers.
     local endLine = Line("OVERLAY", 3)
-    endLine:SetColorTexture(1, 1, 1, 0.9)
-    endLine:SetWidth(2)
-    endLine:SetPoint("TOP", track, "TOPLEFT", X(finish), 2)
-    endLine:SetPoint("BOTTOM", track, "BOTTOMLEFT", X(finish), -2)
+    endLine:SetColorTexture(1, 1, 1, 1)
+    endLine:SetWidth(3)
+    endLine:SetPoint("TOP", track, "TOPLEFT", X(finish), 5)
+    endLine:SetPoint("BOTTOM", track, "BOTTOMLEFT", X(finish), -5)
     local head = Line("OVERLAY", 4)
     head:SetColorTexture(1, 1, 1, frozen and 0.4 or 1)
     head:SetWidth(2)
@@ -491,7 +551,7 @@ local function Draw(s, now, frozen)
     if On("wtCountdown") then
         local p = Profile() or {}
         local at = p.wtCountdownAt
-        if at ~= "icon" and at ~= "end" then at = "bar" end
+        if at ~= "icon" and at ~= "bar" then at = "end" end
         local onIcon = at == "icon" and wrackIcon:IsShown() and wrackIcon:GetNumPoints() > 0
         if at == "icon" and not onIcon then at = "end" end
         local size = Num("wtCountdownSize", 22, 10, 40)
@@ -666,6 +726,8 @@ local function TestState(now)
     -- Every other run has Nightfall up, so the window shows in its own
     -- colour one run and Nightfall gold the next.
     s.nightfall = testNightfall
+    -- Siphon Life runs out 5.5 sec in, before Wrack ends: shows the refresh cue.
+    if s.dots and s.dots.siphon then s.dots.siphon.lasts = 22.3 end
     return s
 end
 
@@ -864,6 +926,7 @@ function W.DrawPreview(v)
         local s = WarlockHudCastTicks.Sample(v.start)
         if not v.clean and now >= v.start + 3.5 then s.finish = s.finish - 0.8 end
         s.nightfall = v.nightfall -- every other run: window colour, then Nightfall gold
+        if s.dots and s.dots.siphon then s.dots.siphon.lasts = 22.3 end -- runs out before Wrack ends
         Draw(s, math.min(now, s.finish + W.Lookahead()), false)
     end)
     previewing = false

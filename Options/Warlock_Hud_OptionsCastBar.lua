@@ -34,6 +34,8 @@ local HOWTO = {
       "Every bright mark left of the bar's edge is a free hit that only happens while Wrack runs. Don't cut the channel while they are coming." },
     { "Shaded gap: room for one other spell",
       "No bonus tick lands in the shaded stretch. You can stop channelling, cast one other spell (Shadow Bolt, a DoT that is running out, Life Tap, your curse), and restart Wrack before the number runs out, without losing a bonus tick. Nothing else to cast? Just keep channelling." },
+    { "A DoT running out: break Wrack for it",
+      "Stopping Wrack never costs a DoT's normal ticks: each keeps its own timing. It only costs the bonus ticks you would have had, and none in a shaded gap. So never let a DoT drop to finish the channel. On the Wrack channel bar, a DoT that runs out before Wrack ends gets a red line where it drops, and its icon over the last gap to recast it in, outlined red (or at the playhead: recast now). Recast it, then restart Wrack." },
     { "Gold gap: cast the free Shadow Bolt there",
       "With Nightfall up, the next gap turns gold with the Shadow Bolt icon over it. Stop channelling, cast the instant Shadow Bolt, and restart Wrack straight away: it costs no bonus ticks." },
     { "+N or ! at the end: recast at once",
@@ -409,12 +411,16 @@ function WarlockHudOptionsCastBar.Build(context)
     wt:Row(
         { type = "dropdown", text = "Countdown on", onChange = TimelineSaved,
           hidden = function() return Profile().wtCountdown == false end,
-          values = { { key = "bar", label = "Middle of the bar" }, { key = "icon", label = "Wrack's icon" }, { key = "end", label = "Past the bar's end" } },
-          get = function() local v = Profile().wtCountdownAt return (v == "icon" or v == "end") and v or "bar" end,
+          values = { { key = "end", label = "Outside the bar's end" }, { key = "bar", label = "Middle of the bar" }, { key = "icon", label = "Wrack's icon" } },
+          get = function() local v = Profile().wtCountdownAt return (v == "icon" or v == "bar") and v or "end" end,
           set = function(value) Profile().wtCountdownAt = value end,
           tooltip = "Where the big seconds-left number sits." },
         { type = "slider", text = "Countdown size", key = "wtCountdownSize", default = 22, min = 10, max = 40, onChange = TimelineSaved,
           hidden = function() return Profile().wtCountdown == false end })
+    wt:Row(
+        { type = "toggle", text = "DoT running out", key = "wtExpiring", default = true, onChange = TimelineSaved,
+          tooltip = "A DoT that runs out before Wrack ends gets a red line where it drops, and its icon over the last gap to recast it in, outlined red (at the playhead when no gap is left: recast now). Never let a DoT drop to finish the channel." },
+        { type = "spacer" })
     wt:Row(
         { type = "toggle", text = "Countdown", key = "wtCountdown", default = true, onChange = TimelineSaved,
           tooltip = "Seconds left in Wrack, in big type (Countdown on and Countdown size, above). Turns red in the last global cooldown." },
@@ -460,7 +466,7 @@ function WarlockHudOptionsCastBar.Build(context)
             local p = Profile()
             for _, key in ipairs({ "wrackWhere", "wrackBonus", "wrackGaps", "wrackNightfall", "wrackCount",
                     "wrackAgonyStages", "wrackTimeline", "cbGapColor", "cbGapAuto", "wtTicks", "wtNightfallSound",
-                    "wtPushback", "wtCountdown", "wtCountdownAt", "wtCountdownSize", "wtLeftStrip", "wtFill", "wtReverse", "wtIcons", "wtBorder", "wtMatchCastBar", "wtWidth",
+                    "wtPushback", "wtCountdown", "wtExpiring", "wtCountdownAt", "wtCountdownSize", "wtLeftStrip", "wtFill", "wtReverse", "wtIcons", "wtBorder", "wtMatchCastBar", "wtWidth",
                     "wtHeight", "wtIconSize", "wtLookahead" }) do
                 p[key] = nil
             end

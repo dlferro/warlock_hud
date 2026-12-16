@@ -272,6 +272,8 @@ end
 -- For the Wrack timeline (Wrack/Warlock_Hud_WrackTimeline.lua).
 M.GCD, M.CLOSE = GCD, CLOSE
 M.BonusTicks = BonusTicks
+-- Your DoTs on the state's mob: { [key] = { cast, lasts } }.
+function M.DotsOf(state) return state and (state.dots or dotsOn[state.mob]) or nil end
 function M.Channel() return channel end
 function M.Nightfall(state) return NightfallUp(state) end
 function M.NightfallTexture() return NightfallTexture() end

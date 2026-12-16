@@ -387,7 +387,8 @@ local function Draw(s, now, frozen)
             end
         end
         if nightfall and nextGap and IconSide() ~= "none" then
-            icons[#icons + 1] = { x = X(math.max(nextGap[1], now)), color = GOLD, alpha = 1,
+            -- Big, over the middle of the gold window: cast the free Shadow Bolt here.
+            icons[#icons + 1] = { x = (X(math.max(nextGap[1], now)) + X(nextGap[2])) / 2, color = GOLD, alpha = 1, scale = 1.7,
                 edgeAlpha = 0.75 + 0.25 * math.sin(now * 5), texture = CT.NightfallTexture(),
                 label = "", nightfall = true }
         end
@@ -486,7 +487,7 @@ local function Draw(s, now, frozen)
         end
         for _, item in ipairs(icons) do
             local icon = Icon()
-            icon:SetSize(size, size)
+            icon:SetSize(size * (item.scale or 1), size * (item.scale or 1))
             icon:SetFrameLevel(track:GetFrameLevel() + (item.nightfall and 6 or 4))
             icon.edge:SetColorTexture(item.color[1], item.color[2], item.color[3], item.edgeAlpha or 1)
             icon.tex:SetTexture(item.texture)

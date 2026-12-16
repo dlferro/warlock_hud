@@ -284,6 +284,9 @@ function WarlockHudProfile.CreateNormalizer(keys)
         end
         p.lowManaPercent = math.max(5, math.min(90, math.floor((tonumber(p.lowManaPercent) or 20) + 0.5)))
         if type(p.lowManaSoundKey) ~= "string" then p.lowManaSoundKey = "raidwarning" end
+        -- Louder alert sounds (Core/Warlock_Hud_AlertSound.lua, Procs page).
+        if type(p.alertLoud) ~= "boolean" then p.alertLoud = true end
+        p.alertVolume = math.max(5, math.min(100, math.floor((tonumber(p.alertVolume) or 60) + 0.5)))
         p.advEndFightHealth = math.max(5, math.min(50, math.floor((tonumber(p.advEndFightHealth) or 15) + 0.5)))
         -- TapWise text went from 11 to 10 px by default; move the old default.
         if not p.tapwiseFontV2 then

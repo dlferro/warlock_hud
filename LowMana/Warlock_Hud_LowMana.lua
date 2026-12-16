@@ -57,7 +57,7 @@ function low.PlaySound(key)
     local entry = SOUNDS[1]
     for _, s in ipairs(SOUNDS) do if s.key == key then entry = s break end end
     local kit = SOUNDKIT and SOUNDKIT[entry.kit] or entry.id
-    pcall(PlaySound, kit, "Master")
+    if WarlockHudAlertSound then WarlockHudAlertSound.Play(kit) else pcall(PlaySound, kit, "Master") end
 end
 
 ---------------------------------------------------------------------------

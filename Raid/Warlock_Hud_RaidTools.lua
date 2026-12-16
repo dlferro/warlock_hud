@@ -354,7 +354,7 @@ local function Sound()
     local p = Profile()
     if not p or p.ccSound == false or not PlaySound then return end
     local kit = SOUNDKIT and SOUNDKIT.RAID_WARNING or 8959
-    pcall(PlaySound, kit, "Master")
+    if WarlockHudAlertSound then WarlockHudAlertSound.Play(kit) else pcall(PlaySound, kit, "Master") end
 end
 
 local MARKER_NAMES = { "Star", "Circle", "Diamond", "Triangle", "Moon", "Square", "Cross", "Skull" }

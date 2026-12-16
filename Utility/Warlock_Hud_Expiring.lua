@@ -170,7 +170,9 @@ local function Check()
     if p and p.expirySound and #keys > 0 then
         for _, key in ipairs(keys) do
             if not (("," .. lastSignature):find("," .. key .. ":", 1, true)) then
-                if PlaySound and SOUNDKIT and SOUNDKIT.RAID_WARNING then
+                if WarlockHudAlertSound then
+                    WarlockHudAlertSound.RaidWarning()
+                elseif PlaySound and SOUNDKIT and SOUNDKIT.RAID_WARNING then
                     PlaySound(SOUNDKIT.RAID_WARNING, "Master")
                 end
                 break

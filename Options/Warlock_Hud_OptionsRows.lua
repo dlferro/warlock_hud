@@ -101,7 +101,7 @@ function WarlockHudOptionsRows.BuildProcs(context)
 
     local procLayout = Panel("Grimoire - Procs")
     local b = UI.Builder(procLayout, -50)
-    b:Note("Procs show only while active. Turn one off to never show it.")
+    b:Note("Procs show only while active. Turn one off to never show it. Sounds sets how loud Grimoire's alert sounds play, the Nightfall sound included.")
 
     local function ProcName(key)
         for _, proc in ipairs(api.Procs or {}) do
@@ -142,6 +142,20 @@ function WarlockHudOptionsRows.BuildProcs(context)
             { type = "slider", text = "Icon size", key = "procSize", min = 20, max = 64,
                 hidden = OverlayMode, tooltip = "Move the icon row with /grim move or Edit Mode." },
         } })
+
+    -- Alert sounds (Core/Warlock_Hud_AlertSound.lua): one volume for every
+    -- Grimoire warning sound.
+    local function QuietOff() return Profile().alertLoud == false end
+    b:Section("Sounds", "Grimoire's alert sounds play on the game's Master channel, so the Sound Effects slider doesn't quiet them. Louder alert sounds lifts them over your master volume.",
+        { { text = "Test sound", width = 100, onClick = function()
+            if WarlockHudAlertSound then WarlockHudAlertSound.RaidWarning() end
+        end, tooltip = "Plays the alert sound at the volume you picked." } })
+    b:Row({ type = "toggle", text = "Louder alert sounds", key = "alertLoud", default = true, rebuild = false,
+            tooltip = "The game has no volume per sound, so for the moment an alert plays Grimoire raises the master volume to the alert volume and turns music, effects, ambience and dialog down to match, so only the alert is louder. Your volumes come back 3 seconds later. Covers the Nightfall sound (Wrack timeline), buffs running out, low mana and crowd control. Off: alerts play at your master volume." },
+        { type = "slider", text = "Alert volume %", key = "alertVolume", default = 60, min = 5, max = 100, step = 5,
+            rebuild = false, hidden = QuietOff,
+            onChange = function() if WarlockHudAlertSound then WarlockHudAlertSound.RaidWarning() end end,
+            tooltip = "How loud alerts play, as a master volume. Only takes effect when it is above your own master volume (Esc > Options > Audio)." })
 
     -- Overlay mode: each proc's graphic, colour, position and scale.
     -- Positions start at the centre of the screen (0, 0).

@@ -380,7 +380,9 @@ local function Draw(s, now, frozen)
                 if gold and inside and Profile().wtNightfallSound == true
                     and soundFor ~= gap[1] and not frozen and not previewing then
                     soundFor = gap[1]
-                    if PlaySound then
+                    if WarlockHudAlertSound then
+                        WarlockHudAlertSound.RaidWarning()
+                    elseif PlaySound then
                         pcall(PlaySound, (SOUNDKIT and SOUNDKIT.RAID_WARNING) or 8959, "Master")
                     end
                 end

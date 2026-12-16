@@ -205,6 +205,7 @@ function WarlockHudOptionsCastBar.Build(context)
     -- Wrack has a page of its own (Grimoire - Wrack): the guide, its legend
     -- and how-to, and the Wrack channel bar. Built here as they share helpers.
     local castBuilder = b
+    local RetintLegend = function() end -- set with the legend, below
     local wrackPanel = Panel("Grimoire - Wrack")
     WarlockHudOptionsCastBar.WrackPanel = wrackPanel
     b = UI.Builder(wrackPanel, -50)
@@ -243,7 +244,7 @@ function WarlockHudOptionsCastBar.Build(context)
     b:Row(
         { type = "toggle", text = "Bane of Agony stages", key = "wrackAgonyStages", default = true, onChange = Both,
           tooltip = LEGEND_TEXT.stage },
-        { type = "color", text = "Window colour", key = "cbGapColor", fallback = "9e6bff", onChange = function() Restyle(); Timeline() end,
+        { type = "color", text = "Window colour", key = "cbGapColor", fallback = "9e6bff", onChange = function() Restyle(); Timeline(); RetintLegend() end,
           hidden = function() return Profile().wrackGaps == false end,
           tooltip = "The shaded windows. Right-click the square for the default violet." })
     local onBar = b:Under(OnCastBar)
@@ -258,12 +259,32 @@ function WarlockHudOptionsCastBar.Build(context)
     b:Card("What the marks mean", "Every mark on the Wrack channel bar, then the few only the cast bar shows. docs/WRACK.md in the addon folder has the long version.")
     local ROW = 76
     local legend = b:Custom(#LEGEND * ROW)
+    legend:HookScript("OnShow", function() RetintLegend() end)
     local DOTS = WarlockHudCastTicks and WarlockHudCastTicks.Dots or {}
     local function DotColor(key)
         for _, dot in ipairs(DOTS) do
             if dot.key == key then return dot.color[1], dot.color[2], dot.color[3] end
         end
         return 1, 1, 1
+    end
+    -- Legend parts drawn in your window colour: repainted when it changes
+    -- and each time the page shows, so the legend matches the bar.
+    local tinted = {}
+    local function WindowColour()
+        if WarlockHudCastBar and WarlockHudCastBar.Color and Profile() then
+            return WarlockHudCastBar.Color(Profile().cbGapColor, "9e6bff")
+        end
+        return 0.62, 0.42, 1
+    end
+    local function Tint(tex, alpha)
+        tinted[#tinted + 1] = { tex, alpha }
+        local r, g, bl = WindowColour()
+        tex:SetColorTexture(r, g, bl, alpha)
+        return tex
+    end
+    RetintLegend = function()
+        local r, g, bl = WindowColour()
+        for _, part in ipairs(tinted) do part[1]:SetColorTexture(r, g, bl, part[2]) end
     end
     local function Sample(parent, kind)
         local box = CreateFrame("Frame", nil, parent)
@@ -314,13 +335,11 @@ function WarlockHudOptionsCastBar.Build(context)
             fs:SetPoint("CENTER", box, "CENTER")
             fs:SetText("2.8")
         elseif kind == "expiring" then
-            local r, g, bl = 0.62, 0.42, 1
-            if WarlockHudCastBar and Profile() then r, g, bl = WarlockHudCastBar.Color(Profile().cbGapColor, "9e6bff") end
             Fill(0, 56, 0.46, 0.27, 0.78, 1)
             Fill(8, 34, 0.03, 0.02, 0.05, 0.95)
-            Fill(8, 34, r, g, bl, 0.4)
-            Fill(8, 34, r, g, bl, 1, 0, -2, "OVERLAY")
-            Fill(8, 34, r, g, bl, 1, -16, 0, "OVERLAY")
+            Tint(Fill(8, 34, 0, 0, 0, 0), 0.4)
+            Tint(Fill(8, 34, 0, 0, 0, 0, 0, -2, "OVERLAY"), 1)
+            Tint(Fill(8, 34, 0, 0, 0, 0, -16, 0, "OVERLAY"), 1)
             Fill(15, 27, 1, 0.2, 0.15, 1, 14, 20, "OVERLAY") -- the DoT's icon in its red frame
             Fill(17, 25, 0.36, 0.88, 0.52, 1, 12, 22, "OVERLAY")
             Line(44, 1, 0.2, 0.15, 1, 2, 3, -3)
@@ -355,19 +374,14 @@ function WarlockHudOptionsCastBar.Build(context)
             local band = box:CreateTexture(nil, "ARTWORK")
             band:SetPoint("TOPLEFT", box, "TOPLEFT", 6, 0)
             band:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -6, 0)
-            if kind == "gap" then
-                local r, g, bl = 0.62, 0.42, 1
-                if WarlockHudCastBar and Profile() then r, g, bl = WarlockHudCastBar.Color(Profile().cbGapColor, "9e6bff") end
-                band:SetColorTexture(r, g, bl, 0.5)
+            if kind == "gap" then Tint(band, 0.5)
             else band:SetColorTexture(1, 0.82, 0.2, 0.55) end
             -- Cut through the fill: violet either side, outlined in its colour.
             Fill(0, 6, 0.46, 0.27, 0.78, 1)
             Fill(50, 56, 0.46, 0.27, 0.78, 1)
-            local er, eg, eb = 0.62, 0.42, 1
-            if kind == "nightfall" then er, eg, eb = 1, 0.82, 0.2
-            elseif WarlockHudCastBar and Profile() then er, eg, eb = WarlockHudCastBar.Color(Profile().cbGapColor, "9e6bff") end
-            Fill(6, 50, er, eg, eb, 1, 0, -2, "OVERLAY")
-            Fill(6, 50, er, eg, eb, 1, -16, 0, "OVERLAY")
+            local top = Fill(6, 50, 1, 0.82, 0.2, 1, 0, -2, "OVERLAY")
+            local bottom = Fill(6, 50, 1, 0.82, 0.2, 1, -16, 0, "OVERLAY")
+            if kind == "gap" then Tint(top, 1); Tint(bottom, 1) end
             local fs = box:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
             fs:SetPoint("CENTER", box, "CENTER")
             fs:SetText("1.8")

@@ -1221,10 +1221,23 @@ local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_LOGIN")
 events:RegisterEvent("BAG_UPDATE_DELAYED")
 events:RegisterEvent("PLAYER_REGEN_ENABLED")
+-- Bag types can read as unknown at login and after loading screens, and
+-- nothing in the bags changes to send BAG_UPDATE_DELAYED, so recheck the
+-- count on these too and again a few seconds after entering the world.
+events:RegisterEvent("PLAYER_ENTERING_WORLD")
+pcall(events.RegisterEvent, events, "BAG_CONTAINER_UPDATE")
+pcall(events.RegisterUnitEvent, events, "UNIT_INVENTORY_CHANGED", "player")
 events:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_LOGIN" then
         if C_Timer and C_Timer.After then C_Timer.After(0, launcher.Refresh) else launcher.Refresh() end
-    elseif event == "BAG_UPDATE_DELAYED" then
+    elseif event == "PLAYER_ENTERING_WORLD" then
+        launcher.UpdateCount()
+        if C_Timer and C_Timer.After then
+            C_Timer.After(2, launcher.UpdateCount)
+            C_Timer.After(6, launcher.UpdateCount)
+        end
+    elseif event == "BAG_UPDATE_DELAYED" or event == "BAG_CONTAINER_UPDATE"
+        or event == "UNIT_INVENTORY_CHANGED" then
         launcher.UpdateCount()
     elseif pending then
         pending = false

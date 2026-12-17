@@ -774,6 +774,10 @@ local function DestroyOneShard()
         return false
     end
     local keep = WarlockHudShards.KeepCount(profile)
+    if type(keep) ~= "number" then
+        Report("Bag types aren't readable yet; try again in a moment.")
+        return false
+    end
     if count <= keep then
         return false
     end
@@ -2894,7 +2898,7 @@ local function BuildShardRow(saved)
             GameTooltip:SetText("Soul Shards")
             GameTooltip:AddLine("Click: trim (delete) one shard above what you keep, regular bags first.", 1, 1, 1)
             GameTooltip:AddLine("Stops when " ..
-                WarlockHudShards.KeepCount(profile) .. " shards remain. Works in combat.", 1, 1, 1)
+                tostring(WarlockHudShards.KeepCount(profile) or "?") .. " shards remain. Works in combat.", 1, 1, 1)
             GameTooltip:AddLine("Also: /grim trimshard in a macro, or a key binding.", 1, 1, 1)
             GameTooltip:Show()
         end)

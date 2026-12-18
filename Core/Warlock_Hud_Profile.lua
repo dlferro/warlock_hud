@@ -689,13 +689,15 @@ function WarlockHudProfile.CreateNormalizer(keys)
         -- One chat-summary switch (Fight Review page) drives both summaries.
         p.tapwiseFightSummary = p.reviewChatLine
         -- Custom announcement text ("" or nil = built-in sentence) and channel.
-        local channels = { AUTO = true, PARTY = true, RAID = true, RAID_WARNING = true,
+        -- GROUP (party, raid or instance chat) was missing here, so a saved
+        -- Group chat choice was reset to AUTO, which only printed the line.
+        local channels = { GROUP = true, PARTY = true, RAID = true, RAID_WARNING = true,
             WHISPER = true, SELF = true }
         for _, kind in ipairs({ "Summon", "Soulstone" }) do
             local textKey, channelKey = "announce" .. kind .. "Text", "announce" .. kind .. "Channel"
             if type(p[textKey]) ~= "string" or p[textKey]:match("^%s*$") then p[textKey] = nil
             else p[textKey] = p[textKey]:sub(1, 200) end
-            if not channels[p[channelKey]] then p[channelKey] = "AUTO" end
+            if not channels[p[channelKey]] then p[channelKey] = "GROUP" end
         end
         if type(p.summonSources) ~= "table" then p.summonSources = {} end
         return p

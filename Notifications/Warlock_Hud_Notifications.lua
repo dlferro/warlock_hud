@@ -800,14 +800,22 @@ local function SummonAnnounceWhen()
     return profile and profile.announceSummonWhen == "END" and "END" or "START"
 end
 
+-- One line per summon. Ritual of Summoning can report a cast start and,
+-- seconds later, a channel start (or two successes) with different cast
+-- IDs, which posted the line twice. Every summon you start sends one
+-- UNIT_SPELLCAST_SENT, so a line goes out at most once per SENT; a restart
+-- or the next player is a new SENT and is announced again.
 local lastSummonAnnounceAt = 0
+local summonSentSerial, announcedSerial = 0, -1
+function WarlockHudSummonSent() summonSentSerial = summonSentSerial + 1 end
 local function AnnounceSummon(castGUID, phase)
-    -- A cast can report both a start and a channel start: one line only.
-    if GetTime() - lastSummonAnnounceAt < 2 then return end
-    if Public(castGUID) then
-        if announcedSummons[castGUID] then return end
-        announcedSummons[castGUID] = true
+    if Public(castGUID) and announcedSummons[castGUID] then return end
+    if announcedSerial == summonSentSerial and GetTime() - lastSummonAnnounceAt < 60 then
+        WarlockHudTraceSummon("ANNOUNCEMENT", "skipped duplicate phase=" .. phase)
+        return
     end
+    if Public(castGUID) then announcedSummons[castGUID] = true end
+    announcedSerial = summonSentSerial
     lastSummonAnnounceAt = GetTime()
     local label = Public(castGUID) and pendingCasts[castGUID] or "your target"
     local queueClicked = WarlockHudConsumeSummonQueueRecipient
@@ -1056,6 +1064,7 @@ events:SetScript("OnEvent", function(_, event, ...)
                 label = CurrentTargetLabel() or label
             end
             if Public(castGUID) then pendingCasts[castGUID] = label end
+            if spellID == 698 then WarlockHudSummonSent() end
             if spellID ~= 698 then
                 TraceSoulstone("SENT", "spell=" .. spellID .. " target=" .. label
                     .. " cast=" .. (Public(castGUID) and castGUID or "unknown"))

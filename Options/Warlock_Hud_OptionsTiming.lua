@@ -335,6 +335,27 @@ function WarlockHudOptionsTiming.BuildAdvanced(context)
     b:Row(Toggle("advSmartTap", "Smart Life Tap"), Toggle("advRefreshFlash", "Refresh flash & EARLY tag"))
     b:Row(Toggle("advGapFiller", "Gap filler chip"), Toggle("advEndFight", "End-of-fight mode"))
     b:Row(Toggle("advFiveSecond", "5-second rule ring"), Toggle("advBuildTaps", "Build-aware tap rules"))
+    b:Section("Expiry warning", "The icon and name of what is about to run out, in a small stack near the middle of the screen. Drag it with Move everything (/grim move).",
+        { { text = "Test", width = 70, onClick = function()
+            if WarlockHudExpiryAlert then WarlockHudExpiryAlert.Test() end
+        end }, { text = "Reset position", width = 120, onClick = function()
+            if WarlockHudExpiryAlert then WarlockHudExpiryAlert.ResetPosition() end
+        end } })
+    local function AlertOff() return ProfileFn().expiryAlert == false end
+    b:Row({ type = "toggle", text = "Show expiry warning", key = "expiryAlert", default = true, rebuild = false,
+            tooltip = "Icon + name of a DoT, curse, buff or consume that is about to run out." },
+        { type = "slider", text = "Icon size", key = "expiryAlertSize", default = 36, min = 20, max = 64, step = 2,
+            rebuild = false, hidden = AlertOff })
+    b:Row({ type = "toggle", text = "DoTs and curse on my target", key = "expiryAlertDots", default = true,
+            rebuild = false, hidden = AlertOff,
+            tooltip = "In combat, a few seconds before each of your DoTs or your curse falls off your current target: its icon, name and a countdown (red in the last second). It goes away when you recast it. Timers come from your own casts, so a resisted DoT still counts as up." },
+        { type = "slider", text = "Seconds before it falls off", key = "expiryAlertDotSeconds", default = 3,
+            min = 1, max = 10, step = 1, rebuild = false,
+            hidden = function() return AlertOff() or ProfileFn().expiryAlertDots == false end })
+    b:Row({ type = "toggle", text = "Buffs and consumes", key = "expiryAlertBuffs", default = true,
+            rebuild = false, hidden = AlertOff,
+            tooltip = "When armor, food, a flask or elixir, or your weapon oil or stone enters its Remind before they run out time (Shard Orb & Utility Bar page): its icon and \"... runs out in 5 min\" for a few seconds." },
+        { type = "spacer" })
     b:Section("After the fight and learning")
     b:Row(Toggle("advReviewTiming", "Fight Review timing scorecard"), Toggle("advTips", "Tips page"))
 

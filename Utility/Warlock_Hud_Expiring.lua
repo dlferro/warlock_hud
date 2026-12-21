@@ -28,6 +28,7 @@ end
 local ARMOR_NAMES = { "Fel Armor", "Demon Armor", "Demon Skin" }
 local WELL_FED_NAMES = { "Well Fed" }
 local ends = {}      -- key -> GetTime() when it runs out
+local info = {}      -- key -> { name, icon } of the aura last read
 local lastSignature = ""
 
 local function Profile()
@@ -48,11 +49,18 @@ local function EndOf(aura)
     return at
 end
 
+-- The aura's own name and icon (for the expiry warning), when readable.
+local function NameOf(aura)
+    local ok, name, icon = pcall(function() return aura.name, aura.icon end)
+    if not ok or Secret(name) or Secret(icon) then return nil end
+    return name, icon
+end
+
 local function ByIDs(ids)
     if not ids or not C_UnitAuras.GetPlayerAuraBySpellID then return nil end
     for spellID in pairs(ids) do
         local ok, aura = pcall(C_UnitAuras.GetPlayerAuraBySpellID, spellID)
-        if ok and aura then return EndOf(aura) end
+        if ok and aura then return EndOf(aura), aura end
     end
 end
 
@@ -60,7 +68,7 @@ local function ByNames(names)
     if not names or not C_UnitAuras.GetAuraDataBySpellName then return nil end
     for _, name in ipairs(names) do
         local ok, aura = pcall(C_UnitAuras.GetAuraDataBySpellName, "player", name, "HELPFUL")
-        if ok and aura then return EndOf(aura) end
+        if ok and aura then return EndOf(aura), aura end
     end
 end
 
@@ -70,10 +78,21 @@ end
 function expiring.Scan()
     if not Readable() then return end
     for key in pairs(ends) do ends[key] = nil end
-    ends.armor = ByNames(ARMOR_NAMES)
-    ends.wellfed = ByIDs(effects.WellFedIDs) or ByNames(WELL_FED_NAMES)
+    local function Note(key, at, aura)
+        ends[key] = at
+        if at and aura then
+            local name, icon = NameOf(aura)
+            if name then info[key] = { name = name, icon = icon } end
+        end
+    end
+    Note("armor", ByNames(ARMOR_NAMES))
+    local at, aura = ByIDs(effects.WellFedIDs)
+    if not at then at, aura = ByNames(WELL_FED_NAMES) end
+    Note("wellfed", at, aura)
     for _, effect in ipairs(effects.Consumables or {}) do
-        ends[effect.key] = ByIDs(effect.ids) or ByNames(effect.names)
+        at, aura = ByIDs(effect.ids)
+        if not at then at, aura = ByNames(effect.names) end
+        Note(effect.key, at, aura)
     end
     -- Each coating's own time: a stone and an oil can be on at once, so
     -- the stone never gets the oil's time (or the other way round). A
@@ -82,8 +101,15 @@ function expiring.Scan()
     if api and api.ReadWeaponCoating then
         local _, _, _, left = api.ReadWeaponCoating()
         if type(left) == "table" then
-            if left.stone and left.stone > 0 then ends.wizardoil = GetTime() + left.stone / 1000 end
-            if left.oil and left.oil > 0 then ends.weaponoil = GetTime() + left.oil / 1000 end
+            local icon = GetInventoryItemTexture and GetInventoryItemTexture("player", 16) or nil
+            if left.stone and left.stone > 0 then
+                ends.wizardoil = GetTime() + left.stone / 1000
+                info.wizardoil = info.wizardoil or { name = "Firestone / Spellstone", icon = icon }
+            end
+            if left.oil and left.oil > 0 then
+                ends.weaponoil = GetTime() + left.oil / 1000
+                info.weaponoil = info.weaponoil or { name = "Wizard Oil", icon = icon }
+            end
         end
     end
 end
@@ -144,6 +170,17 @@ function expiring.List()
 end
 
 function expiring.EndTime(key) return ends[key] end
+
+-- Name and icon of a tracked buff, for the expiry warning.
+function expiring.Info(key)
+    local entry = info[key]
+    if entry then return entry.name, entry.icon end
+    local api = WarlockHudAPI
+    local names = api and api.MissingNames
+    local name = type(names) == "table" and names[key] or nil
+    local icon = WarlockHudOptionsIconForKey and WarlockHudOptionsIconForKey(key) or nil
+    return name, icon
+end
 function expiring.Window()
     local p = Profile()
     return (p and tonumber(p.expiryMinutes) or 5) * 60
@@ -165,6 +202,20 @@ local function Check()
     for _, key in ipairs(keys) do parts[#parts + 1] = key .. ":" .. math.floor(ends[key] or 0) end
     local signature = table.concat(parts, ",")
     if signature == lastSignature then return end
+    -- Something new in the window: the expiry warning shows its icon and
+    -- name. A renewed one (end time moved) takes its warning down.
+    local alert = WarlockHudExpiryAlert
+    for _, key in ipairs(keys) do
+        local before = ("," .. lastSignature):match("," .. key:gsub("%p", "%%%0") .. ":(%d+)")
+        if not before then
+            if alert and alert.BuffEntered then pcall(alert.BuffEntered, key, list[key]) end
+        elseif tonumber(before) ~= math.floor(ends[key] or 0) then
+            if alert and alert.BuffRenewed then pcall(alert.BuffRenewed, key) end
+        end
+    end
+    for key in lastSignature:gmatch("([^,:]+):") do
+        if not list[key] and alert and alert.BuffRenewed then pcall(alert.BuffRenewed, key) end
+    end
     -- A sound when something new enters the window.
     local p = Profile()
     if p and p.expirySound and #keys > 0 then

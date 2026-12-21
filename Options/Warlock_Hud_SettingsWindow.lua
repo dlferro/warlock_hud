@@ -239,6 +239,8 @@ function Window.StopTests()
     if dotBars and dotBars.testing then Try(dotBars.SetTesting, false) end -- /grimbars test
     local raid = WarlockHudRaidTools
     Try(raid and raid.StopTest) -- Test timers
+    local expiryAlert = WarlockHudExpiryAlert
+    Try(expiryAlert and expiryAlert.StopTest) -- Test expiry warning
     Try(WarlockHudCloseSummonQueueDemo) -- Test requests
     Try(WarlockHudOptionsStopIconDemo) -- Test all HUD bars
     Try(WarlockHudTips and WarlockHudTips.ClearHighlight) -- Tips page HUD outlines

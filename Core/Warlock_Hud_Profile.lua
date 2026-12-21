@@ -277,6 +277,14 @@ function WarlockHudProfile.CreateNormalizer(keys)
             if type(p[key]) ~= "boolean" then p[key] = true end
         end
         if p.advTapRule ~= "fixed" then p.advTapRule = "auto" end
+        -- Expiry warning (Timing/Warlock_Hud_ExpiryAlert.lua): icon + name.
+        for key, default in pairs({ expiryAlert = true, expiryAlertDots = true, expiryAlertBuffs = true }) do
+            if type(p[key]) ~= "boolean" then p[key] = default end
+        end
+        p.expiryAlertDotSeconds = math.max(1, math.min(10, math.floor((tonumber(p.expiryAlertDotSeconds) or 3) + 0.5)))
+        p.expiryAlertSize = math.max(20, math.min(64, math.floor((tonumber(p.expiryAlertSize) or 36) + 0.5)))
+        if p.expiryAlertX ~= nil and type(p.expiryAlertX) ~= "number" then p.expiryAlertX = nil end
+        if p.expiryAlertY ~= nil and type(p.expiryAlertY) ~= "number" then p.expiryAlertY = nil end
         -- Low mana warning (LowMana/Warlock_Hud_LowMana.lua).
         for key, default in pairs({ lowManaWarn = true, lowManaSound = true, lowManaFlash = true,
             lowManaCombatOnly = true }) do

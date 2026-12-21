@@ -55,6 +55,7 @@ local sections = {
         advSmartTap="boolean", advRefreshFlash="boolean", advGapFiller="boolean", advEndFight="boolean",
         advFiveSecond="boolean", advBuildTaps="boolean", advReviewTiming="boolean", advTips="boolean",
         tipsHighlight="boolean", tipsAfterReview="boolean", advTapRule="string", advEndFightHealth="number",
+        expiryAlert="boolean", expiryAlertDots="boolean", expiryAlertBuffs="boolean", expiryAlertDotSeconds="number", expiryAlertSize="number",
         lowManaWarn="boolean", lowManaSound="boolean", lowManaFlash="boolean", lowManaCombatOnly="boolean", lowManaPercent="number", lowManaSoundKey="string", alertLoud="boolean", alertVolume="number",
         tapwiseEnabled="boolean", tapwiseShowDots="boolean", tapwiseShowTap="boolean",
         tapwiseShowWaste="boolean", tapwiseFightSummary="boolean", tapwiseLocked="boolean",

@@ -457,8 +457,18 @@ local function UpdateFixits()
     if not orb or not fixits then return end
     if InCombatLockdown() then
         pending = true
+        -- Secure buttons can't go away mid-fight, but one you just renewed
+        -- fades out (alpha is allowed) until the row is redone after combat.
+        local soon = WarlockHudExpiring and WarlockHudExpiring.List() or {}
+        for key, button in pairs(fixitButtons) do
+            if button.expiresAt and button:IsShown() and not soon[key] then
+                button:SetAlpha(0)
+                button.ring:Clear()
+            end
+        end
         return
     end
+    for _, button in pairs(fixitButtons) do button:SetAlpha(1) end
     local p = Profile()
     local api = WarlockHudAPI
     local on = p and p.orbFixits ~= false and orb:IsShown()

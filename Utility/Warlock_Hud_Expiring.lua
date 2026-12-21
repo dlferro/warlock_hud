@@ -28,7 +28,10 @@ end
 local ARMOR_NAMES = { "Fel Armor", "Demon Armor", "Demon Skin" }
 local WELL_FED_NAMES = { "Well Fed" }
 local ends = {}      -- key -> GetTime() when it runs out
-local info = {}      -- key -> { name, icon } of the aura last read
+local info = {}      -- key -> { name, icon, duration } of the aura last read
+local renewed = {}   -- key -> { at, ends }: your own recast, until an aura read confirms it
+-- Full durations when the aura's own wasn't read yet (seconds).
+local DEFAULT_DURATION = { armor = 1800, flask = 7200, wellfed = 900 }
 local lastSignature = ""
 
 local function Profile()
@@ -51,9 +54,10 @@ end
 
 -- The aura's own name and icon (for the expiry warning), when readable.
 local function NameOf(aura)
-    local ok, name, icon = pcall(function() return aura.name, aura.icon end)
+    local ok, name, icon, duration = pcall(function() return aura.name, aura.icon, aura.duration end)
     if not ok or Secret(name) or Secret(icon) then return nil end
-    return name, icon
+    if Secret(duration) or type(duration) ~= "number" or duration <= 0 then duration = nil end
+    return name, icon, duration
 end
 
 local function ByIDs(ids)
@@ -79,10 +83,19 @@ function expiring.Scan()
     if not Readable() then return end
     for key in pairs(ends) do ends[key] = nil end
     local function Note(key, at, aura)
+        -- A recast in the last few seconds wins over an aura read that may
+        -- still show the old one (the game updates auras a moment later).
+        local recast = renewed[key]
+        if recast and GetTime() - recast.at < 3 and (not at or at < recast.ends - 5) then
+            at = recast.ends
+        end
         ends[key] = at
         if at and aura then
-            local name, icon = NameOf(aura)
-            if name then info[key] = { name = name, icon = icon } end
+            local name, icon, duration = NameOf(aura)
+            if name then
+                info[key] = { name = name, icon = icon,
+                    duration = duration or (info[key] and info[key].duration) }
+            end
         end
     end
     Note("armor", ByNames(ARMOR_NAMES))
@@ -243,13 +256,57 @@ local function Check()
 end
 expiring.Check = Check
 
+-- Your own cast of a tracked buff renews it at once, also in combat and
+-- where the game hides aura timers (some instances): its end moves to now
+-- plus its full duration, and the next readable aura read confirms it.
+local function KeysForSpell(name)
+    local keys = {}
+    for _, armor in ipairs(ARMOR_NAMES) do
+        if armor == name then keys[#keys + 1] = "armor" end
+    end
+    for _, effect in ipairs(effects.Consumables or {}) do
+        for _, effectName in ipairs(effect.names or {}) do
+            if effectName == name then keys[#keys + 1] = effect.key break end
+        end
+    end
+    for key, entry in pairs(info) do
+        if entry.name == name then
+            local listed = false
+            for _, k in ipairs(keys) do if k == key then listed = true end end
+            if not listed then keys[#keys + 1] = key end
+        end
+    end
+    return keys
+end
+
+function expiring.Renewed(name)
+    if type(name) ~= "string" or Secret(name) then return end
+    local now = GetTime()
+    local changed = false
+    for _, key in ipairs(KeysForSpell(name)) do
+        local duration = info[key] and info[key].duration or DEFAULT_DURATION[key] or 3600
+        ends[key] = now + duration
+        renewed[key] = { at = now, ends = now + duration }
+        changed = true
+    end
+    if changed then Check() end
+end
+
 local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_ENTERING_WORLD")
 events:RegisterEvent("PLAYER_REGEN_ENABLED")
 events:RegisterUnitEvent("UNIT_AURA", "player")
 events:RegisterEvent("UNIT_INVENTORY_CHANGED")
+events:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 local pendingAura = false
-events:SetScript("OnEvent", function(_, event)
+events:SetScript("OnEvent", function(_, event, ...)
+    if event == "UNIT_SPELLCAST_SUCCEEDED" then
+        local _, _, spellID = ...
+        if Secret(spellID) or type(spellID) ~= "number" or not C_Spell or not C_Spell.GetSpellName then return end
+        local ok, name = pcall(C_Spell.GetSpellName, spellID)
+        if ok then expiring.Renewed(name) end
+        return
+    end
     if event == "UNIT_AURA" or event == "UNIT_INVENTORY_CHANGED" then
         -- Bursts of aura events are folded into one check.
         if pendingAura or InCombatLockdown() then return end

@@ -1486,6 +1486,9 @@ SettingsWindow.AddPage("review", "Fight Review", "Warlock", WarlockHudOptionsRev
 SettingsWindow.AddPage("advanced", "Advanced features", "More", WarlockHudOptionsTiming.BuildAdvanced({
     Panel = Panel, Profile = Profile, MarkChanged = MarkChanged,
 }))
+SettingsWindow.AddPage("pull", "Pull & Burst", "Timers", WarlockHudOptionsPull.Build({
+    Panel = Panel, Profile = Profile, MarkChanged = MarkChanged,
+}))
 SettingsWindow.AddPage("tips", "Tips", "More", WarlockHudOptionsTiming.BuildTips({
     Panel = Panel, Profile = Profile, MarkChanged = MarkChanged,
 }), { visible = function()
@@ -1528,7 +1531,7 @@ SettingsWindow.AddPage("sharing", "Share Settings", "Profiles", sharingPanel)
 SettingsWindow.Arrange({
     { nil, { "overview" } },
     { "Grimoire", { "general", "utilitybar", "shards", "stones", "buffs", "pethealth", "tapwise" } },
-    { "Timers", { "bars", "castbar", "wrack", "auras", "cooldowns", "multitarget", "procs" } },
+    { "Timers", { "bars", "castbar", "wrack", "pull", "auras", "cooldowns", "multitarget", "procs" } },
     { "Group play", { "summons", "raidtools", "notifications" } },
     { "More", { "review", "advanced", "tips", "profiles", "sharing" } },
 })

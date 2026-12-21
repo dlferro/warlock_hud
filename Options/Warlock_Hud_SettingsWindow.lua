@@ -7,7 +7,7 @@ local Window = WarlockHudSettingsWindow
 -- Pages are built on a 720x560 canvas; the window shows a little more so
 -- the sidebar fits every page with room for the status line under it.
 local PAGE_WIDTH, PAGE_HEIGHT = 720, 650
-local NAV_ROW = 17 -- 23 pages, four headers: must fit above Move everything
+local NAV_ROW = 16 -- 24 pages, four headers: must fit above Move everything
 local SIDEBAR_WIDTH = 184
 local TITLE_HEIGHT = 25
 local PADDING = 8
@@ -241,6 +241,8 @@ function Window.StopTests()
     Try(raid and raid.StopTest) -- Test timers
     local expiryAlert = WarlockHudExpiryAlert
     Try(expiryAlert and expiryAlert.StopTest) -- Test expiry warning
+    Try(WarlockHudPullGuide and WarlockHudPullGuide.StopTest) -- Test opener/burst
+    Try(WarlockHudPrePull and WarlockHudPrePull.StopTest) -- Test before the pull
     Try(WarlockHudCloseSummonQueueDemo) -- Test requests
     Try(WarlockHudOptionsStopIconDemo) -- Test all HUD bars
     Try(WarlockHudTips and WarlockHudTips.ClearHighlight) -- Tips page HUD outlines

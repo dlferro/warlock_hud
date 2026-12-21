@@ -282,6 +282,21 @@ function WarlockHudProfile.CreateNormalizer(keys)
             if type(p[key]) ~= "boolean" then p[key] = default end
         end
         p.expiryAlertDotSeconds = math.max(1, math.min(10, math.floor((tonumber(p.expiryAlertDotSeconds) or 3) + 0.5)))
+        -- Pull & Burst page (Timing/Warlock_Hud_PullGuide.lua, WrackCut, PrePull).
+        for key, default in pairs({ pullOpener = true, burstCue = true, burstTrinkets = true, burstPotion = true,
+            burstMacroPotion = false, pullWrackCut = true, prePull = true, prePullPotion = true,
+            prePullOnReady = true, prePullOnBoss = true }) do
+            if type(p[key]) ~= "boolean" then p[key] = default end
+        end
+        if p.pullOpenerTargets ~= "elite" then p.pullOpenerTargets = "boss" end
+        if p.burstTargets ~= "boss" and p.burstTargets ~= "any" then p.burstTargets = "elite" end
+        if p.burstMacroFinisher ~= nil and p.burstMacroFinisher ~= "Wrack" and p.burstMacroFinisher ~= "Shadow Bolt"
+            and p.burstMacroFinisher ~= "none" then p.burstMacroFinisher = nil end
+        p.pullGuideSize = math.max(20, math.min(56, math.floor((tonumber(p.pullGuideSize) or 32) + 0.5)))
+        p.pullWrackCutSeconds = math.max(0.5, math.min(4, tonumber(p.pullWrackCutSeconds) or 1))
+        for _, key in ipairs({ "pullGuideX", "pullGuideY", "prePullX", "prePullY" }) do
+            if p[key] ~= nil and type(p[key]) ~= "number" then p[key] = nil end
+        end
         p.expiryAlertSize = math.max(20, math.min(64, math.floor((tonumber(p.expiryAlertSize) or 36) + 0.5)))
         if p.expiryAlertX ~= nil and type(p.expiryAlertX) ~= "number" then p.expiryAlertX = nil end
         if p.expiryAlertY ~= nil and type(p.expiryAlertY) ~= "number" then p.expiryAlertY = nil end

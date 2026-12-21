@@ -23,6 +23,7 @@ local DEFAULT_Y = 170
 
 local holder, mover, rows
 local buffAlerts = {}     -- { key, name, icon, text, untilAt }
+local pushed = {}         -- other cues (Wrack cut early): { key, icon, text, kind, untilAt }
 local dotState = {}       -- name -> { ends, shown }
 local faded = {}          -- name -> { icon, untilAt }
 local testing = false
@@ -192,6 +193,9 @@ local function Paint(row, entry, p, now)
     if entry.kind == "buff" then
         r, g, b = 0.75, 0.45, 1
         row.time:SetText("")
+    elseif entry.kind == "warn" then
+        r, g, b = 1, 0.25, 0.25
+        row.time:SetText(entry.detail or "")
     elseif entry.kind == "faded" then
         r, g, b = 1, 0.2, 0.2
         row.time:SetText("|cffff4040off|r")
@@ -284,6 +288,16 @@ local function BuffEntries(p, now, list)
     end
 end
 
+local function PushedEntries(now, list)
+    for i = #pushed, 1, -1 do
+        if now > pushed[i].untilAt then table.remove(pushed, i) end
+    end
+    for _, cue in ipairs(pushed) do
+        list[#list + 1] = { kind = cue.kind, text = cue.text, icon = cue.icon, detail = cue.detail,
+            order = -2, untilAt = cue.untilAt }
+    end
+end
+
 local TEST_LOOP = 8
 local function TestEntries(now, list)
     local t = (now - testStart) % TEST_LOOP
@@ -320,6 +334,7 @@ local function Update(now)
             BuffEntries(p, now, list)
         end
     end
+    if p then PushedEntries(now, list) end
     table.sort(list, function(a, b) return a.order < b.order end)
     local size = Size(p)
     local gap = 6
@@ -378,6 +393,18 @@ function A.BuffEntered(key, left)
     end
     buffAlerts[#buffAlerts + 1] = { key = key, text = text, icon = icon or 136243,
         untilAt = GetTime() + BUFF_SHOW }
+end
+
+-- Another Grimoire cue in the same stack (shown even with the expiry
+-- warning itself off). kind "warn" is red. A cue with the same key replaces
+-- the last one.
+function A.Push(key, icon, text, seconds, kind, detail)
+    Build()
+    for i = #pushed, 1, -1 do
+        if pushed[i].key == key then table.remove(pushed, i) end
+    end
+    pushed[#pushed + 1] = { key = key, icon = icon or 136243, text = text, detail = detail,
+        kind = kind or "warn", untilAt = GetTime() + (seconds or 3) }
 end
 
 -- A renewed buff takes its warning down.

@@ -32,8 +32,8 @@ local LABELS = {
     soullink = "Soul Link",
     soulshards = "Soul Shards",
     armor = "Armor / Skin", wellfed = "Well Fed",
-    flask = "Flask", spelldamage = "Spell Damage Elixir",
-    shadow = "Shadow Damage Elixir", fire = "Fire Damage Elixir",
+    flask = "Flask", spelldamage = "Greater Arcane Elixir",
+    shadow = "Elixir of Shadow Power", fire = "Fire Damage Elixir", mongoose = "Elixir of the Mongoose",
     wizardoil = "Weapon Stone", weaponoil = "Wizard Oil", manaregen = "Mana Regeneration",
     owl = "Elixir of the Owl", wickedregen = "Elixir of Wicked Regeneration",
     greaterfortitude = "Elixir of Greater Fortitude",
@@ -46,10 +46,10 @@ local LABELS = {
     decimation = "Decimation", soulharvest = "Soul Harvest",
 }
 local TILE_LABELS = { motw = "Wild", breath = "Breath",
-    spelldamage = "Spell Dmg", shadow = "Shadow", fire = "Fire",
+    shadow = "Shadow", fire = "Fire",
     wizardoil = "Stone", weaponoil = "Oil", manaregen = "Mana", owl = "Owl",
     wickedregen = "Wicked Regen", greaterfortitude = "Greater Fortitude",
-    phalanx = "Phalanx", whale = "Whale",
+    phalanx = "Phalanx", whale = "Whale", mongoose = "Mongoose", spelldamage = "Arcane",
     demonicbrand = "Brand", demon = "Missing demon",
     ubshards = "Shards", ubdemon = "Demon", ubbuffs = "Buffs", ubstones = "Stones",
     ubsacrifice = "Sacrifice", ubsummon = "Summon", ubwindows = "Windows" }
@@ -93,8 +93,9 @@ local ICON_HELP = {
     armor = "Demon Armor or Demon Skin. Breathes a violet glow when missing.",
     wellfed = "Well Fed. Breathes a violet glow when missing.",
     flask = "Flask of Supreme Power effect. Native aura countdown.",
-    spelldamage = "Lesser, regular, or Greater Arcane Elixir effect. Native aura countdown.",
-    shadow = "Shadow Power elixir effect. Native aura countdown.",
+    spelldamage = "Greater Arcane Elixir (Lesser and regular Arcane Elixir count too). Native aura countdown.",
+    mongoose = "Elixir of the Mongoose (agility and crit). Native aura countdown.",
+    shadow = "Elixir of Shadow Power. Native aura countdown.",
     fire = "Fire Power or Greater Firepower elixir effect. Native aura countdown.",
     wizardoil = "Firestone or Spellstone on your weapon. Tracked apart from Wizard Oil: an oil doesn't count. Firestone shows its remaining time when readable. Available before learning a stone spell; protected states may delay updates.",
     weaponoil = "Wizard Oil on your weapon. Tracked apart from the Firestone or Spellstone: a stone doesn't count. Untick the one you don't use, or it will keep reminding you.",
@@ -375,7 +376,7 @@ local function IconForKey(key)
         spelldamage = 16889, shadow = 11474, fire = 26276,
         manaregen = 24363,
         owl = 1250940, wickedregen = 1250932, greaterfortitude = 1250931,
-        phalanx = 1250920, whale = 1250797,
+        phalanx = 1250920, whale = 1250797, mongoose = 17538,
         demon = 5500, burningshadow = 18789, felstamina = 18790,
         touchoffire = 18791, felenergy = 18792, soullink = 19028,
         fort = 1243, motw = 1126, int = 1459,
@@ -385,7 +386,7 @@ local function IconForKey(key)
     }
     local itemIDs = {
         owl = 250337, wickedregen = 250336, greaterfortitude = 250335,
-        phalanx = 250329, whale = 250348,
+        phalanx = 250329, whale = 250348, mongoose = 13452, spelldamage = 13454, shadow = 9264,
         ubshards = 6265, ubstones = 5512, weaponoil = 20749,
     }
     if itemIDs[key] and C_Item and C_Item.GetItemIconByID then

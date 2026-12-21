@@ -559,6 +559,14 @@ function WarlockHudProfile.CreateNormalizer(keys)
         end
         p.buffOrder = NormalizeOrder(p.buffOrder, keys.buff)
         p.consumeOrder = NormalizeOrder(p.consumeOrder, keys.consume)
+        -- Elixir of the Mongoose (added later): off until ticked, raid-only like the other consumes.
+        if not p.mongooseAddedV1 then
+            if type(p.enabled) == "table" and p.enabled.mongoose == nil then p.enabled.mongoose = false end
+            if type(p.missingBarScope) == "table" and p.missingBarScope.mongoose == nil then
+                p.missingBarScope.mongoose = "raid"
+            end
+            p.mongooseAddedV1 = true
+        end
         -- The combined bar keeps its own order of self-cast buffs and consumes.
         -- New profiles start from the current Buffs and Consumes orders.
         local barDefaults = {}

@@ -8,7 +8,7 @@ local COOLDOWN_ICON_HEIGHT = 24
 local BUFF_ICON_SIZE = 24
 local consumeState = { size = 24, keys = {
     "wellfed", "flask", "spelldamage", "shadow", "fire", "wizardoil", "weaponoil",
-    "manaregen", "owl", "wickedregen", "greaterfortitude", "phalanx", "whale",
+    "manaregen", "owl", "wickedregen", "greaterfortitude", "phalanx", "whale", "mongoose",
 }, glows = {} }
 local PROC_ICON_SIZE = 32
 -- Adjacent one-pixel borders overlap to form one shared divider.
@@ -2023,7 +2023,7 @@ missingBar.LABELS = {
     spelldamage = "Arcane", shadow = "Shadow", fire = "Fire", wizardoil = "Stone",
     weaponoil = "Oil",
     manaregen = "Mana", owl = "Owl", wickedregen = "Wicked",
-    greaterfortitude = "Fort", phalanx = "Phalanx", whale = "Whale",
+    greaterfortitude = "Fort", phalanx = "Phalanx", whale = "Whale", mongoose = "Mongoose",
 }
 
 -- Tooltip titles for combined-bar icons.
@@ -2031,8 +2031,9 @@ missingBar.NAMES = {
     armor = "Demon Armor / Demon Skin", soullink = "Soul Link", wellfed = "Well Fed",
     demon = "Demon", healthstone = "Healthstone", soulstone = "Soulstone",
     wizardoil = "Firestone / Spellstone", weaponoil = "Wizard Oil",
-    flask = "Flask", spelldamage = "Spell Damage Elixir",
-    shadow = "Shadow Damage Elixir", fire = "Fire Damage Elixir",
+    flask = "Flask", spelldamage = "Greater Arcane Elixir",
+    shadow = "Elixir of Shadow Power", fire = "Fire Damage Elixir",
+    mongoose = "Elixir of the Mongoose",
     manaregen = "Mana Regeneration", owl = "Elixir of the Owl",
     wickedregen = "Elixir of Wicked Regeneration",
     greaterfortitude = "Elixir of Greater Fortitude",

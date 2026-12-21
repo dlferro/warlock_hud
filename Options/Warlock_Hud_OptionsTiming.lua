@@ -346,6 +346,12 @@ function WarlockHudOptionsTiming.BuildAdvanced(context)
             tooltip = "Icon + name of a DoT, curse, buff or consume that is about to run out." },
         { type = "slider", text = "Icon size", key = "expiryAlertSize", default = 36, min = 20, max = 64, step = 2,
             rebuild = false, hidden = AlertOff })
+    b:Row({ type = "dropdown", text = "Use in", menuWidth = 150, rebuild = false, hidden = AlertOff,
+            values = { { key = "always", label = "Everywhere" }, { key = "group", label = "Party and raid" },
+                { key = "raid", label = "Raid only" } },
+            tooltip = "Where the expiry warning works. Raid only: not solo or in a party.",
+            get = function() return ProfileFn().expiryAlertScope or "always" end,
+            set = function(value) ProfileFn().expiryAlertScope = value end }, { type = "spacer" })
     b:Row({ type = "toggle", text = "DoTs and curse on my target", key = "expiryAlertDots", default = true,
             rebuild = false, hidden = AlertOff,
             tooltip = "In combat, a few seconds before each of your DoTs or your curse falls off your current target: its icon, name and a countdown (red in the last second). It goes away when you recast it. Timers come from your own casts, so a resisted DoT still counts as up." },

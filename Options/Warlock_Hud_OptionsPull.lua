@@ -8,6 +8,21 @@ local TARGETS = {
     { key = "any", label = "Any enemy" },
 }
 
+local SCOPES = {
+    { key = "always", label = "Everywhere" },
+    { key = "group", label = "Party and raid" },
+    { key = "raid", label = "Raid only" },
+}
+
+-- A "Use in" dropdown: where a cue works (always, any group, raids).
+function WarlockHudOptionsPull.ScopeRow(Profile, key, default, hidden)
+    return { type = "dropdown", text = "Use in", menuWidth = 150, rebuild = false, hidden = hidden,
+        values = SCOPES,
+        tooltip = "Where this works. Raid only: not solo or in a party. The Test button works anywhere.",
+        get = function() return Profile()[key] or default end,
+        set = function(value) Profile()[key] = value end }
+end
+
 function WarlockHudOptionsPull.Build(context)
     local Panel, Profile = context.Panel, context.Profile
     local UI = WarlockHudUI
@@ -27,6 +42,10 @@ function WarlockHudOptionsPull.Build(context)
             values = { TARGETS[1], TARGETS[2] },
             get = function() return Profile().pullOpenerTargets or "boss" end,
             set = function(value) Profile().pullOpenerTargets = value end })
+    b:Under(function() return Profile().pullOpener ~= false end):Row(
+        WarlockHudOptionsPull.ScopeRow(Profile, "pullOpenerScope", "raid"),
+        { type = "toggle", text = "Also on a ready check", key = "pullOpenerOnReady", default = true, rebuild = false,
+            tooltip = "A ready check brings the opener up for a minute, with or without a boss targeted (it still waits for your Use in setting)." })
     b:Row({ type = "slider", text = "Icon size", key = "pullGuideSize", default = 32, min = 20, max = 56, step = 2,
             rebuild = false }, { type = "spacer" })
 
@@ -37,6 +56,8 @@ function WarlockHudOptionsPull.Build(context)
             values = TARGETS,
             get = function() return Profile().burstTargets or "elite" end,
             set = function(value) Profile().burstTargets = value end })
+    b:Under(function() return Profile().burstCue ~= false end):Row(
+        WarlockHudOptionsPull.ScopeRow(Profile, "burstScope", "raid"), { type = "spacer" })
     b:Under(function() return Profile().burstCue ~= false end):Row(
         { type = "toggle", text = "Include on-use trinkets", key = "burstTrinkets", default = true, rebuild = false },
         { type = "toggle", text = "Include a potion", key = "burstPotion", default = true, rebuild = false,
@@ -113,6 +134,8 @@ function WarlockHudOptionsPull.Build(context)
     b:Row({ type = "toggle", text = "Show the Wrack cue", key = "pullWrackCut", default = true, rebuild = false },
         { type = "slider", text = "When at least this many seconds were left", key = "pullWrackCutSeconds",
             default = 1, min = 0.5, max = 4, step = 0.5, rebuild = false, hidden = Off("pullWrackCut") })
+    b:Under(function() return Profile().pullWrackCut ~= false end):Row(
+        WarlockHudOptionsPull.ScopeRow(Profile, "pullWrackCutScope", "raid"), { type = "spacer" })
 
     -- Pre-pull consumes
     b:Section("Before the pull", "A small list of the consumes you'd be missing: the ones you track on Buffs & Consumes that aren't on you (flask, Shadow Power, Greater Arcane, Well Fed, weapon oil or stone), ones about to run out, and no potion in your bags. Click a row to use it. Closes on its own after 20 s or as the fight starts, and doesn't open when nothing is missing.",
@@ -125,6 +148,8 @@ function WarlockHudOptionsPull.Build(context)
         { type = "toggle", text = "Warn with no potion in bags", key = "prePullPotion", default = true,
             rebuild = false, hidden = Off("prePull") })
     b:Under(function() return Profile().prePull ~= false end):Row(
+        WarlockHudOptionsPull.ScopeRow(Profile, "prePullScope", "raid"), { type = "spacer" })
+    b:Under(function() return Profile().prePull ~= false end):Row(
         { type = "toggle", text = "On a ready check", key = "prePullOnReady", default = true, rebuild = false },
         { type = "toggle", text = "When I target a boss", key = "prePullOnBoss", default = true, rebuild = false,
             tooltip = "Out of combat, once per boss every 5 minutes." })
@@ -136,6 +161,8 @@ function WarlockHudOptionsPull.Build(context)
         p.burstMacroPotion = false
         p.pullOpenerTargets, p.burstTargets, p.burstMacroFinisher = "boss", "elite", nil
         p.pullGuideSize, p.pullWrackCutSeconds = 32, 1
+        p.pullOpenerOnReady = true
+        p.pullOpenerScope, p.burstScope, p.pullWrackCutScope, p.prePullScope = "raid", "raid", "raid", "raid"
         macroState.refresh()
     end) })
     return panel

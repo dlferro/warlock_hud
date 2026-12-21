@@ -267,6 +267,7 @@ end
 
 local function ResetOpener()
     opener.steps, opener.active, opener.pullAt, opener.doneAt = nil, false, nil, nil
+    opener.readyUntil = nil
 end
 
 local function MarkStep(name, isBurst)
@@ -303,7 +304,7 @@ end
 local burst = { armed = true, showing = false, since = 0, pullPending = false }
 
 local function BurstPrompt(p, now, inCombat)
-    if p.burstCue == false or not inCombat then
+    if p.burstCue == false or not inCombat or not WarlockHudScopeOK(p.burstScope or "raid") then
         burst.showing = false
         return nil
     end
@@ -526,11 +527,12 @@ local function Update(now)
     local kind = TargetKind()
 
     -- Opener: set up out of combat on a fitting target.
-    if p.pullOpener ~= false then
+    local readyCheck = opener.readyUntil and now < opener.readyUntil
+    if p.pullOpener ~= false and WarlockHudScopeOK(p.pullOpenerScope or "raid") then
         if not inCombat then
-            if Fits(kind, p.pullOpenerTargets or "boss") then
+            if Fits(kind, p.pullOpenerTargets or "boss") or readyCheck then
                 if not opener.active then
-                    opener.steps = G.OpenerSteps(p, kind)
+                    opener.steps = G.OpenerSteps(p, kind or "boss")
                     opener.active = #opener.steps > 0
                 end
             elseif opener.active and not opener.pullAt then
@@ -623,6 +625,7 @@ events:RegisterUnitEvent("UNIT_SPELLCAST_CHANNEL_START", "player")
 events:RegisterEvent("PLAYER_REGEN_DISABLED")
 events:RegisterEvent("PLAYER_REGEN_ENABLED")
 events:RegisterEvent("PLAYER_TARGET_CHANGED")
+events:RegisterEvent("READY_CHECK")
 events:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
 events:RegisterEvent("BAG_UPDATE_DELAYED")
 events:RegisterEvent("SPELLS_CHANGED")
@@ -649,7 +652,14 @@ events:SetScript("OnEvent", function(_, event, ...)
         burst.showing, burst.armed, burst.pullPending = false, true, false
         piecesAt = -10
     elseif event == "PLAYER_TARGET_CHANGED" then
-        if not InCombat() then ResetOpener() end
+        -- A ready check keeps the opener up while you pick your target.
+        if not InCombat() and not (opener.readyUntil and GetTime() < opener.readyUntil) then ResetOpener() end
+    elseif event == "READY_CHECK" then
+        local p = Profile()
+        if p and p.pullOpenerOnReady ~= false and not InCombat() then
+            ResetOpener()
+            opener.readyUntil = GetTime() + 60
+        end
     else
         piecesAt = -10
     end

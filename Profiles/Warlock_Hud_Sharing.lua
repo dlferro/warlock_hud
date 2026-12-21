@@ -58,6 +58,8 @@ local sections = {
         expiryAlert="boolean", expiryAlertDots="boolean", expiryAlertBuffs="boolean", expiryAlertDotSeconds="number", expiryAlertSize="number",
         pullOpener="boolean", burstCue="boolean", burstTrinkets="boolean", burstPotion="boolean", burstMacroPotion="boolean",
         pullWrackCut="boolean", prePull="boolean", prePullPotion="boolean", prePullOnReady="boolean", prePullOnBoss="boolean",
+        pullOpenerScope="string", burstScope="string", pullWrackCutScope="string", prePullScope="string",
+        expiryAlertScope="string", pullOpenerOnReady="boolean",
         pullOpenerTargets="string", burstTargets="string", burstMacroFinisher="string", pullGuideSize="number", pullWrackCutSeconds="number",
         lowManaWarn="boolean", lowManaSound="boolean", lowManaFlash="boolean", lowManaCombatOnly="boolean", lowManaPercent="number", lowManaSoundKey="string", alertLoud="boolean", alertVolume="number",
         tapwiseEnabled="boolean", tapwiseShowDots="boolean", tapwiseShowTap="boolean",

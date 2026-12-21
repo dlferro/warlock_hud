@@ -289,6 +289,12 @@ function WarlockHudProfile.CreateNormalizer(keys)
             if type(p[key]) ~= "boolean" then p[key] = default end
         end
         if p.pullOpenerTargets ~= "elite" then p.pullOpenerTargets = "boss" end
+        if type(p.pullOpenerOnReady) ~= "boolean" then p.pullOpenerOnReady = true end
+        -- "Use in": always / group / raid. The pull cues default to raids.
+        for key, default in pairs({ pullOpenerScope = "raid", burstScope = "raid", pullWrackCutScope = "raid",
+            prePullScope = "raid", expiryAlertScope = "always" }) do
+            if p[key] ~= "always" and p[key] ~= "group" and p[key] ~= "raid" then p[key] = default end
+        end
         if p.burstTargets ~= "boss" and p.burstTargets ~= "any" then p.burstTargets = "elite" end
         if p.burstMacroFinisher ~= nil and p.burstMacroFinisher ~= "Wrack" and p.burstMacroFinisher ~= "Shadow Bolt"
             and p.burstMacroFinisher ~= "none" then p.burstMacroFinisher = nil end

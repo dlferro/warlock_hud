@@ -44,9 +44,18 @@ local function Read(func, ...)
     if ok and Plain(value) then return value end
 end
 
+-- "Use in" for Grimoire's cues: "always", "group" (party or raid) or "raid".
+function WarlockHudScopeOK(scope)
+    if scope == "raid" then return IsInRaid and IsInRaid() or false end
+    if scope == "group" then
+        return (IsInRaid and IsInRaid()) or (IsInGroup and IsInGroup()) or false
+    end
+    return true
+end
+
 function A.Enabled(p)
     p = p or Profile()
-    return p ~= nil and p.expiryAlert ~= false
+    return p ~= nil and p.expiryAlert ~= false and WarlockHudScopeOK(p.expiryAlertScope or "always")
 end
 
 local function SpellIcon(name)
@@ -326,7 +335,7 @@ local function Update(now)
     local p = Profile()
     if not holder then return end
     local list = {}
-    if p and A.Enabled(p) then
+    if p and (testing or A.Enabled(p)) then
         if testing then
             TestEntries(now, list)
         else

@@ -38,7 +38,7 @@ end
 
 local function Enabled(p)
     p = p or Profile()
-    return p ~= nil and p.prePull ~= false
+    return p ~= nil and p.prePull ~= false and WarlockHudScopeOK(p.prePullScope or "raid")
 end
 
 -- The consume keys, in the Buffs & Consumes order.

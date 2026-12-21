@@ -81,7 +81,7 @@ end
 
 local function Enabled(p)
     p = p or Profile()
-    return p ~= nil and p.pullWrackCut ~= false
+    return p ~= nil and p.pullWrackCut ~= false and WarlockHudScopeOK(p.pullWrackCutScope or "raid")
 end
 
 local function Cue(left)

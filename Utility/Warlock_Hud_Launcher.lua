@@ -459,9 +459,12 @@ local function UpdateFixits()
         pending = true
         -- Secure buttons can't go away mid-fight, but one you just renewed
         -- fades out (alpha is allowed) until the row is redone after combat.
-        local soon = WarlockHudExpiring and WarlockHudExpiring.List() or {}
+        -- Only a real renewal (its end moved later): one that just ran out
+        -- keeps showing.
+        local expiring = WarlockHudExpiring
         for key, button in pairs(fixitButtons) do
-            if button.expiresAt and button:IsShown() and not soon[key] then
+            local ends = expiring and expiring.EndTime(key)
+            if button.expiresAt and button:IsShown() and ends and ends > button.expiresAt + 5 then
                 button:SetAlpha(0)
                 button.ring:Clear()
             end

@@ -122,8 +122,19 @@ local FADE_IN = 0.15
 -- DoT ends.
 -- Native aura buttons and their children become forbidden to addon code
 -- in combat, so layout only runs out of combat and never reads sizes back.
+-- The game can lock a native aura button (and the bar given to it) out of
+-- combat too, e.g. when it recycles the button: every call on it then
+-- throws. Such a glow is dropped and never touched again.
+local function Forbidden(glow)
+    for _, frame in ipairs({ glow.bar, glow.clip, glow.button }) do
+        if frame and frame.IsForbidden and frame:IsForbidden() then return true end
+    end
+    return false
+end
+
 local function Layout(glow, atCreation)
     if InCombatLockdown() and not atCreation then return end
+    if glow.dead or Forbidden(glow) then glow.dead = true return end
     local full = FullDuration(glow.spellName)
     local width = glow.width or 32
     if not full or full <= 0 or width <= 0 then glow.clip:Hide() return end
@@ -231,7 +242,7 @@ local function Learn()
             and aura.duration > 0 then
             if learnedDurations[glow.spellName] ~= aura.duration then
                 learnedDurations[glow.spellName] = aura.duration
-                Layout(glow)
+                if not glow.dead and not pcall(Layout, glow) then glow.dead = true end
             end
         end
     end
@@ -243,8 +254,15 @@ local function Refresh()
     local profile = WarlockHudAPI and WarlockHudAPI.GetProfile
         and WarlockHudAPI.GetProfile()
     local enabled = not (profile and profile.expiryGlow == false)
-    for _, glow in ipairs(glows) do
-        if enabled then Layout(glow) else glow.clip:Hide() end
+    for index = #glows, 1, -1 do
+        local glow = glows[index]
+        if not glow.dead then
+            local ok = pcall(function()
+                if enabled then Layout(glow) else glow.clip:Hide() end
+            end)
+            if not ok then glow.dead = true end
+        end
+        if glow.dead then table.remove(glows, index) end
     end
 end
 

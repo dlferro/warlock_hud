@@ -933,6 +933,10 @@ function WarlockHudAnnounceAssignments()
         Say("No Warlocks are available to announce.")
         return
     end
+    if C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() then
+        Say("Chat is locked right now (in combat in an instance). Announce again after the fight.")
+        return
+    end
     for _, line in ipairs(lines) do
         local sent = false
         if C_ChatInfo and C_ChatInfo.SendChatMessage then

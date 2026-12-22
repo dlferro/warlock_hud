@@ -280,6 +280,10 @@ local function MakeWindow()
             return
         end
         if not C_ChatInfo or not C_ChatInfo.SendChatMessage then return end
+        if C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() then
+            print("|cffff7a7aGrimoire:|r Chat is locked right now (in combat in an instance). Try again after the fight.")
+            return
+        end
         local channel = IsInGroup(LE_PARTY_CATEGORY_INSTANCE) and "INSTANCE_CHAT"
             or IsInRaid() and "RAID" or "PARTY"
         local profile = api.GetProfile()

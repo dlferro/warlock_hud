@@ -703,13 +703,51 @@ function WarlockHudAnnouncementPreview(kind)
         zone = ZoneName(), mark = TargetMark(), shards = count or 12 })
 end
 
-local function SendTo(message, channel, whisperName)
-    if not (C_ChatInfo and C_ChatInfo.SendChatMessage) then return false end
+-- The client locks addon chat in some situations (in combat in an instance,
+-- during an encounter). Sending then is blocked with an ADDON_ACTION_BLOCKED
+-- error that pcall does not stop, so check first and hold the line until the
+-- lock lifts. A held line older than HOLD_SECONDS is dropped (you already
+-- saw it in your own chat window).
+local HOLD_SECONDS = 120
+local heldChat = {}
+local heldTicker
+
+function WarlockHudChatLocked()
+    return C_ChatInfo and C_ChatInfo.InChatMessagingLockdown
+        and C_ChatInfo.InChatMessagingLockdown() == true or false
+end
+
+local function RawSend(message, channel, whisperName)
     if channel == "WHISPER" then
-        if not whisperName or whisperName == "your target" then return false end
         return pcall(C_ChatInfo.SendChatMessage, message, "WHISPER", nil, whisperName)
     end
     return pcall(C_ChatInfo.SendChatMessage, message, channel)
+end
+
+local function FlushHeldChat()
+    if WarlockHudChatLocked() then return end
+    local now = GetTime()
+    for _, line in ipairs(heldChat) do
+        if now - line.at <= HOLD_SECONDS then RawSend(line.message, line.channel, line.whisperName) end
+    end
+    wipe(heldChat)
+    if heldTicker then heldTicker:Cancel() heldTicker = nil end
+end
+
+local function SendTo(message, channel, whisperName)
+    if not (C_ChatInfo and C_ChatInfo.SendChatMessage) then return false end
+    if channel == "WHISPER" and (not whisperName or whisperName == "your target") then return false end
+    if WarlockHudChatLocked() then
+        heldChat[#heldChat + 1] = { message = message, channel = channel,
+            whisperName = whisperName, at = GetTime() }
+        print("|cffff7a7aGrimoire:|r " .. message
+            .. " |cff999999(chat is locked in combat; posting it when it unlocks)|r")
+        if not heldTicker and C_Timer and C_Timer.NewTicker then
+            heldTicker = C_Timer.NewTicker(1, FlushHeldChat)
+        end
+        return true
+    end
+    return RawSend(message, channel, whisperName)
 end
 
 local function GroupChannel()
@@ -743,9 +781,7 @@ local function Notify(key, message, groupMessage, kind, whisperName)
     end
     if (groupMessage or profile.notificationChannel == "GROUP") and IsInGroup()
         and C_ChatInfo and C_ChatInfo.SendChatMessage then
-        local channel = IsInGroup(LE_PARTY_CATEGORY_INSTANCE) and "INSTANCE_CHAT"
-            or IsInRaid() and "RAID" or "PARTY"
-        if pcall(C_ChatInfo.SendChatMessage, message, channel) then return end
+        if SendTo(message, GroupChannel()) then return end
     end
     print("|cffff7a7aGrimoire:|r " .. message)
 end

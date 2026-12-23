@@ -567,6 +567,16 @@ function WarlockHudProfile.CreateNormalizer(keys)
             end
             p.mongooseAddedV1 = true
         end
+        -- Once (Daniel asked): Greater Arcane, Shadow Power and Mongoose tracked as missing.
+        if not p.raidElixirsOnV1 then
+            if type(p.enabled) == "table" then
+                p.enabled.spelldamage, p.enabled.shadow, p.enabled.mongoose = true, true, true
+            end
+            if type(p.consumeReminders) == "table" then
+                p.consumeReminders.spelldamage, p.consumeReminders.shadow, p.consumeReminders.mongoose = true, true, true
+            end
+            p.raidElixirsOnV1 = true
+        end
         -- The combined bar keeps its own order of self-cast buffs and consumes.
         -- New profiles start from the current Buffs and Consumes orders.
         local barDefaults = {}

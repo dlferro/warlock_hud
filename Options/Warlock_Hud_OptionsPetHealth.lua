@@ -34,8 +34,7 @@ function WarlockHudOptionsPetHealth.Build(context)
             { key = "fire", label = "Sayaad (Fire build, keep the Imp)" } },
         tooltip = "Which demon the missing-demon steps summon to sacrifice, and which they summon afterwards. Automatic treats more Destruction than Affliction points as Fire, which Demonology builds often fool.",
         get = function() return Profile().sacrificeBuild or "auto" end,
-        set = function(value) Profile().sacrificeBuild = value ~= "auto" and value or nil end },
-        { type = "spacer" })
+        set = function(value) Profile().sacrificeBuild = value ~= "auto" and value or nil end })
     sacrifice:Status(function()
         local api = WarlockHudAPI
         if not (api and api.FireBuild) then return "" end

@@ -55,6 +55,13 @@ local function Known(name, fallbackID)
     if IsPlayerSpell and Flag(IsPlayerSpell, fallbackID) then return fallbackID end
 end
 
+-- The pick only makes sense while both Banes are on the player's DoT list.
+local function BothTracked(p)
+    local spec = WarlockHudSpecAuras
+    if not spec or not spec.Tracked then return true end
+    return spec.Tracked(p, DOOM) and spec.Tracked(p, AGONY)
+end
+
 local function Texture(name, fallback)
     local texture = C_Spell and C_Spell.GetSpellTexture and Read(C_Spell.GetSpellTexture, name)
     return texture or fallback
@@ -265,7 +272,7 @@ local function Update()
     local now = GetTime()
     if InCombatLockdown() or Flag(UnitAffectingCombat, "player") then Scan(now) end
     local show = p and p.banePickEnabled ~= false and anchorKey
-        and Known(DOOM, 603) and Known(AGONY, 980)
+        and BothTracked(p) and Known(DOOM, 603) and Known(AGONY, 980)
         and Flag(UnitExists, "target") and Flag(UnitCanAttack, "player", "target")
         and not Flag(UnitIsDead, "target")
     if show then show = Decide(p, now) end

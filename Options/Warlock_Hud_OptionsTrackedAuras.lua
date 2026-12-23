@@ -15,25 +15,31 @@ function WarlockHudOptionsTrackedAuras.Build(context)
     local function GovernedBySpec(spell)
         return specAuras.PresetValue(Profile(), spell.name) ~= nil
     end
-    -- While your talents or a tree pick an effect, its switch is hidden:
-    -- choose Manual to pick effects yourself.
-    local function SpecHidden(spell)
-        return GovernedBySpec(spell)
+    local function HasChanges()
+        local added, removed = specAuras.Changes(Profile())
+        return #added + #removed > 0
+    end
+    local function Learned(spell)
+        local book = WarlockHudSpellbook
+        if not book then return true end
+        if spell.talentEffect then return book.KnowsDemonicBrand() end
+        return book.LearnedAnySpell({ spell.name }, spell.ids)
     end
 
     -- Spec ------------------------------------------------------------------
-    b:Section("Which DoTs to track")
+    b:Section("Which DoTs show on the HUD")
     local trackValues = { { key = "auto", label = "My talents (auto)" } }
     for _, tree in ipairs(specAuras.Trees) do
         trackValues[#trackValues + 1] = { key = tree, label = specAuras.Labels[tree] .. " defaults" }
     end
-    trackValues[#trackValues + 1] = { key = "manual", label = "Manual (my own list)" }
-    b:Row({ type = "dropdown", text = "Track", values = trackValues, menuWidth = 180,
-            tooltip = "My talents (auto, default): the tree with the most points picks the DoTs, "
-                .. "Banes and Drains its rotation uses, here and in DoT Bars. A tree: use "
-                .. "its defaults whatever your talents say, for example a hybrid that plays like "
-                .. "Destruction. Manual: one list of your own. Curses, Fear and Banish are never "
-                .. "picked for you, so their switches always show.",
+    trackValues[#trackValues + 1] = { key = "manual", label = "Manual (one shared list)" }
+    b:Row({ type = "dropdown", text = "Start from", values = trackValues, menuWidth = 180,
+            tooltip = "The starting list for the switches below, here and in DoT Bars. My talents (auto, "
+                .. "default): the DoTs, Banes and Drains used by the tree with the most points. "
+                .. "A tree: its list whatever your talents say, for example a hybrid that plays "
+                .. "like Destruction. Turn any switch on or off to change the list; your changes "
+                .. "are remembered for each spec. Curses, Fear and Banish have one setting for every "
+                .. "spec. Manual: one shared list for everything.",
             get = function()
                 if not specAuras.IsAuto(Profile()) then return "manual" end
                 return Profile().dotSpec or "auto"
@@ -43,22 +49,34 @@ function WarlockHudOptionsTrackedAuras.Build(context)
                 p.autoTrackedAuras = value ~= "manual"
                 if value ~= "manual" then p.dotSpec = value ~= "auto" and value or nil end
             end },
-        { type = "spacer" })
+        { type = "button", text = "Your changes", button = "Undo", width = 90,
+          tooltip = "Puts this spec's switches back to its defaults. Other specs keep your changes.",
+          hidden = function() return not HasChanges() end,
+          onClick = function()
+              specAuras.ClearSpecOverrides(Profile())
+              MarkChanged()
+          end })
     b:Status(function()
         specAuras.Invalidate()
         local spec, points = specAuras.Spec()
         local split = points and (points.affliction .. "/" .. points.demonology
             .. "/" .. points.destruction) or "?"
         if not specAuras.IsAuto(Profile()) then
-            return "Manual: turn on the effects to track. Banes, Curses, and Drains share one HUD slot."
-        elseif specAuras.IsForced(Profile()) then
-            return "Using " .. specAuras.Labels[Profile().dotSpec]
-                .. " defaults (talents " .. split .. "). Its DoTs, Banes and Drains are picked for you; choose Manual to pick them yourself."
-        elseif spec then
-            return "Spec: " .. specAuras.Labels[spec] .. " (" .. split .. "). Its DoTs, Banes and Drains are picked for you; choose Manual to pick them yourself."
+            return "Manual: turn on the DoTs to show. Banes, Curses and Drains each share one icon."
+        elseif not specAuras.ActiveSpec(Profile()) then
+            return "Spec not detected (" .. split .. "); using your manual list until one tree leads."
         end
-        return "Spec not detected (" .. split .. "); using your manual choices until one tree leads."
-    end, 2)
+        local text = specAuras.IsForced(Profile())
+            and ("Using the " .. specAuras.Labels[Profile().dotSpec] .. " list (talents " .. split .. ").")
+            or ("Spec: " .. specAuras.Labels[spec] .. " (" .. split .. ").")
+        local added, removed = specAuras.Changes(Profile())
+        if #added + #removed == 0 then
+            return text .. " Turn any DoT on or off below; changes are remembered for this spec."
+        end
+        if #added > 0 then text = text .. " Added: " .. table.concat(added, ", ") .. "." end
+        if #removed > 0 then text = text .. " Removed: " .. table.concat(removed, ", ") .. "." end
+        return text
+    end, 3)
 
     -- Tracked effects -------------------------------------------------------
     local function SpellHelp(spell)
@@ -80,7 +98,6 @@ function WarlockHudOptionsTrackedAuras.Build(context)
             and (C_Spell.GetSpellTexture(spell.ids and spell.ids[1] or spell.name)
                 or C_Spell.GetSpellTexture(spell.name))
         return { type = "toggle", text = spell.name, icon = texture,
-            hidden = function() return SpecHidden(spell) end,
             get = function() return specAuras.Tracked(Profile(), spell.name) end,
             -- Under a spec this saves a per-spec change from its default;
             -- otherwise it writes the manual choice.
@@ -91,11 +108,14 @@ function WarlockHudOptionsTrackedAuras.Build(context)
                     local label = specAuras.Labels[specAuras.ActiveSpec(Profile())] or "Spec"
                     local default = specAuras.PresetValue(Profile(), spell.name)
                     text = text .. "\n|cffffd100" .. label .. " default: "
-                        .. (default and "tracked" or "not tracked") .. "."
+                        .. (default and "on" or "off") .. "."
                     if specAuras.Override(Profile(), spell.name) ~= nil then
-                        text = text .. " You changed it for this spec; Reset to default restores it."
+                        text = text .. " You changed it for this spec."
                     end
                     text = text .. "|r"
+                end
+                if not Learned(spell) then
+                    text = text .. "\n|cffff7a7aYou haven't learned this, so it stays off the HUD until you do.|r"
                 end
                 return text
             end }
@@ -129,20 +149,13 @@ function WarlockHudOptionsTrackedAuras.Build(context)
             set = function(value) Profile().defaultDotIcons[key] = value end }
     end
     for _, group in ipairs(groups) do
-        local members, cfgs = {}, {}
+        local cfgs = {}
         for _, spell in ipairs(api.Spells) do
             if group.contains(spell) then
-                members[#members + 1] = spell
                 cfgs[#cfgs + 1] = SpellToggle(spell)
             end
         end
-        -- The heading goes with its switches when a spec picks them all.
-        b:Under(function()
-            for _, spell in ipairs(members) do
-                if not SpecHidden(spell) then return true end
-            end
-            return false
-        end):Section(group.title)
+        b:Section(group.title)
         for index = 1, #cfgs, 2 do b:Row(cfgs[index], cfgs[index + 1] or { type = "spacer" }) end
     end
 

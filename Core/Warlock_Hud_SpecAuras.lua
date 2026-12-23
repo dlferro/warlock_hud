@@ -202,6 +202,30 @@ end
 
 function specAuras.ClearOverrides(profile) profile.specAuraOverrides = {} end
 
+-- The player's changes to the active spec's defaults: names added, names
+-- removed (catalog order). Both empty in Manual or without a spec.
+function specAuras.Changes(profile)
+    local added, removed = {}, {}
+    for _, spell in ipairs(WarlockHudEffects and WarlockHudEffects.Spells or {}) do
+        local preset = specAuras.PresetValue(profile, spell.name)
+        local override = specAuras.Override(profile, spell.name)
+        if preset ~= nil and override ~= nil and override ~= preset then
+            local list = override and added or removed
+            list[#list + 1] = spell.name
+        end
+    end
+    return added, removed
+end
+
+-- Back to the active spec's defaults; other specs keep their changes.
+function specAuras.ClearSpecOverrides(profile)
+    if type(profile) ~= "table" or type(profile.specAuraOverrides) ~= "table" then return end
+    for _, spell in ipairs(WarlockHudEffects and WarlockHudEffects.Spells or {}) do
+        local key = OverrideKey(profile, spell.name)
+        if key then profile.specAuraOverrides[key] = nil end
+    end
+end
+
 -- Rows & Layout works with HUD slots (corruption, bane, drain, ...). A slot
 -- is "in use" when any of its effects is tracked; Fear and Banish are not
 -- target slots and are never affected.
@@ -343,9 +367,13 @@ end
 function specAuras.Tracked(profile, spellName)
     if type(profile) ~= "table" then return true end
     local preset = specAuras.PresetValue(profile, spellName)
-    -- Your talents (or the chosen tree) decide; their switches are hidden
-    -- in the settings. Older per-spec changes stay saved but no longer apply.
-    if preset ~= nil then return preset end
+    -- Your talents (or the chosen tree) set the starting list; the player's
+    -- own changes for that spec win.
+    if preset ~= nil then
+        local override = specAuras.Override(profile, spellName)
+        if override ~= nil then return override end
+        return preset
+    end
     return type(profile.enabled) ~= "table" or profile.enabled[spellName] ~= false
 end
 

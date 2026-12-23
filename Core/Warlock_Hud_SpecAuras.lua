@@ -59,6 +59,8 @@ local function ActiveGroup()
     end
 end
 
+specAuras.ActiveGroup = ActiveGroup
+
 local function TreePoints(tab, group)
     if not GetNumTalents or not GetTalentInfo then return nil end
     local ok, count = pcall(GetNumTalents, tab)

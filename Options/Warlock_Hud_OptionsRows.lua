@@ -102,6 +102,7 @@ function WarlockHudOptionsRows.BuildProcs(context)
     local procLayout = Panel("Grimoire - Procs")
     local b = UI.Builder(procLayout, -50)
     b:Note("Procs show only while active. Turn one off to never show it. Sounds sets how loud Grimoire's alert sounds play, the Nightfall sound included.")
+    b:Status(WarlockHudProcSpecs.StatusText, 2)
 
     local function ProcName(key)
         for _, proc in ipairs(api.Procs or {}) do

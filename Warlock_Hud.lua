@@ -265,6 +265,8 @@ local function InitializeProfiles()
     profile = WarlockHudDB.profiles[WarlockHudDB.activeProfile]
     -- Sort Target DoTs by the current spec's rotation (or its saved order).
     WarlockHudSpecAuras.ApplyOrder(profile)
+    -- Load the active dual spec's proc settings.
+    WarlockHudProcSpecs.Apply(profile)
     ICON_SIZE = profile.mainSize
     ICON_HEIGHT = math.min(ICON_SIZE, profile.mainHeight or ICON_SIZE)
     COOLDOWN_ICON_SIZE = profile.cooldownSize
@@ -4408,7 +4410,15 @@ events:SetScript("OnEvent", function(_, event)
         end
     elseif event == "GROUP_ROSTER_UPDATE" or event == "PLAYER_ENTERING_WORLD"
         or event == "ZONE_CHANGED_NEW_AREA" then
-        if event == "PLAYER_ENTERING_WORLD" then UpdateSpecProfile() end
+        if event == "PLAYER_ENTERING_WORLD" then
+            -- The active spec can be read wrong early in login.
+            local procSpec = profile.procSpecActive
+            local rebuilt = UpdateSpecProfile()
+            WarlockHudProcSpecs.Apply(profile)
+            if not rebuilt and profile.procSpecActive ~= procSpec and not Rebuild() then
+                pendingKnownRebuild = true
+            end
+        end
         UpdateGroupBuffs()
     elseif event == "PLAYER_TARGET_CHANGED" and container then
         -- Target swaps are not aura changes on the previous target.

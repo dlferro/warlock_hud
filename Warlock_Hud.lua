@@ -1472,9 +1472,16 @@ end
 -- In Forever, sacrificing the Imp gives +15% Shadow damage and the Sayaad
 -- (Succubus or Incubus) +15% Fire damage. Shadow builds sacrifice the Imp
 -- and keep a Sayaad out; Fire builds do the reverse. Destruction-leaning
--- talents mean a Fire build.
-local function FireBuild()
+-- talents mean a Fire build, unless the Demon page sets the sacrifice
+-- (Demonology Fire and Shadow builds look alike in talent points).
+local function AutoFireBuild()
     return TalentPoints(3) > TalentPoints(1)
+end
+
+local function FireBuild()
+    local chosen = profile and profile.sacrificeBuild
+    if chosen == "fire" then return true elseif chosen == "shadow" then return false end
+    return AutoFireBuild()
 end
 
 local function SpecDemon(forSacrifice)
@@ -4921,6 +4928,10 @@ WarlockHudAPI = {
     -- "firestone" or "spellstone": the stone the bar asks for, and the
     -- talent guess used when the Stones page is set to Automatic.
     PreferredStone = function() return PreferredStone() end,
+    -- true when the sacrifice steps treat you as a Fire build (Sayaad
+    -- sacrificed, Imp kept out); AutoFireBuild is the talent guess.
+    FireBuild = function() return FireBuild() end,
+    AutoFireBuild = function() return AutoFireBuild() end,
     AutoStone = function() return AutoStone() end,
     DemonPlanFor = function(key) return missingBar.DemonPlanFor(key) end,
     ScopeAllows = function(key) return missingBar.ScopeAllows(key) end,

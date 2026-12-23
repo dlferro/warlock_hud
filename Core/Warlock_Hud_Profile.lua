@@ -470,6 +470,10 @@ function WarlockHudProfile.CreateNormalizer(keys)
             and p.dotSpec ~= "destruction" then
             p.dotSpec = nil
         end
+        -- Demonic Sacrifice build: nil follows the talents.
+        if p.sacrificeBuild ~= "fire" and p.sacrificeBuild ~= "shadow" then
+            p.sacrificeBuild = nil
+        end
         if p.sayaadPick ~= "Succubus" and p.sayaadPick ~= "Incubus" then
             p.sayaadPick = nil
         end

@@ -26,7 +26,7 @@ local sections = {
         hudBlockLinked="boolean", manaBarTexture="string", manaBarColor="string",
         manaBarTextPos="string", manaBarFontSize="number",
         manaBarTextX="number", manaBarTextY="number", manaBarGap="number",
-        hudFontFace="string", tapwiseFontFace="string", sayaadPick="string",
+        hudFontFace="string", tapwiseFontFace="string", sayaadPick="string", sacrificeBuild="string",
         manaBarFontFace="string",
         castTicks="boolean", castTicksGold="boolean", wrackBonus="boolean", wrackGaps="boolean",
         wrackNightfall="boolean", wrackCount="boolean", wrackAgonyStages="boolean", wrackWhere="string", wrackTimeline="boolean", wtTicks="boolean", wtWindows="boolean", wtNightfall="boolean", wtNightfallSound="boolean", wtPushback="boolean", wtCountdown="boolean", wtCount="boolean", wtAgonyStages="boolean", wtReverse="boolean", wtIcons="string", wtFill="string", wtCountdownAt="string", wtCountdownSize="number", wtLeftStrip="boolean", wtExpiring="boolean", wtTickIcons="boolean", wtBorder="boolean", wtMatchCastBar="boolean", wtWidth="number", wtHeight="number", wtIconSize="number", wtLookahead="number",

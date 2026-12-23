@@ -22,7 +22,7 @@ local sections = {
         demonPlans="stringmap",
         utilityBarEnabled="boolean", utilityBarOrder="list", utilityBarSize="number",
         mainHeight="number", manaBarEnabled="boolean", manaBarText="boolean",
-        manaBarHeight="number", dotSpec="string", cooldownHeight="number",
+        manaBarHeight="number", dotSpec="string", preferredStone="string", cooldownHeight="number",
         hudBlockLinked="boolean", manaBarTexture="string", manaBarColor="string",
         manaBarTextPos="string", manaBarFontSize="number",
         manaBarTextX="number", manaBarTextY="number", manaBarGap="number",

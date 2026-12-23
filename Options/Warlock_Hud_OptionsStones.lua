@@ -26,6 +26,25 @@ function WarlockHudOptionsStones.Build(context)
     end
 
     local function StoneOn(key) return function() return Stones()[key] ~= false end end
+    local NAMES = { firestone = "Firestone", spellstone = "Spellstone" }
+    b:Section("Weapon stone")
+    b:Row({ type = "dropdown", text = "Stone to use", menuWidth = 200,
+        values = { { key = "auto", label = "Automatic (from talents)" },
+            { key = "firestone", label = "Firestone" }, { key = "spellstone", label = "Spellstone" } },
+        tooltip = "The stone the missing-buffs reminder and the stone buttons ask for. Automatic picks Firestone when you have more Destruction than Affliction points, which can be wrong for Shadow Bolt builds that take Destruction talents.",
+        get = function() return Profile().preferredStone or "auto" end,
+        set = function(value) Profile().preferredStone = value ~= "auto" and value or nil end })
+    b:Status(function()
+        local api = WarlockHudAPI
+        local auto = api and api.AutoStone and api.AutoStone()
+        local used = api and api.PreferredStone and api.PreferredStone()
+        if not used then return "" end
+        local text = "Asking for: " .. (NAMES[used] or used)
+        if not Profile().preferredStone and auto then
+            text = text .. " (your talents read as a " .. (auto == "firestone" and "Fire" or "Shadow") .. " build)"
+        end
+        return text
+    end)
     b:Section("Soulstone")
     b:Under(StoneOn("soulstoneTracker")):Status(function()
         local status = WarlockHudSoulstoneText and WarlockHudSoulstoneText()

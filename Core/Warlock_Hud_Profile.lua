@@ -462,6 +462,10 @@ function WarlockHudProfile.CreateNormalizer(keys)
             p.hudBlockVersion = 2
         end
         -- Which spec's DoT defaults apply: nil follows talents, or a forced tree.
+        -- Weapon stone the bar asks for: nil follows the talents.
+        if p.preferredStone ~= "firestone" and p.preferredStone ~= "spellstone" then
+            p.preferredStone = nil
+        end
         if p.dotSpec ~= "affliction" and p.dotSpec ~= "demonology"
             and p.dotSpec ~= "destruction" then
             p.dotSpec = nil

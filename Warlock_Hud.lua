@@ -1341,9 +1341,17 @@ WarlockHudTalentPoints = TalentPoints
 -- Destruction uses Firestone (Fire damage and crit). Affliction uses
 -- Spellstone (Shadow damage and haste). Demonology follows its secondary
 -- tree: Fire builds lean Destruction, Shadow builds lean Affliction.
-local function PreferredStone()
+-- The talent guess: more Destruction than Affliction points means Fire.
+-- Shadow Bolt builds that take Destruction talents (Improved Shadow Bolt,
+-- Bane) read as Fire here, which is why the stone can be chosen instead.
+local function AutoStone()
     local affliction, destruction = TalentPoints(1), TalentPoints(3)
-    local preferred = destruction > affliction and "firestone" or "spellstone"
+    return destruction > affliction and "firestone" or "spellstone"
+end
+
+local function PreferredStone()
+    local chosen = profile and profile.preferredStone
+    local preferred = (chosen == "firestone" or chosen == "spellstone") and chosen or AutoStone()
     local other = preferred == "firestone" and "spellstone" or "firestone"
     -- While leveling, a stone may not be learned yet; fall back to the other.
     if not HighestKnownSpell(STONE_CREATE_SPELLS[preferred])
@@ -4910,6 +4918,10 @@ WarlockHudAPI = {
     GetProfile = function() return profile end,
     -- Shared with the utility bar.
     MissingBarAction = MissingBarAction,
+    -- "firestone" or "spellstone": the stone the bar asks for, and the
+    -- talent guess used when the Stones page is set to Automatic.
+    PreferredStone = function() return PreferredStone() end,
+    AutoStone = function() return AutoStone() end,
     DemonPlanFor = function(key) return missingBar.DemonPlanFor(key) end,
     ScopeAllows = function(key) return missingBar.ScopeAllows(key) end,
     MissingStates = function() return missingBar.built and missingBar.states or nil end,
